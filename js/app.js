@@ -52,14 +52,15 @@
   async function play() {
     if (PRE) {
       if (!window.ETB_TEST) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
-      window.dispatchEvent(new Event('etb:radio-play'));
+      // Do not dispatch etb:radio-play — the test track plays through the visible video deck.
+      // Do not mark playing until YouTube reports PLAYING (onStateChange === 1).
       P.want = true;
-      st.playing = true;
+      st.playing = false;
       applyTestNP();
+      setStatus('Starting test track…');
       sync();
-      try { await ETB_TEST.play(); } catch (e) {}
-      applyTestNP();
-      sync();
+      ETB_TEST.play();   // synchronous: startAudio assigns the visible iframe src in this tap
+      applyVol();        // unMute + volume, still in the same gesture
       return;
     }
     window.dispatchEvent(new Event('etb:radio-play'));
@@ -80,7 +81,7 @@
   }
   function reconnectNow() { if (PRE && window.ETB_TEST) { if (st.playing) ETB_TEST.next(); else play(); return; } P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); setStatus('Reconnecting…'); startSrc().catch(() => scheduleReconnect('retry failed')); sync(); }
   au.addEventListener('playing', () => { st.playing = true; P.tries = 0; setStatus(''); sync(); window.dispatchEvent(new Event('etb:radio-play')); });
-  addEventListener('etb:video-play', () => { if (P.want || st.playing) stop(); });
+  addEventListener('etb:video-play', () => { if (PRE && window.ETB_TEST && ETB_TEST.radioHold && ETB_TEST.radioHold()) return; if (P.want || st.playing) stop(); });
   au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; P.lastProg = performance.now(); } });
   ['error', 'ended', 'stalled'].forEach(ev => au.addEventListener(ev, () => { if (P.want && (ev !== 'stalled' || au.paused || au.readyState < 3)) scheduleReconnect(ev); }));
   au.addEventListener('pause', () => { if (P.want && !au.ended && document.visibilityState === 'visible' && navigator.mediaSession && au.error) scheduleReconnect('paused'); });

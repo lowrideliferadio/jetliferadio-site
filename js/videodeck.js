@@ -18,15 +18,19 @@
   const frame = document.createElement('iframe');
   frame.id = 'ytFrame';
   frame.title = 'Jet Life Recordings video player';
-  frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';
   frame.setAttribute('allowfullscreen', '');
+  frame.setAttribute('playsinline', '1');
+  frame.setAttribute('webkit-playsinline', '1');
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
-  const S = {list: [], i: 0, loop: true, shuffle: false, overlay: true, wanted: false, enabled: true, playing: false, muted: false, vol: 80, t: 0, dur: 0};
+  const S = {list: [], i: 0, loop: true, shuffle: false, overlay: true, wanted: false, enabled: true, playing: false, muted: false, vol: 100, t: 0, dur: 0, playerState: -1, radioHold: false};
+  const stateCbs = [];
   let stage = null, root = null, listening = false, lastSrc = '';
 
   function origin() { return location.origin || ''; }
   function embedSrc(videoId, autoplay) {
-    const q = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1', enablejsapi: '1', origin: origin() });
+    // mute=0 is required: YouTube autoplay otherwise starts silent, and iOS will not unmute a hidden player later.
+    const q = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1', enablejsapi: '1', origin: origin(), mute: '0' });
     if (autoplay) q.set('autoplay', '1');
     return `${YT_ORIGIN}/embed/${encodeURIComponent(videoId)}?${q}`;
   }
@@ -47,13 +51,20 @@
       frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN);
       listening = true;
     } catch (_) {}
+    if (S.wanted) {
+      cmd('unMute');
+      cmd('setVolume', [S.muted ? 0 : (S.vol || 100)]);
+      cmd('playVideo');
+    }
   }
-  function setFrame(src) {
-    if (lastSrc === src && frame.parentNode) return;
+  function setFrame(src, force) {
+    if (!force && lastSrc === src && frame.parentNode) return false;
     lastSrc = src;
+    listening = false;
     frame.removeEventListener('load', onFrameLoad);
     frame.src = src;
     bindFrame();
+    return true;
   }
 
   function key(act, x, y, w, h, cls, inner, label) {
@@ -109,13 +120,12 @@
     const c = S.list[S.i];
     S.t = 0; S.dur = 0;
     if (listening && frame.parentNode && lastSrc && lastSrc.indexOf('/embed/videoseries') < 0 && autoplay) {
-      cmd('loadVideoById', [c.id]);
+      cmd('unMute'); cmd('setVolume', [S.muted ? 0 : S.vol]); cmd('loadVideoById', [c.id]); cmd('playVideo');
       S.wanted = true;
     } else {
-      setFrame(embedSrc(c.id, !!autoplay));
+      setFrame(embedSrc(c.id, !!autoplay), !!autoplay);
       S.wanted = !!autoplay;
     }
-    S.playing = !!autoplay;
     sync();
   }
   function next(d, auto) {
@@ -126,6 +136,7 @@
   }
   function act(a) {
     if (a === 'play') {
+      S.radioHold = false;
       if (S.playing) { S.wanted = false; cmd('pauseVideo'); S.playing = false; }
       else { S.wanted = true; if (!lastSrc || lastSrc.indexOf('/embed/') < 0) load(S.i, true); else cmd('playVideo'); S.playing = true; window.dispatchEvent(new Event('etb:video-play')); }
     } else if (a === 'mute') { S.muted = !S.muted; cmd(S.muted ? 'mute' : 'unMute'); }
@@ -154,14 +165,21 @@
       if (typeof info.muted === 'boolean') S.muted = info.muted;
       if (typeof info.volume === 'number') S.vol = info.volume;
     }
+    if (state !== undefined) S.playerState = state;
     if (state === 1) {
       S.playing = true; S.wanted = true;
-      window.dispatchEvent(new Event('etb:video-play'));
+      if (S.muted) { S.muted = false; cmd('unMute'); cmd('setVolume', [S.vol || 100]); }
+      if (!S.radioHold) window.dispatchEvent(new Event('etb:video-play'));
     } else if (state === 2) {
       S.playing = false;
     } else if (state === 0) {
       S.playing = false;
-      if (S.wanted) next(1, true);
+      if (S.radioHold) window.dispatchEvent(new Event('etb:test-ended'));
+      else if (S.wanted) next(1, true);
+    }
+    if (state !== undefined) {
+      const ev = evidence();
+      stateCbs.forEach(fn => { try { fn(ev); } catch (_) {} });
     }
     if (state !== undefined || (info && (info.currentTime != null || info.duration != null))) sync();
   });
@@ -171,8 +189,14 @@
     else if (!document.hidden && S.wanted && S.list.length) cmd('playVideo');
   });
   window.addEventListener('etb:radio-play', () => {
+    if (S.radioHold) return; // radio audio is this same visible iframe
     if (S.playing || S.wanted) { S.wanted = false; S.playing = false; cmd('pauseVideo'); sync(); }
   });
+
+  function evidence() {
+    const c = S.list[S.i] || {};
+    return { playerState: S.playerState, muted: !!S.muted, volume: S.vol, currentTime: S.t, duration: S.dur, playing: !!S.playing, id: c.id || '', radioHold: !!S.radioHold };
+  }
 
   window.ETB_VIDEO = {
     mode: 'youtube',
@@ -192,9 +216,34 @@
       if (keep >= 0) { S.i = keep; if (!lastSrc) load(S.i, false); else sync(); }
       else load(0, false);
     },
-    playAt(i, autoplay) { load(i, autoplay !== false); },
-    pause() { S.wanted = false; S.playing = false; cmd('pauseVideo'); sync(); },
-    hide(h) { const wrap = stage && stage.closest('.vdin'); if (wrap) wrap.hidden = h; if (h) { S.wanted = false; cmd('pauseVideo'); S.playing = false; } }
+    playAt(i, autoplay) { S.radioHold = false; load(i, autoplay !== false); },
+    startAudio(id, opts) {
+      // Play this id in the already-visible in-dash screen. Must run inside a user tap on iOS:
+      // assign src (autoplay=1, mute=0, playsinline=1) in this turn; then unMute + setVolume + playVideo.
+      opts = opts || {};
+      if (!id) return;
+      S.muted = !!opts.muted;
+      S.vol = opts.volume != null ? opts.volume : 100;
+      S.wanted = true;
+      S.radioHold = true;
+      S.t = 0;
+      let i = S.list.findIndex(c => c.id === id);
+      if (i < 0) {
+        S.list = [{ id, title: opts.title || id, artist: opts.artist || '', thumb: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' }].concat(S.list);
+        i = 0;
+      }
+      S.i = i;
+      setFrame(embedSrc(id, true), true);
+      cmd('unMute');
+      cmd('setVolume', [S.muted ? 0 : S.vol]);
+      cmd('playVideo');
+      sync();
+    },
+    pause() { S.wanted = false; S.playing = false; S.radioHold = false; cmd('pauseVideo'); sync(); },
+    setVolume(v, muted) { if (v != null) S.vol = v; if (muted != null) S.muted = !!muted; cmd(S.muted || !S.vol ? 'mute' : 'unMute'); cmd('setVolume', [S.muted ? 0 : S.vol]); },
+    onState(fn) { if (typeof fn === 'function') stateCbs.push(fn); },
+    evidence() { return evidence(); },
+    hide(h) { const wrap = stage && stage.closest('.vdin'); if (wrap) wrap.hidden = h; if (h) { S.wanted = false; cmd('pauseVideo'); S.playing = false; S.radioHold = false; } }
   };
   window.ETB_YT = { pause: () => window.ETB_VIDEO.pause(), playAt: (i, a) => window.ETB_VIDEO.playAt(i, a) };
   addEventListener('resize', fit);

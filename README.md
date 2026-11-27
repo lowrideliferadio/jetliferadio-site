@@ -8,7 +8,7 @@ Until `jetliferadio.com` is bought and pointed here, the preview URL is:
 
 https://lowrideliferadio.github.io/jetliferadio-site/
 
-The player is configured for `https://stream.jetliferadio.com` (HTTPS on port 443) but ships in **prelaunch** mode so it does not touch the live Lowride stream. While prelaunch is on, the car-deck Play button plays an official Curren$y track from the Jet Life Recordings YouTube channel (audio-first, youtube-nocookie — no audio files are in this repo) so you can test the deck. Flip `prelaunch` to `false` in `js/config.js` once the live stream is on the air, and the deck uses `stream.jetliferadio.com` instead.
+The player is configured for `https://stream.jetliferadio.com` (HTTPS on port 443) but ships in **prelaunch** mode so it does not touch the live Lowride stream. While prelaunch is on, the car-deck Play button plays an official Curren$y track from the Jet Life Recordings YouTube channel through the visible in-dash video screen (youtube-nocookie, unmuted, playsinline — no audio files are in this repo) so you can test the deck, including on iPhone. Flip `prelaunch` to `false` in `js/config.js` once the live stream is on the air, and the deck uses `stream.jetliferadio.com` instead.
 
 The car-deck player (Night Rider, Multi-CD, Stack, Touch) is the same style of deck as Lowride Life Radio, restyled in a black, white and gold Jet Life palette.
 

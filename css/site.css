@@ -421,6 +421,3 @@ html,body{max-width:100%;overflow-x:hidden}
   .vdin .yt-lead{font-size:13px;margin-top:10px}
 }
 
-/* Prelaunch test radio source: off-screen youtube-nocookie embed (must stay in the layout, not display:none, or browsers may block audio). */
-.yt-radio-test{position:fixed;right:8px;bottom:8px;width:200px;height:113px;overflow:hidden;pointer-events:none;z-index:0;opacity:.02}
-.yt-radio-test iframe{width:200px;height:113px;border:0;display:block}
