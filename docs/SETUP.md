@@ -160,7 +160,7 @@ The public site uses the clean URL only: [https://jetlifeapparel.com](https://je
 
 ## 7b. Jet Life Recordings videos
 
-The public site embeds the official [Jet Life Recordings](https://www.youtube.com/@jetliferecordings) channel (`UCpwOvOFobbf-qg-gMhrdymQ`) with a youtube-nocookie player and a thumbnail strip of the latest uploads.
+The public site puts an in-dash video deck directly under the car stereo (same layout as Lowride Life Radio), embedding the official [Jet Life Recordings](https://www.youtube.com/@jetliferecordings) channel (`UCpwOvOFobbf-qg-gMhrdymQ`) with a youtube-nocookie player and a thumbnail strip of the latest uploads under the unit.
 
 - `tools/refresh-videos.py` reads the public RSS feed (`https://www.youtube.com/feeds/videos.xml?channel_id=UCpwOvOFobbf-qg-gMhrdymQ`) and writes `assets/video/latest.json`. No API key.
 - A GitHub Action (`Refresh YouTube videos`) runs about every six hours, offset from the apparel refresh, and only commits when the list changes.

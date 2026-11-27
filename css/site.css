@@ -236,7 +236,9 @@ html:not(.onair) .onair-pill{opacity:.4}
 .vdin{margin-top:14px}
 .vscreen{position:absolute;border-radius:6px;overflow:hidden;background:#000;box-shadow:0 0 0 3px #000,0 0 0 5px #8b9199,0 0 0 6px #000,inset 0 0 30px #000}
 .silver .vscreen{box-shadow:0 0 0 3px #000,0 0 0 6px #d9dde2,0 0 0 7px #6b7179}
-.vhold,.vhold video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000}
+.vdeck .vscreen{box-shadow:0 0 0 3px #000,0 0 0 5px #c9a24a,0 0 0 6px #000,inset 0 0 30px #000}
+.vhold,.vhold video,.vhold iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000;border:0}
+.vscreen .glass,.vscreen .vover,.vscreen .vclock,.vscreen .vbadge{pointer-events:none}
 .vover{position:absolute;left:0;right:0;bottom:0;padding:44px 26px 18px;background:linear-gradient(transparent,#000c);color:#fff;transition:opacity .3s;z-index:2}
 .vover small{font:700 12px Orbitron;letter-spacing:.24em;color:var(--gold)}.vover b{display:block;font:700 32px/1.1 Rajdhani}.vover span{font:600 18px Rajdhani;color:#cfd6e4}
 .vclock{position:absolute;right:20px;top:14px;font:700 22px Orbitron;color:#fff;text-shadow:0 1px 3px #000;z-index:2}
@@ -408,4 +410,13 @@ html,body{max-width:100%;overflow-x:hidden}
 }
 @media (prefers-reduced-motion:reduce){
   .yt-thumb{transition:none}
+}
+
+/* thumbnail strip sits directly under the in-dash video unit, still in the hero */
+.vdin .yt-lead{margin:12px 4px 8px;text-align:center;color:var(--mute,#9a9a9a);letter-spacing:.04em;font:600 14px/1.4 Rajdhani,system-ui,sans-serif}
+.vdin .yt-lead a{color:#c9a24a}
+.vdin .yt-strip-wrap{margin:0 0 4px}
+.vdin .yt-strip{padding-bottom:10px}
+@media (max-width:760px){
+  .vdin .yt-lead{font-size:13px;margin-top:10px}
 }

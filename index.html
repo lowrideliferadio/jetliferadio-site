@@ -34,7 +34,15 @@
   <div class="rig">
     <p id="heroText" class="hero-text" hidden></p>
     <div class="din"><div id="deck" class="deck" role="group" aria-label="Car stereo player"></div></div>
-    <div class="din vdin"><div id="vdeck" class="deck vdeck" role="group" aria-label="Video deck"></div></div>
+    <div class="din vdin" id="videos">
+      <div id="vdeck" class="deck vdeck" role="group" aria-label="Jet Life Recordings video deck"></div>
+      <p class="yt-lead">Latest videos from the official <a id="ytChannelLink" href="https://www.youtube.com/@jetliferecordings" target="_blank" rel="noopener noreferrer">@jetliferecordings</a> channel.</p>
+      <div class="yt-strip-wrap">
+        <button type="button" class="carousel-nav prev" data-yt-prev aria-label="Previous videos">‹</button>
+        <div id="ytStrip" class="yt-strip" tabindex="0" aria-label="Latest Jet Life Recordings videos"></div>
+        <button type="button" class="carousel-nav next" data-yt-next aria-label="Next videos">›</button>
+      </div>
+    </div>
     <div class="switcher">
       <button id="prevDeck" class="arrow" aria-label="Previous deck">‹</button>
       <div><div class="dots" role="group" aria-label="Choose a deck"></div><div id="deckName" class="deck-name"></div></div>
@@ -77,21 +85,6 @@
   <li><div class="ph" aria-hidden="true">PHOTO<br>PLACEHOLDER</div><b>Guest DJs</b><span>Weekend Jet Life · Sat–Sun</span></li></ul></section>
 <section id="socials" class="sec"><h2><span>F6</span>Follow</h2><div id="socialLinks" class="socials"></div></section>
 
-<section id="videos" class="sec video-sec">
-  <h2><span>F7</span>Jet Life Recordings</h2>
-  <p class="shop-lead">Latest videos from the official <a id="ytChannelLink" href="https://www.youtube.com/@jetliferecordings" target="_blank" rel="noopener noreferrer">@jetliferecordings</a> channel.</p>
-  <div id="ytPlayer" class="yt-deck">
-    <div class="yt-bezel">
-      <div id="ytScreen" class="yt-screen"></div>
-      <div class="yt-now"><small>Now playing</small><b id="ytNowTitle">Jet Life Recordings</b></div>
-    </div>
-    <div class="yt-strip-wrap">
-      <button type="button" class="carousel-nav prev" data-yt-prev aria-label="Previous videos">‹</button>
-      <div id="ytStrip" class="yt-strip" tabindex="0" aria-label="Latest Jet Life Recordings videos"></div>
-      <button type="button" class="carousel-nav next" data-yt-next aria-label="Next videos">›</button>
-    </div>
-  </div>
-</section>
 <section id="shop" class="sec shop-sec">
   <h2><span>SHOP</span>Latest from Jet Life Apparel</h2>
   <p class="shop-lead"><a href="https://jetlifeapparel.com" target="_blank" rel="noopener noreferrer">Shop all Jet Life Apparel</a> — official merch, newest first.</p>

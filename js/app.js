@@ -168,7 +168,7 @@
         theme: {scheme: 'jet-black', accent: '#c9a24a', accent2: '#d4c4a0', bg: '#050505'},
         decks: {enabled: ['nightrider', 'multicd', 'stack', 'touch'], default: 'nightrider'},
         background: {type: 'preset', preset: 'night-sky'},
-        video: {enabled: false, loop: true, shuffle: false}}
+        video: {enabled: true, loop: true, shuffle: false}}
     : p.startsWith('/api/public/videos') ? [] : null;
   const get = p => PRE ? (PRE_DATA(p) ? Promise.resolve(PRE_DATA(p)) : Promise.reject('prelaunch')) : DEMO ? Promise.resolve(window.ETB_DEMO(p)) : fetch(C.api + p).then(r => r.ok ? r.json() : Promise.reject(r.status));
   function setNP(d) {
@@ -225,14 +225,16 @@
     if (c.socials) renderSocials(c.socials); renderPgrid();
     ENABLED = (c.decks && c.decks.enabled) || ENABLED;
     $$('.dots button').forEach((b, k) => b.hidden = !ENABLED.includes(DECKS[k].id));
-    VCFG = c.video || VCFG; $('.vdin').hidden = VCFG.enabled === false;
+    VCFG = c.video || VCFG;
+    // YouTube catalog lives in the in-dash video unit under the radio; keep it visible.
     const want = Q.get('deck') || localStorage.getItem('etb.deck'); const def = DECKS.findIndex(d => d.id === (c.decks && c.decks.default));
     if (!ENABLED.includes(DECKS[cur].id) || (!want && def >= 0)) mount(def >= 0 ? def : nextEnabled(1), false); else mount(cur, false);
     loadVideos();
   }
   function loadVideos() {
-    if (!window.ETB_VIDEO) return;
-    get('/api/public/videos').then(l => ETB_VIDEO.setList(l.map(v => ({...v, src: v.src, poster: v.poster})), VCFG)).catch(() => ETB_VIDEO.setList([], VCFG));
+    // Jet Life uses the official YouTube catalog in the in-dash unit (js/videos.js). Do not overwrite it with the clip API.
+    if (!window.ETB_VIDEO || window.ETB_VIDEO.mode === 'youtube') return;
+    get('/api/public/videos').then(l => { if (Array.isArray(l) && l.length) ETB_VIDEO.setList(l.map(v => ({...v, src: v.src, poster: v.poster})), VCFG); }).catch(() => {});
   }
   var LASTBG = null, PV_DEVICE = null; ETB_BG.apply($('#bgl'), null);   // background: re-pick when the page crosses the phone/desktop breakpoint
   addEventListener('resize', () => { clearTimeout(window._bgT); window._bgT = setTimeout(() => ETB_BG.apply($('#bgl'), LASTBG, PV_DEVICE), 200); });

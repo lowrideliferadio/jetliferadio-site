@@ -12,7 +12,7 @@
     return best;
   };
   document.addEventListener('click', e => {
-    if (e.target.closest('.k') || !e.isTrusted) return;
+    if (e.target.closest('.k, .vhold, .vscreen, .yt-strip, .yt-under') || !e.isTrusted) return;
     const deck = e.target.closest('#deck, #vdeck'); if (!deck) return;
     const k = window.ETB_nearestKey(deck, e.clientX, e.clientY);
     if (k) { e.stopPropagation(); k.click(); }

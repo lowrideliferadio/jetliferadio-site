@@ -1,5 +1,5 @@
 /* Video deck: a separate in-dash video unit under the radio deck. Same finish as the selected radio skin.
-   Plays the owner's clip playlist muted (never fights the radio stream); one persistent <video> element. */
+   Plays the official Jet Life Recordings YouTube catalog in the screen (youtube-nocookie). No API key. */
 (function () {
   const SKIN = {nightrider: ['night', 'key dark vk-night', 'NIGHT RIDER VIDEO · ET-7000V'], multicd: ['gun', 'gunkey', 'MULTI-CD VIDEO · ET-9000V'],
     stack: ['silver', 'silv', 'IN-DASH MONITOR · ET-5500V'], touch: ['gloss', 'cap', 'ET-X1 VIDEO']};
@@ -13,10 +13,48 @@
     muted: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
   };
   const W = 1000, H = 560;
-  const V = document.createElement('video'); V.muted = true; V.defaultMuted = true; V.playsInline = true; V.setAttribute('playsinline', ''); V.setAttribute('muted', '');
-  V.preload = 'metadata'; V.disablePictureInPicture = true; V.setAttribute('aria-label', 'Station video');
-  const S = {list: [], i: 0, loop: true, shuffle: false, overlay: true, wanted: true, enabled: true};
-  let stage = null, root = null;
+  const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+  const UPLOADS = 'UUpwOvOFobbf-qg-gMhrdymQ';
+  const frame = document.createElement('iframe');
+  frame.id = 'ytFrame';
+  frame.title = 'Jet Life Recordings video player';
+  frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  frame.setAttribute('allowfullscreen', '');
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  const S = {list: [], i: 0, loop: true, shuffle: false, overlay: true, wanted: false, enabled: true, playing: false, muted: false, vol: 80, t: 0, dur: 0};
+  let stage = null, root = null, listening = false, lastSrc = '';
+
+  function origin() { return location.origin || ''; }
+  function embedSrc(videoId, autoplay) {
+    const q = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1', enablejsapi: '1', origin: origin() });
+    if (autoplay) q.set('autoplay', '1');
+    return `${YT_ORIGIN}/embed/${encodeURIComponent(videoId)}?${q}`;
+  }
+  function playlistSrc() {
+    const q = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1', enablejsapi: '1', origin: origin(), listType: 'playlist', list: UPLOADS });
+    return `${YT_ORIGIN}/embed/videoseries?${q}`;
+  }
+  function cmd(func, args) {
+    if (!frame.contentWindow) return;
+    try { frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), YT_ORIGIN); } catch (_) {}
+  }
+  function bindFrame() {
+    listening = false;
+    frame.addEventListener('load', onFrameLoad);
+  }
+  function onFrameLoad() {
+    try {
+      frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN);
+      listening = true;
+    } catch (_) {}
+  }
+  function setFrame(src) {
+    if (lastSrc === src && frame.parentNode) return;
+    lastSrc = src;
+    frame.removeEventListener('load', onFrameLoad);
+    frame.src = src;
+    bindFrame();
+  }
 
   function key(act, x, y, w, h, cls, inner, label) {
     return `<button class="k ${cls}" data-vact="${act}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" aria-label="${label}">${inner}</button>`;
@@ -33,8 +71,8 @@
       <i class="lip top"></i><div class="slot thin" style="left:150px;top:16px;width:600px"></div><div class="silk tiny" style="left:790px;top:14px">${model}</div>
       ${keys}
       <div class="vscreen" style="left:104px;top:36px;width:840px;height:416px"><div class="vhold"></div>
-        <div class="vover"><small>E.T.TATTOO VIDEO</small><b data-v="title">—</b><span data-v="sub"></span></div>
-        <div class="vclock" data-v="time">00:00 / 00:00</div><div class="vbadge" data-v="badge">${matchMedia('(pointer:coarse)').matches ? 'MUTED · TAP 🔈 KEY (LEFT)' : 'MUTED · TAP SPEAKER KEY FOR SOUND'}</div>
+        <div class="vover"><small>JET LIFE RECORDINGS</small><b data-v="title">—</b><span data-v="sub"></span></div>
+        <div class="vclock" data-v="time">00:00 / 00:00</div><div class="vbadge" data-v="badge">TAP PLAY TO WATCH</div>
         <i class="glass big"></i></div>
       <div class="vbar" style="left:104px;top:462px;width:840px;height:58px">${bar}</div>
       <div class="vbrand"><img src="assets/logo-96.webp" alt="" width="22" height="22"><b>E.T.TATTOO</b></div>
@@ -45,57 +83,119 @@
     const f = stage.querySelector('.face'); if (f) f.style.transform = `scale(${k})`;
   }
   function q(k) { return root && root.querySelector(`[data-v="${k}"]`); }
+  const fmt = x => isFinite(x) && x > 0 ? `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(Math.floor(x % 60)).padStart(2, '0')}` : '00:00';
   function sync() {
     if (!root) return; const c = S.list[S.i] || {};
-    const t = q('title'); if (t) t.textContent = c.title || 'No clips yet';
-    const s = q('sub'); if (s) s.textContent = `Clip ${S.list.length ? S.i + 1 : 0} of ${S.list.length}${S.shuffle ? ' · SHUFFLE' : ''}${S.loop ? ' · LOOP' : ''}`;
-    root.classList.toggle('vplaying', !V.paused); root.classList.toggle('vmuted', V.muted); root.classList.toggle('vover-off', !S.overlay);
+    const t = q('title'); if (t) t.textContent = c.title || (S.list.length ? 'Jet Life Recordings' : 'Latest uploads');
+    const s = q('sub'); if (s) s.textContent = S.list.length
+      ? `Clip ${S.i + 1} of ${S.list.length}${S.shuffle ? ' · SHUFFLE' : ''}${S.loop ? ' · LOOP' : ''}`
+      : 'Official channel · uploads';
+    const tm = q('time'); if (tm) tm.textContent = `${fmt(S.t)} / ${fmt(S.dur)}`;
+    const badge = q('badge'); if (badge) badge.textContent = S.muted ? 'MUTED' : (S.playing ? 'PLAYING' : 'TAP PLAY TO WATCH');
+    root.classList.toggle('vplaying', S.playing); root.classList.toggle('vmuted', S.muted); root.classList.toggle('vover-off', !S.overlay || S.playing);
     root.querySelectorAll('[data-vact=loop]').forEach(b => b.classList.toggle('lit', S.loop));
     root.querySelectorAll('[data-vact=shuffle]').forEach(b => b.classList.toggle('lit', S.shuffle));
+    window.dispatchEvent(new CustomEvent('etb:yt-sync', { detail: { index: S.i, playing: S.playing, id: c.id } }));
   }
-  const fmt = x => isFinite(x) ? `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(Math.floor(x % 60)).padStart(2, '0')}` : '00:00';
-  V.addEventListener('timeupdate', () => { const e = q('time'); if (e) e.textContent = `${fmt(V.currentTime)} / ${fmt(V.duration)}`; });
-  V.addEventListener('ended', () => next(1, true));
-  V.addEventListener('play', sync); V.addEventListener('pause', sync); V.addEventListener('volumechange', sync);
-  V.addEventListener('error', () => setTimeout(() => next(1, true), 1500));   // broken clip: move on, never stall the unit
+
   function load(i, autoplay) {
-    if (!S.list.length) { V.removeAttribute('src'); V.poster = ''; sync(); return; }
-    S.i = (i + S.list.length) % S.list.length; const c = S.list[S.i]; V.poster = c.poster || ''; V.src = c.src;
-    if (autoplay && S.wanted && !document.hidden) V.play().catch(() => {}); sync();
+    if (!S.list.length) {
+      setFrame(playlistSrc());
+      S.playing = false;
+      sync();
+      return;
+    }
+    S.i = (i + S.list.length) % S.list.length;
+    const c = S.list[S.i];
+    S.t = 0; S.dur = 0;
+    if (listening && frame.parentNode && lastSrc && lastSrc.indexOf('/embed/videoseries') < 0 && autoplay) {
+      cmd('loadVideoById', [c.id]);
+      S.wanted = true;
+    } else {
+      setFrame(embedSrc(c.id, !!autoplay));
+      S.wanted = !!autoplay;
+    }
+    S.playing = !!autoplay;
+    sync();
   }
   function next(d, auto) {
     if (!S.list.length) return;
     if (S.shuffle && S.list.length > 1) { let j; do { j = Math.floor(Math.random() * S.list.length); } while (j === S.i); return load(j, true); }
-    if (auto && !S.loop && S.i === S.list.length - 1 && d > 0) { S.wanted = false; sync(); return; }
+    if (auto && !S.loop && S.i === S.list.length - 1 && d > 0) { S.wanted = false; S.playing = false; cmd('pauseVideo'); sync(); return; }
     load(S.i + d, true);
   }
   function act(a) {
-    if (a === 'play') { S.wanted = V.paused; V.paused ? V.play().catch(() => {}) : V.pause(); }
-    else if (a === 'mute') { V.muted = !V.muted; if (!V.muted && V.volume < 0.2) V.volume = 0.6; }
-    else if (a === 'vol+') { V.muted = false; V.volume = Math.min(1, V.volume + 0.1); }
-    else if (a === 'vol-') { V.volume = Math.max(0, V.volume - 0.1); }
+    if (a === 'play') {
+      if (S.playing) { S.wanted = false; cmd('pauseVideo'); S.playing = false; }
+      else { S.wanted = true; if (!lastSrc || lastSrc.indexOf('/embed/') < 0) load(S.i, true); else cmd('playVideo'); S.playing = true; window.dispatchEvent(new Event('etb:video-play')); }
+    } else if (a === 'mute') { S.muted = !S.muted; cmd(S.muted ? 'mute' : 'unMute'); }
+    else if (a === 'vol+') { S.muted = false; S.vol = Math.min(100, S.vol + 10); cmd('unMute'); cmd('setVolume', [S.vol]); }
+    else if (a === 'vol-') { S.vol = Math.max(0, S.vol - 10); cmd('setVolume', [S.vol]); if (S.vol === 0) { S.muted = true; cmd('mute'); } }
     else if (a === 'next') next(1); else if (a === 'prev') next(-1);
     else if (a === 'loop') S.loop = !S.loop; else if (a === 'shuffle') S.shuffle = !S.shuffle;
     else if (a === 'disp') S.overlay = !S.overlay;
     else if (a === 'req') document.getElementById('requests')?.scrollIntoView({behavior: 'smooth'});
     sync();
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) V.pause(); else if (S.wanted && S.list.length) V.play().catch(() => {}); });
+
+  window.addEventListener('message', e => {
+    if (e.origin !== YT_ORIGIN && e.origin !== 'https://www.youtube.com') return;
+    let data = e.data;
+    if (typeof data === 'string') { try { data = JSON.parse(data); } catch { return; } }
+    if (!data || typeof data !== 'object') return;
+    const info = data.info;
+    const state = (info && typeof info === 'object' && 'playerState' in info)
+      ? info.playerState
+      : (data.event === 'onStateChange' ? (typeof info === 'number' ? info : info && info.playerState) : undefined);
+    if (info && typeof info === 'object') {
+      if (typeof info.currentTime === 'number') S.t = info.currentTime;
+      if (typeof info.duration === 'number') S.dur = info.duration;
+      if (typeof info.muted === 'boolean') S.muted = info.muted;
+      if (typeof info.volume === 'number') S.vol = info.volume;
+    }
+    if (state === 1) {
+      S.playing = true; S.wanted = true;
+      window.dispatchEvent(new Event('etb:video-play'));
+    } else if (state === 2) {
+      S.playing = false;
+    } else if (state === 0) {
+      S.playing = false;
+      if (S.wanted) next(1, true);
+    }
+    if (state !== undefined || (info && (info.currentTime != null || info.duration != null))) sync();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && S.playing) { cmd('pauseVideo'); }
+    else if (!document.hidden && S.wanted && S.list.length) cmd('playVideo');
+  });
+  window.addEventListener('etb:radio-play', () => {
+    if (S.playing || S.wanted) { S.wanted = false; S.playing = false; cmd('pauseVideo'); sync(); }
+  });
+
   window.ETB_VIDEO = {
-    el: V,
-    mount(el, deckId) {          // called on every deck switch: restyle, keep the same <video> playing
-      stage = el; stage.innerHTML = html(deckId); root = stage; stage.querySelector('.vhold').appendChild(V); if (window.ETB_tex) ETB_tex(stage, 'v' + (SKIN[deckId] ? deckId : 'nightrider'));
+    mode: 'youtube',
+    el: frame,
+    mount(el, deckId) {          // called on every deck switch: restyle, keep the same iframe
+      stage = el; stage.innerHTML = html(deckId); root = stage; const hold = stage.querySelector('.vhold'); if (hold) hold.appendChild(frame); if (window.ETB_tex) ETB_tex(stage, 'v' + (SKIN[deckId] ? deckId : 'nightrider'));
       stage.onclick = e => { const b = e.target.closest('[data-vact]'); if (b) { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); act(b.dataset.vact); } };
+      if (!lastSrc) { if (S.list.length) setFrame(embedSrc(S.list[S.i].id, false)); else setFrame(playlistSrc()); }
       fit(); sync();
     },
     fit,
     setList(list, cfg) {
-      const cur = S.list[S.i] && S.list[S.i].src; S.list = list || []; Object.assign(S, {loop: cfg.loop !== false, shuffle: !!cfg.shuffle});
-      const keep = S.list.findIndex(c => c.src === cur);
-      if (keep >= 0) { S.i = keep; sync(); } else load(0, !(navigator.connection && navigator.connection.saveData));
+      const cur = S.list[S.i] && S.list[S.i].id;
+      S.list = (list || []).filter(c => c && c.id);
+      if (cfg) Object.assign(S, {loop: cfg.loop !== false, shuffle: !!cfg.shuffle});
+      const keep = cur ? S.list.findIndex(c => c.id === cur) : -1;
+      if (keep >= 0) { S.i = keep; if (!lastSrc) load(S.i, false); else sync(); }
+      else load(0, false);
     },
-    hide(h) { if (stage) stage.closest('.vdin').hidden = h; if (h) V.pause(); }
+    playAt(i, autoplay) { load(i, autoplay !== false); },
+    pause() { S.wanted = false; S.playing = false; cmd('pauseVideo'); sync(); },
+    hide(h) { const wrap = stage && stage.closest('.vdin'); if (wrap) wrap.hidden = h; if (h) { S.wanted = false; cmd('pauseVideo'); S.playing = false; } }
   };
+  window.ETB_YT = { pause: () => window.ETB_VIDEO.pause(), playAt: (i, a) => window.ETB_VIDEO.playAt(i, a) };
   addEventListener('resize', fit);
   document.addEventListener('click', e => { const b = e.target.closest('.vdeck-bar [data-vact]'); if (b) act(b.dataset.vact); });
 })();

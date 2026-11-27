@@ -14,7 +14,7 @@ The car-deck player (Night Rider, Multi-CD, Stack, Touch) is the same style of d
 
 The site links out to the official shop at [jetlifeapparel.com](https://jetlifeapparel.com) (clean URL, no ad tracking) and shows the latest clothing in a carousel at the bottom of the page.
 
-A video player on the page embeds the latest uploads from the official [Jet Life Recordings](https://www.youtube.com/@jetliferecordings) YouTube channel (`UCpwOvOFobbf-qg-gMhrdymQ`). The list is refreshed about every six hours from the channel's public RSS feed into `assets/video/latest.json` (no API key). If that file cannot load, the player falls back to the channel uploads playlist.
+A matching in-dash video deck sits directly under the car stereo, the same way it does on Lowride Life Radio, and embeds the latest uploads from the official [Jet Life Recordings](https://www.youtube.com/@jetliferecordings) YouTube channel (`UCpwOvOFobbf-qg-gMhrdymQ`). The list is refreshed about every six hours from the channel's public RSS feed into `assets/video/latest.json` (no API key). If that file cannot load, the player falls back to the channel uploads playlist. A thumbnail strip under the unit lets you pick a video. Starting a video pauses the radio, and starting the radio pauses the video.
 
 See `docs/SETUP.md` for domain DNS, the stream subdomain plan, and the music-loading checklist.
 
