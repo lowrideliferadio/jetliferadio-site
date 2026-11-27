@@ -65,7 +65,7 @@
       ['play', `<span class="i pp">${ic.play}${ic.pause}</span>`, 'Play / pause video', 'home'], ['disp', '<em>▭</em><small>DISP</small>', 'Show / hide info'], ['next', `<span class="i">${ic.next}</span>`, 'Next clip'], ['prev', `<span class="i">${ic.prev}</span>`, 'Previous clip']];
     let y = 44; const keys = col.map(c => { const h = c[3] ? 76 : 50, k = key(c[0], 22, y, 64, h, kc + (c[3] ? ' ' + c[3] : ''), c[1], c[2]); y += h + 10; return k; }).join('');
     const bar = [['play', `<span class="i pp">${ic.play}${ic.pause}</span>`, 'Play / pause'], ['prev', ic.prev, 'Previous clip'], ['next', ic.next, 'Next clip'],
-      ['loop', ic.repeat, 'Loop playlist'], ['shuffle', ic.shuffle, 'Shuffle'], ['req', ic.mic, 'Request a song']]
+      ['loop', ic.repeat, 'Loop playlist'], ['shuffle', ic.shuffle, 'Shuffle'], ['chan', ic.mic, 'Open Jet Life Recordings on YouTube']]
       .map((b, i) => `<button class="k vb${i === 5 ? ' last' : ''}" data-vact="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('');
     return `<div class="face" style="width:${W}px;height:${H}px"><div class="plate ${plate}" style="height:${H}px">
       <i class="lip top"></i><div class="slot thin" style="left:150px;top:16px;width:600px"></div><div class="silk tiny" style="left:790px;top:14px">${model}</div>
@@ -75,7 +75,7 @@
         <div class="vclock" data-v="time">00:00 / 00:00</div><div class="vbadge" data-v="badge">TAP PLAY TO WATCH</div>
         <i class="glass big"></i></div>
       <div class="vbar" style="left:104px;top:462px;width:840px;height:58px">${bar}</div>
-      <div class="vbrand"><img src="assets/logo-96.webp" alt="" width="22" height="22"><b>E.T.TATTOO</b></div>
+      <div class="vbrand"><img src="assets/logo-96.webp" alt="" width="22" height="22"><b>JET LIFE RECORDINGS</b></div>
     </div></div>`;
   }
   function fit() {
@@ -134,11 +134,12 @@
     else if (a === 'next') next(1); else if (a === 'prev') next(-1);
     else if (a === 'loop') S.loop = !S.loop; else if (a === 'shuffle') S.shuffle = !S.shuffle;
     else if (a === 'disp') S.overlay = !S.overlay;
-    else if (a === 'req') document.getElementById('requests')?.scrollIntoView({behavior: 'smooth'});
+    else if (a === 'chan') window.open((window.ETB_SITE && ETB_SITE.youtube) || 'https://www.youtube.com/@jetliferecordings', '_blank', 'noopener,noreferrer');
     sync();
   }
 
   window.addEventListener('message', e => {
+    if (e.source !== frame.contentWindow) return;
     if (e.origin !== YT_ORIGIN && e.origin !== 'https://www.youtube.com') return;
     let data = e.data;
     if (typeof data === 'string') { try { data = JSON.parse(data); } catch { return; } }

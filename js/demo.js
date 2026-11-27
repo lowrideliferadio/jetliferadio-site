@@ -21,7 +21,6 @@ window.ETB_DEMO = p => {
       theme: {scheme: 'jet-black', accent: '#c9a24a', accent2: '#d4c4a0', bg: '#050505'}, decks: {enabled: ['nightrider', 'multicd', 'stack', 'touch'], default: 'nightrider'},
       background: {type: 'preset', preset: 'night-sky'},
       video: {enabled: false, loop: true, shuffle: false}},
-    '/api/public/videos': [],
-    '/api/requestable': [{id: 1, title: 'Runway Lights', artist: 'Catalog Preview'}, {id: 2, title: 'Cabin Pressure', artist: 'Catalog Preview'}, {id: 3, title: 'New Orleans Nights', artist: 'Catalog Preview'}]
+    '/api/public/videos': []
   })[p] || {};
 };

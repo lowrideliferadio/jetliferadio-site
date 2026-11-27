@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jet Life Radio — Curren$y and the Jet Life Recordings catalog, live 24/7</title>
-<meta name="description" content="Jet Life Radio — 24/7 internet radio for Curren$y and the Jet Life Recordings catalog. Tune in from the car stereo deck, request joints and see who's listening worldwide.">
+<meta name="description" content="Jet Life Radio — 24/7 internet radio for Curren$y and the Jet Life Recordings catalog. Tune in from the car stereo deck and see who's listening worldwide.">
 <meta name="theme-color" content="#050505">
 <meta property="og:title" content="Jet Life Radio"><meta property="og:description" content="Curren$y and the Jet Life Recordings catalog, live 24/7.">
 <meta property="og:image" content="https://lowrideliferadio.github.io/jetliferadio-site/assets/og.jpg"><meta property="og:url" content="https://lowrideliferadio.github.io/jetliferadio-site/"><link rel="canonical" href="https://lowrideliferadio.github.io/jetliferadio-site/"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Jet Life Radio logo"><meta name="twitter:card" content="summary_large_image"><meta property="og:type" content="website">
@@ -21,7 +21,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <a class="logo" href="#" aria-label="Jet Life Radio home"><img class="jlr-word" src="assets/brand/jlr-wordmark.webp" alt="Jet Life Radio" width="755" height="305"></a>
-  <nav aria-label="Sections"><a href="#schedule">Schedule</a><a href="#recent">Recent</a><a href="#requests">Requests</a><a href="#map">Map</a><a href="#djs">DJs</a><a href="#videos">Videos</a><a href="#shop">Apparel</a></nav>
+  <nav aria-label="Sections"><a href="#schedule">Schedule</a><a href="#recent">Recent</a><a href="#map">Map</a><a href="#videos">Videos</a><a href="#shop">Apparel</a></nav>
   <a class="shop-btn" href="https://jetlifeapparel.com" target="_blank" rel="noopener noreferrer">Shop Jet Life Apparel</a>
   <span class="onair-pill"><i></i><span>ON AIR</span></span>
 </header>
@@ -34,6 +34,11 @@
   <div class="rig">
     <p id="heroText" class="hero-text" hidden></p>
     <div class="din"><div id="deck" class="deck" role="group" aria-label="Car stereo player"></div></div>
+    <div class="switcher">
+      <button id="prevDeck" class="arrow" aria-label="Previous deck">‹</button>
+      <div><div class="dots" role="group" aria-label="Choose a deck"></div><div id="deckName" class="deck-name"></div></div>
+      <button id="nextDeck" class="arrow" aria-label="Next deck">›</button>
+    </div>
     <div class="din vdin" id="videos">
       <div id="vdeck" class="deck vdeck" role="group" aria-label="Jet Life Recordings video deck"></div>
       <p class="yt-lead">Latest videos from the official <a id="ytChannelLink" href="https://www.youtube.com/@jetliferecordings" target="_blank" rel="noopener noreferrer">@jetliferecordings</a> channel.</p>
@@ -42,11 +47,6 @@
         <div id="ytStrip" class="yt-strip" tabindex="0" aria-label="Latest Jet Life Recordings videos"></div>
         <button type="button" class="carousel-nav next" data-yt-next aria-label="Next videos">›</button>
       </div>
-    </div>
-    <div class="switcher">
-      <button id="prevDeck" class="arrow" aria-label="Previous deck">‹</button>
-      <div><div class="dots" role="group" aria-label="Choose a deck"></div><div id="deckName" class="deck-name"></div></div>
-      <button id="nextDeck" class="arrow" aria-label="Next deck">›</button>
     </div>
     <div class="np">
       <div class="art" aria-hidden="true"><span>ART<br>PLACEHOLDER</span></div>
@@ -70,19 +70,9 @@
 
 <section id="schedule" class="sec"><h2><span>F2</span>Schedule</h2><ul id="shows" class="shows"></ul></section>
 <section id="recent" class="sec"><h2><span>F4</span>Recently played</h2><ol id="recentList" class="recent"></ol></section>
-<section id="requests" class="sec"><h2><span>F3</span>Request a song</h2>
-  <form id="reqForm" class="req" autocomplete="off">
-    <label>Song<input id="reqQ" placeholder="Search artist or title" required></label><ul id="reqList" class="reqlist"></ul>
-    <label>Your name<input id="reqName" maxlength="40"></label>
-    <label>Shout-out<input id="reqMsg" maxlength="200"></label>
-    <button type="submit" class="cta">Send request</button>
-  </form></section>
 <section id="map" class="sec"><h2><span>F5</span>Listening worldwide</h2>
   <div class="map"><img src="assets/world-dots.webp" alt="World map of current listeners" loading="lazy" width="1000" height="394"><div id="mapDots"></div></div>
   <p id="mapInfo" class="muted"></p><p class="fine attr">City-level only · no personal data · <a href="https://db-ip.com" rel="noopener">IP Geolocation by DB-IP</a></p></section>
-<section id="djs" class="sec"><h2>DJs</h2>
-  <ul class="djs"><li><div class="ph" aria-hidden="true">PHOTO<br>PLACEHOLDER</div><b>DJ E.T.</b><span>Cabin Pressure · Mon–Fri</span></li>
-  <li><div class="ph" aria-hidden="true">PHOTO<br>PLACEHOLDER</div><b>Guest DJs</b><span>Weekend Jet Life · Sat–Sun</span></li></ul></section>
 <section id="socials" class="sec"><h2><span>F6</span>Follow</h2><div id="socialLinks" class="socials"></div></section>
 
 <section id="shop" class="sec shop-sec">
@@ -98,7 +88,8 @@
 <footer class="foot"><img src="assets/logo-96.webp" alt="" width="28" height="28" loading="lazy"><span>© Jet Life Radio · Player by E.T.TATTOO</span><a class="shop-foot" href="https://jetlifeapparel.com" target="_blank" rel="noopener noreferrer">Shop Jet Life Apparel</a><a href="#main">Back to top</a></footer>
 <div id="mini" class="mini" hidden><div class="mini-art" aria-hidden="true"></div><div class="mini-t"><b id="miniTitle">Jet Life Radio</b><span id="miniArtist">Live 24/7</span></div>
   <button data-act="reconnect" class="mini-k" aria-label="Reconnect stream">↻</button><button data-act="play" class="mini-k play" aria-label="Play / pause"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 5l12 7-12 7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button></div>
+<div id="ytRadioTest" class="yt-radio-test" aria-hidden="true"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="js/config.js"></script><script src="js/plates.js"></script><script src="js/bg.js"></script><script src="js/vfd.js" defer></script><script src="js/decks.js" defer></script><script src="js/demo.js" defer></script><script src="js/videodeck.js" defer></script><script src="js/app.js" defer></script><script src="js/shop.js" defer></script><script src="js/videos.js" defer></script><script src="js/touch.js" defer></script>
+<script src="js/config.js"></script><script src="js/plates.js"></script><script src="js/bg.js"></script><script src="js/vfd.js" defer></script><script src="js/decks.js" defer></script><script src="js/demo.js" defer></script><script src="js/videodeck.js" defer></script><script src="js/testradio.js" defer></script><script src="js/app.js" defer></script><script src="js/shop.js" defer></script><script src="js/videos.js" defer></script><script src="js/touch.js" defer></script>
 </body>
 </html>

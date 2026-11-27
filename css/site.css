@@ -108,7 +108,7 @@ html:not(.onair) .onair-pill{opacity:.4}
 [aria-pressed=true].k{filter:brightness(1.12)}
 
 /* switcher */
-.switcher{display:flex;align-items:center;justify-content:center;gap:16px;margin:14px 0 6px}
+.switcher{display:flex;align-items:center;justify-content:center;gap:16px;margin:8px 0 12px}
 .arrow{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff26;background:linear-gradient(#22242b,#101115);font:700 26px/1 Rajdhani;color:#cfd8e6;box-shadow:0 4px 10px #0009}
 .dots{display:flex;gap:10px;justify-content:center}
 .dots button{width:30px;height:6px;border-radius:3px;border:0;background:#ffffff30}
@@ -259,7 +259,7 @@ html:not(.onair) .onair-pill{opacity:.4}
 .vk-night{color:#7dffa0}.vk-night.home{color:#fff;background:radial-gradient(90% 70% at 50% 35%,#ff8cc6,#ff3d93 45%,#8a0f4a);box-shadow:0 0 18px #ff4fa090,inset 0 2px 3px #fff9,0 0 0 2px #000}
 .gunkey.home{background:radial-gradient(circle at 45% 35%,#c8ffd2,#3ae36d 40%,#0d7a2e 80%);color:#022b0f;box-shadow:0 0 18px #3dff7a90,0 0 0 2px #000}
 .silv.home{background:linear-gradient(#7af2ff,#11b8d0 45%,#06707f);color:#00262c;box-shadow:0 0 14px #2fe0ff80,inset 0 1px 0 #fffc,0 0 0 1px #034a54}
-.vbrand{position:absolute;left:24px;bottom:24px;display:flex;align-items:center;gap:7px;font:900 12px Orbitron;letter-spacing:.12em;color:#c9d0db}
+.vbrand{position:absolute;left:24px;bottom:24px;display:flex;align-items:center;gap:7px;font:900 11px Orbitron;letter-spacing:.08em;color:#c9d0db}
 .silver .vbrand{color:#2b3038}.vbrand img{border-radius:50%}
 
 /* ---- banner, hero text, reconnect ---- */
@@ -420,3 +420,7 @@ html,body{max-width:100%;overflow-x:hidden}
 @media (max-width:760px){
   .vdin .yt-lead{font-size:13px;margin-top:10px}
 }
+
+/* Prelaunch test radio source: off-screen youtube-nocookie embed (must stay in the layout, not display:none, or browsers may block audio). */
+.yt-radio-test{position:fixed;right:8px;bottom:8px;width:200px;height:113px;overflow:hidden;pointer-events:none;z-index:0;opacity:.02}
+.yt-radio-test iframe{width:200px;height:113px;border:0;display:block}

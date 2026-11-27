@@ -24,44 +24,86 @@
     freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); applyEQ(); applyVol();
   }
   function applyEQ() { const g = DECKS[2].EQP[st.eqPreset] || DECKS[2].EQP.FLAT; eq.forEach((b, i) => b.gain.value = g[i]); }
-  function applyVol() { if (gain) gain.gain.value = st.muted ? 0 : st.vol * st.vol; else au.volume = st.muted ? 0 : st.vol; }
+  function applyVol() { if (gain) gain.gain.value = st.muted ? 0 : st.vol * st.vol; else au.volume = st.muted ? 0 : st.vol; if (PRE && window.ETB_TEST) { ETB_TEST.setMuted(st.muted); ETB_TEST.setVolume(st.muted ? 0 : st.vol); } }
   /* Robust live player: ONE persistent <audio> element (deck skins are visual only), auto-reconnect with backoff,
      stall watchdog (no progress for 3 s → reconnect), MP3 primary → AAC → HLS (where native) fallback. */
   const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []);
   const P = {want: false, src: 0, tries: 0, lastT: 0, lastProg: 0, timer: 0, reconnects: 0};
   au.preload = 'none';
   function startSrc() { au.src = SOURCES[P.src] + (SOURCES[P.src].includes('?') ? '&' : '?') + 't=' + Date.now(); P.lastProg = performance.now(); return au.play(); }
+  function applyTestNP() {
+    const tr = window.ETB_TEST && ETB_TEST.current();
+    if (!tr) return;
+    const d = { on_air: false, live: false, listeners: 0, show: 'Test · prelaunch', now: { title: tr.title, artist: tr.artist } };
+    const n = d.now;
+    st.title = [n.artist, n.title].filter(Boolean).join(' - ');
+    st.np = n; st.npAt = Date.now() / 1000; st.show = d.show;
+    if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: n.title, artist: n.artist, album: C.station,
+      artwork: [{src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png'}, {src: 'assets/icon-192.png', sizes: '192x192', type: 'image/png'}]});
+    $('#npTitle').textContent = n.title;
+    $('#npArtist').textContent = n.artist;
+    $('#miniTitle').textContent = n.title;
+    $('#miniArtist').textContent = n.artist;
+    $('#npShow').textContent = 'TEST · PRELAUNCH';
+    $('#npLis').textContent = '—';
+    const pl = $('.onair-pill>span'); if (pl) pl.textContent = 'SOON';
+    setStatus('Test track — the live stream launches soon');
+  }
   async function play() {
-    if (PRE) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
+    if (PRE) {
+      if (!window.ETB_TEST) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
+      window.dispatchEvent(new Event('etb:radio-play'));
+      P.want = true;
+      st.playing = true;
+      applyTestNP();
+      sync();
+      try { await ETB_TEST.play(); } catch (e) {}
+      applyTestNP();
+      sync();
+      return;
+    }
     window.dispatchEvent(new Event('etb:radio-play'));
     P.want = true; graph(); if (ac.state === 'suspended') await ac.resume().catch(() => {});
     try { await startSrc(); } catch (e) { scheduleReconnect('start failed'); }
     sync();
   }
-  function stop() { P.want = false; clearTimeout(P.timer); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync(); }
+  function stop() {
+    P.want = false; clearTimeout(P.timer);
+    if (PRE && window.ETB_TEST) ETB_TEST.pause();
+    au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync();
+  }
   function scheduleReconnect(why) {
     if (!P.want) return; clearTimeout(P.timer); P.tries++; P.reconnects++;
     if (P.tries % 3 === 0) P.src = (P.src + 1) % SOURCES.length;          // after 3 failures try the next format
     const wait = Math.min(4000, 500 * Math.pow(2, Math.min(3, P.tries - 1))) * (0.8 + Math.random() * 0.4);   // 0.5 → 1 → 2 → 4 s cap (+/-20% jitter): back within ~4 s of the network returning
     setStatus(`Reconnecting… (${why})`); P.timer = setTimeout(() => { if (P.want) startSrc().catch(() => scheduleReconnect('retry failed')); }, wait);
   }
-  function reconnectNow() { P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); setStatus('Reconnecting…'); startSrc().catch(() => scheduleReconnect('retry failed')); sync(); }
+  function reconnectNow() { if (PRE && window.ETB_TEST) { if (st.playing) ETB_TEST.next(); else play(); return; } P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); setStatus('Reconnecting…'); startSrc().catch(() => scheduleReconnect('retry failed')); sync(); }
   au.addEventListener('playing', () => { st.playing = true; P.tries = 0; setStatus(''); sync(); window.dispatchEvent(new Event('etb:radio-play')); });
   addEventListener('etb:video-play', () => { if (P.want || st.playing) stop(); });
   au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; P.lastProg = performance.now(); } });
   ['error', 'ended', 'stalled'].forEach(ev => au.addEventListener(ev, () => { if (P.want && (ev !== 'stalled' || au.paused || au.readyState < 3)) scheduleReconnect(ev); }));
   au.addEventListener('pause', () => { if (P.want && !au.ended && document.visibilityState === 'visible' && navigator.mediaSession && au.error) scheduleReconnect('paused'); });
   setInterval(() => {   // stall watchdog
-    if (P.want && st.playing && !au.paused && performance.now() - P.lastProg > 3000) { st.playing = false; scheduleReconnect('stalled'); }
+    if (!PRE && P.want && st.playing && !au.paused && performance.now() - P.lastProg > 3000) { st.playing = false; scheduleReconnect('stalled'); }
   }, 1000);
-  addEventListener('online', () => { if (P.want && (!st.playing || performance.now() - P.lastProg > 1500)) reconnectNow(); });   // only if audio actually stopped
+  addEventListener('online', () => { if (!PRE && P.want && (!st.playing || performance.now() - P.lastProg > 1500)) reconnectNow(); });   // only if audio actually stopped
   function setStatus(t) { const e = $('#npStatus'); if (e) { e.textContent = t; e.hidden = !t; } }
   if ('mediaSession' in navigator) {   // lock screen / car head unit / headset buttons
     navigator.mediaSession.setActionHandler('play', () => play());
     navigator.mediaSession.setActionHandler('pause', () => stop());
     navigator.mediaSession.setActionHandler('stop', () => stop());
+    if (PRE) {
+      navigator.mediaSession.setActionHandler('nexttrack', () => { if (window.ETB_TEST) { ETB_TEST.next(); applyTestNP(); } });
+      navigator.mediaSession.setActionHandler('previoustrack', () => { if (window.ETB_TEST) { ETB_TEST.prev(); applyTestNP(); } });
+    }
   }
-  function sync() { document.documentElement.classList.toggle('playing', st.playing); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
+  if (PRE && window.ETB_TEST) {
+    ETB_TEST.on('playing', () => { st.playing = true; P.want = true; applyTestNP(); sync(); });
+    ETB_TEST.on('stopped', () => { if (!P.want) { st.playing = false; setStatus(''); sync(); } });
+  }
+
+  function sync() { document.documentElement.classList.toggle('playing', st.playing); document.documentElement.classList.toggle('test-track', !!(PRE && st.playing)); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
 
   // log-spaced 64-band spectrum from the analyser (or the deck's own DEMO pattern when idle, like a real head unit)
   const bins = Array.from({length: 65}, (_, i) => Math.round(2 * Math.pow(900 / 2, i / 64)));
@@ -72,6 +114,11 @@
       for (let i = 0; i < 64; i++) { let m = 0; for (let k = bins[i]; k <= Math.max(bins[i], bins[i + 1] - 1); k++) m = Math.max(m, freq[k]); s[i] = Math.pow(m / 255, 1.35); }
       let l = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; l += v * v; } l = Math.sqrt(l / wave.length) * 3.2;
       st.levelL += (Math.min(1, l) - st.levelL) * 0.35; st.levelR += (Math.min(1, l * (0.92 + 0.08 * Math.sin(st.t * 5))) - st.levelR) * 0.35;
+    } else if (st.playing) {
+      // Prelaunch test (YouTube audio can't feed Web Audio) — livelier stand-in meters while a test track is on.
+      const t = st.t; for (let i = 0; i < 64; i++) { const f = i / 64;
+        s[i] = Math.max(0, Math.min(1, 0.88 * Math.exp(-f * 1.15) * (0.5 + 0.5 * Math.sin(t * 11 + i * 0.34)) + 0.42 * Math.abs(Math.sin(t * 5.6 + f * 9)) * (1 - f * 0.45))); }
+      const b = 0.64 + 0.36 * Math.abs(Math.sin(t * 8.1)); st.levelL += (Math.min(1, b) - st.levelL) * 0.45; st.levelR += (Math.min(1, b * (0.88 + 0.12 * Math.sin(t * 6))) - st.levelR) * 0.45;
     } else {
       const t = st.t; for (let i = 0; i < 64; i++) { const f = i / 64;
         s[i] = Math.max(0, 0.55 * Math.exp(-f * 1.6) * (0.6 + 0.4 * Math.sin(t * 7.1 + i * 0.5)) + 0.22 * Math.abs(Math.sin(t * 3.3 + f * 11)) * (1 - f * 0.6) - 0.05); }
@@ -180,6 +227,7 @@
     $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
     $('#npShow').textContent = d.live ? 'LIVE ON AIR' : (d.show ? 'NOW · ' + d.show : 'AUTO DJ'); $('#npLis').textContent = (d.listeners || 0).toLocaleString('en-US');
     document.documentElement.classList.toggle('onair', d.on_air !== false);
+    if (PRE && window.ETB_TEST && (ETB_TEST.isPlaying() || P.want)) { applyTestNP(); return; }
     if (PRE) { $('#npShow').textContent = 'COMING SOON'; $('#npLis').textContent = '—'; const pl = $('.onair-pill>span'); if (pl) pl.textContent = 'SOON'; }
   }
   const refreshNP = () => get('/api/nowplaying').then(setNP).catch(() => {});
@@ -187,7 +235,7 @@
   if (!DEMO && !PRE && 'WebSocket' in window) { try { const ws = new WebSocket(C.api.replace(/^http/, 'ws') + '/ws');
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'nowplaying') refreshNP(); if (m.type === 'site') applySite(m.data); if (m.type === 'videos') loadVideos(); if (m.type === 'listeners') { st.listeners = m.data.current; $('#npLis').textContent = m.data.current.toLocaleString('en-US'); } }; } catch (_) {} }
 
-  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: loadMap, requests: initRequests}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
+  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: loadMap}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
   $$('main section[id]').forEach(s => io.observe(s));
   const hhmm = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
   function loadSchedule() { get('/api/schedule').then(d => { const days = {mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'};
@@ -196,14 +244,6 @@
   function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots');
     box.innerHTML = m.points.map(p => `<i style="left:${(p.lon + 180) / 360 * 100}%;top:${(84 - p.lat) / 142 * 100}%;--s:${Math.round(6 + Math.sqrt(p.listeners) * 3)}px" title="${p.label ? esc(p.label) + ' · ' : ''}${p.listeners} listening"></i>`).join('');
     $('#mapInfo').textContent = `${(m.listeners || 0).toLocaleString('en-US')} listening in ${m.countries} countries`; }).catch(() => {}); }
-  function initRequests() { const q = $('#reqQ'), list = $('#reqList'); let tm = 0, sel = null;
-    q.oninput = () => { clearTimeout(tm); tm = setTimeout(() => get('/api/requestable?q=' + encodeURIComponent(q.value)).then(r => { list.innerHTML = r.map(t => `<li><button type="button" data-id="${t.id}">${esc(t.artist)} – ${esc(t.title)}</button></li>`).join(''); }), 250); };
-    list.onclick = e => { const b = e.target.closest('button'); if (!b) return; sel = +b.dataset.id; q.value = b.textContent; list.innerHTML = ''; };
-    $('#reqForm').onsubmit = async e => { e.preventDefault(); if (!sel) return toast('Pick a song from the list first');
-      if (DEMO) return toast('Demo mode — request not sent');
-      if (PRE) return toast('Song requests open when the stream launches');
-      const r = await fetch(C.api + '/api/requests', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({track_id: sel, name: $('#reqName').value, message: $('#reqMsg').value})});
-      const j = await r.json().catch(() => ({})); toast(r.ok ? (j.status === 'queued' ? 'Requested! It’s in the queue.' : 'Played recently — try another one.') : (j.detail || 'Request failed')); }; }
   function renderSocials(list) { $('#socialLinks').innerHTML = list.map(s => s.url ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.label)}</a>` : `<span class="soon">${esc(s.label)}</span>`).join(''); }
   renderSocials(C.socials);
 

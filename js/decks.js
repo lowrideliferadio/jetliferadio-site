@@ -1,11 +1,11 @@
 /* Deck skins. Each skin: faceplate markup in a fixed design space (scaled as one unit, so nothing is ever
    stretched), the VFD canvases it owns, and a draw(st) that renders those canvases every frame. */
 (function () {
-  const PRESETS = [['LIVE', 'live'], ['SCHED', 'schedule'], ['REQ', 'requests'], ['RECENT', 'recent'], ['MAP', 'map'], ['SOCIAL', 'socials']];
+  const PRESETS = [['LIVE', 'live'], ['SCHED', 'schedule'], ['VIDEO', 'videos'], ['RECENT', 'recent'], ['MAP', 'map'], ['SOCIAL', 'socials']];
   const btn = (act, x, y, w, h, cls, inner, label) =>
     `<button class="k ${cls}" data-act="${act}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" aria-label="${label || act}">${inner || ''}</button>`;
   const cv = (id, x, y, w, h) => `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><canvas data-vfd="${id}" data-w="${w}" data-h="${h}"></canvas><i class="glass"></i></div>`;
-  const brand = (x, y, model, cls = '') => `<div class="brand ${cls}" style="left:${x}px;top:${y}px"><img src="assets/logo-96.webp" alt="" width="34" height="34"><span><b>E.T.TATTOO</b><small>${model}</small></span></div>`;
+  const brand = (x, y, model, cls = '') => `<div class="brand ${cls}" style="left:${x}px;top:${y}px"><img src="assets/logo-96.webp" alt="" width="34" height="34"><span><b>JET LIFE</b><small>RECORDINGS</small></span></div>`;
   const ICON = {play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'};
   const cyc = st => (st.title || '').toUpperCase();
   const scroll = (txt, n, t, speed = 4.2) => {   // marquee for segment displays
@@ -88,7 +88,7 @@
         ${cv('main', 252, 128, 612, 250)}
         ${btn('mode', 888, 140, 76, 40, 'key gunkey sm', '<em>DECK</em>', 'Next deck')}
         ${btn('preset5', 888, 192, 76, 40, 'key gunkey sm', '<em>MAP</em>', 'Listener map')}
-        ${btn('preset3', 888, 244, 76, 40, 'key gunkey sm', '<em>REQ</em>', 'Request a song')}
+        ${btn('preset3', 888, 244, 76, 40, 'key gunkey sm', '<em>VIDEO</em>', 'Videos')}
         ${btn('disp', 888, 296, 76, 40, 'key gunkey sm', '<em>DISP</em>', 'Display mode')}
         ${[['DISP', 'disp'], ['SCAN', 'preset2'], ['LIST', 'preset4'], ['A−', 'voldn'], ['A+', 'volup'], ['MUTE', 'mute']].map((b, i) =>
           btn(b[1], 262 + i * 100, 400, 88, 34, 'key gunkey soft', `<em>${b[0]}</em>`, b[0])).join('')}
@@ -164,7 +164,7 @@
           ${cv('cd', 512, 96, 456, 132)}
           ${brand(780, 236, 'CD HEAD UNIT · ET-5500', 'dark')}
           ${btn('disp', 124, 120, 140, 44, 'key teal', '<em>DISP / MODE</em>', 'Display mode')}
-          ${btn('preset3', 124, 176, 140, 44, 'key teal', '<em>REQUEST</em>', 'Request a song')}
+          ${btn('preset3', 124, 176, 140, 44, 'key teal', '<em>VIDEO</em>', 'Videos')}
         </div>`;
     },
     draw(V, st) {
@@ -236,7 +236,7 @@
           <div class="ts-prog"><small data-ts="elapsed">00'00"</small><i><b data-ts="bar"></b></i></div>
           <div class="ts-bar">
             ${[['play', `<span class="ico">${ICON.play}${ICON.pause}</span>`, 'Play / pause'], ['dispprev', I.prev, 'Previous screen'], ['disp', I.next, 'Next screen'],
-               ['reconnect', I.repeat, 'Reconnect stream'], ['preset5', I.shuffle, 'Listener map'], ['preset3', I.mic, 'Request a song']]
+               ['reconnect', I.repeat, 'Reconnect stream'], ['preset5', I.shuffle, 'Listener map'], ['preset3', I.mic, 'Videos']]
               .map((b, i) => `<button class="k tb${i === 5 ? ' last' : ''}" data-act="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('')}
           </div>
           <div class="ts-vis" data-ts="vis"><canvas data-vfd="vis" data-w="850" data-h="440"></canvas></div>
