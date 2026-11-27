@@ -374,3 +374,38 @@ html,body{max-width:100%;overflow-x:hidden}
 @media (min-width:900px){
   .top nav a.shop-nav{color:#c9a24a}
 }
+
+/* ---- Jet Life Recordings YouTube player (car-deck bezel + thumbnail strip) ---- */
+.video-sec{padding-bottom:20px}
+.yt-deck{background:linear-gradient(#1a1a1a,#0a0a0a 40%,#050505);border:1px solid #c9a24a55;border-radius:18px;padding:16px 16px 12px;box-shadow:0 0 0 1px #000,0 18px 40px #000a,inset 0 1px 0 #ffffff14}
+.yt-bezel{position:relative}
+.yt-screen{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;border:1px solid #c9a24a33;box-shadow:inset 0 0 0 1px #000,0 0 24px #0008}
+.yt-screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
+.yt-now{display:flex;flex-direction:column;gap:2px;margin:12px 4px 10px}
+.yt-now small{font:800 10px/1.2 Orbitron,Rajdhani,sans-serif;letter-spacing:.14em;color:#c9a24a;text-transform:uppercase}
+.yt-now b{font:700 16px/1.3 Rajdhani,system-ui,sans-serif;color:#f3f3f3}
+.yt-strip-wrap{display:flex;align-items:center;gap:8px}
+.yt-strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#c9a24a55 transparent;padding:4px 2px 12px;flex:1;outline:none}
+.yt-strip::-webkit-scrollbar{height:6px}
+.yt-strip::-webkit-scrollbar-thumb{background:#c9a24a88;border-radius:6px}
+.yt-thumb{flex:0 0 200px;scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;text-align:left;padding:0;border:1px solid var(--line,#2a2a2a);border-radius:12px;background:#0c0c0c;color:inherit;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+.yt-thumb:hover,.yt-thumb:focus-visible{transform:translateY(-2px);border-color:#c9a24a99}
+.yt-thumb.is-current{border-color:#c9a24a;box-shadow:0 0 0 1px #c9a24a,0 0 16px #c9a24a33}
+.yt-thumb-img{display:block;aspect-ratio:16/9;border-radius:11px 11px 0 0;overflow:hidden;background:#161616;position:relative}
+.yt-thumb-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.yt-thumb-img::after{content:"";position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:#000a url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23c9a24a'><path d='M7 5l12 7-12 7z'/></svg>") center/18px no-repeat;opacity:.9;pointer-events:none}
+.yt-thumb.is-current .yt-thumb-img::after{background-color:#c9a24acc;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%231a1408'><path d='M7 5l12 7-12 7z'/></svg>")}
+.yt-thumb-meta{display:flex;flex-direction:column;gap:2px;padding:0 8px 10px}
+.yt-thumb-meta b{font:700 13px/1.25 Rajdhani,system-ui,sans-serif;color:#f3f3f3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+.yt-thumb-meta small{font:700 11px/1.2 Rajdhani,sans-serif;color:#9a9a9a;letter-spacing:.04em}
+.yt-empty{margin:0;padding:12px;color:var(--mute)}
+.yt-empty a{color:#c9a24a}
+@media (max-width:760px){
+  .yt-deck{padding:12px 10px 8px;border-radius:14px}
+  .yt-thumb{flex-basis:156px}
+  .yt-now b{font-size:15px}
+  .video-sec .carousel-nav{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .yt-thumb{transition:none}
+}

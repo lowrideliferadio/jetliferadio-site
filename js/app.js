@@ -33,6 +33,7 @@
   function startSrc() { au.src = SOURCES[P.src] + (SOURCES[P.src].includes('?') ? '&' : '?') + 't=' + Date.now(); P.lastProg = performance.now(); return au.play(); }
   async function play() {
     if (PRE) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
+    window.dispatchEvent(new Event('etb:radio-play'));
     P.want = true; graph(); if (ac.state === 'suspended') await ac.resume().catch(() => {});
     try { await startSrc(); } catch (e) { scheduleReconnect('start failed'); }
     sync();
@@ -45,7 +46,8 @@
     setStatus(`Reconnecting… (${why})`); P.timer = setTimeout(() => { if (P.want) startSrc().catch(() => scheduleReconnect('retry failed')); }, wait);
   }
   function reconnectNow() { P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); setStatus('Reconnecting…'); startSrc().catch(() => scheduleReconnect('retry failed')); sync(); }
-  au.addEventListener('playing', () => { st.playing = true; P.tries = 0; setStatus(''); sync(); });
+  au.addEventListener('playing', () => { st.playing = true; P.tries = 0; setStatus(''); sync(); window.dispatchEvent(new Event('etb:radio-play')); });
+  addEventListener('etb:video-play', () => { if (P.want || st.playing) stop(); });
   au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; P.lastProg = performance.now(); } });
   ['error', 'ended', 'stalled'].forEach(ev => au.addEventListener(ev, () => { if (P.want && (ev !== 'stalled' || au.paused || au.readyState < 3)) scheduleReconnect(ev); }));
   au.addEventListener('pause', () => { if (P.want && !au.ended && document.visibilityState === 'visible' && navigator.mediaSession && au.error) scheduleReconnect('paused'); });

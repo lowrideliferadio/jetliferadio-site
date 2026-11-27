@@ -10,7 +10,8 @@ window.ETB_SITE = {
   },
   studioOrigin: 'https://studio.jetliferadio.com',   // the owner studio may live-preview settings in an iframe
   apparel: 'https://jetlifeapparel.com',             // official shop (clean URL, no ad/UTM parameters)
+  youtube: 'https://www.youtube.com/@jetliferecordings', // official Jet Life Recordings channel
   socials: [ // text links only (no third-party logos)
-    {label: 'Instagram', url: '#'}, {label: 'TikTok', url: '#'}, {label: 'YouTube', url: '#'}, {label: 'Facebook', url: '#'}
+    {label: 'Instagram', url: '#'}, {label: 'TikTok', url: '#'}, {label: 'YouTube', url: 'https://www.youtube.com/@jetliferecordings'}, {label: 'Facebook', url: '#'}
   ]
 };

@@ -21,7 +21,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <a class="logo" href="#" aria-label="Jet Life Radio home"><img class="jlr-word" src="assets/brand/jlr-wordmark.webp" alt="Jet Life Radio" width="755" height="305"></a>
-  <nav aria-label="Sections"><a href="#schedule">Schedule</a><a href="#recent">Recent</a><a href="#requests">Requests</a><a href="#map">Map</a><a href="#djs">DJs</a><a href="#shop">Apparel</a></nav>
+  <nav aria-label="Sections"><a href="#schedule">Schedule</a><a href="#recent">Recent</a><a href="#requests">Requests</a><a href="#map">Map</a><a href="#djs">DJs</a><a href="#videos">Videos</a><a href="#shop">Apparel</a></nav>
   <a class="shop-btn" href="https://jetlifeapparel.com" target="_blank" rel="noopener noreferrer">Shop Jet Life Apparel</a>
   <span class="onair-pill"><i></i><span>ON AIR</span></span>
 </header>
@@ -76,6 +76,22 @@
   <ul class="djs"><li><div class="ph" aria-hidden="true">PHOTO<br>PLACEHOLDER</div><b>DJ E.T.</b><span>Cabin Pressure · Mon–Fri</span></li>
   <li><div class="ph" aria-hidden="true">PHOTO<br>PLACEHOLDER</div><b>Guest DJs</b><span>Weekend Jet Life · Sat–Sun</span></li></ul></section>
 <section id="socials" class="sec"><h2><span>F6</span>Follow</h2><div id="socialLinks" class="socials"></div></section>
+
+<section id="videos" class="sec video-sec">
+  <h2><span>F7</span>Jet Life Recordings</h2>
+  <p class="shop-lead">Latest videos from the official <a id="ytChannelLink" href="https://www.youtube.com/@jetliferecordings" target="_blank" rel="noopener noreferrer">@jetliferecordings</a> channel.</p>
+  <div id="ytPlayer" class="yt-deck">
+    <div class="yt-bezel">
+      <div id="ytScreen" class="yt-screen"></div>
+      <div class="yt-now"><small>Now playing</small><b id="ytNowTitle">Jet Life Recordings</b></div>
+    </div>
+    <div class="yt-strip-wrap">
+      <button type="button" class="carousel-nav prev" data-yt-prev aria-label="Previous videos">‹</button>
+      <div id="ytStrip" class="yt-strip" tabindex="0" aria-label="Latest Jet Life Recordings videos"></div>
+      <button type="button" class="carousel-nav next" data-yt-next aria-label="Next videos">›</button>
+    </div>
+  </div>
+</section>
 <section id="shop" class="sec shop-sec">
   <h2><span>SHOP</span>Latest from Jet Life Apparel</h2>
   <p class="shop-lead"><a href="https://jetlifeapparel.com" target="_blank" rel="noopener noreferrer">Shop all Jet Life Apparel</a> — official merch, newest first.</p>
@@ -90,6 +106,6 @@
 <div id="mini" class="mini" hidden><div class="mini-art" aria-hidden="true"></div><div class="mini-t"><b id="miniTitle">Jet Life Radio</b><span id="miniArtist">Live 24/7</span></div>
   <button data-act="reconnect" class="mini-k" aria-label="Reconnect stream">↻</button><button data-act="play" class="mini-k play" aria-label="Play / pause"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 5l12 7-12 7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="js/config.js"></script><script src="js/plates.js"></script><script src="js/bg.js"></script><script src="js/vfd.js" defer></script><script src="js/decks.js" defer></script><script src="js/demo.js" defer></script><script src="js/videodeck.js" defer></script><script src="js/app.js" defer></script><script src="js/shop.js" defer></script><script src="js/touch.js" defer></script>
+<script src="js/config.js"></script><script src="js/plates.js"></script><script src="js/bg.js"></script><script src="js/vfd.js" defer></script><script src="js/decks.js" defer></script><script src="js/demo.js" defer></script><script src="js/videodeck.js" defer></script><script src="js/app.js" defer></script><script src="js/shop.js" defer></script><script src="js/videos.js" defer></script><script src="js/touch.js" defer></script>
 </body>
 </html>

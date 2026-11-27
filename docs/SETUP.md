@@ -155,7 +155,18 @@ The public site uses the clean URL only: [https://jetlifeapparel.com](https://je
 
 - Header button, a button under the car deck, a nav jump to the carousel, and a footer link — all open in a new tab.
 - The bottom carousel loads the latest products from the shop's public Shopify `products.json` (newest `published_at` first), with image, name and price, each linking to its product page in a new tab. If that feed is down, it falls back to `assets/shop/latest.json`.
+
 - A GitHub Action in the site repo (`Refresh apparel carousel`) can refresh that fallback file about every six hours.
+
+## 7b. Jet Life Recordings videos
+
+The public site embeds the official [Jet Life Recordings](https://www.youtube.com/@jetliferecordings) channel (`UCpwOvOFobbf-qg-gMhrdymQ`) with a youtube-nocookie player and a thumbnail strip of the latest uploads.
+
+- `tools/refresh-videos.py` reads the public RSS feed (`https://www.youtube.com/feeds/videos.xml?channel_id=UCpwOvOFobbf-qg-gMhrdymQ`) and writes `assets/video/latest.json`. No API key.
+- A GitHub Action (`Refresh YouTube videos`) runs about every six hours, offset from the apparel refresh, and only commits when the list changes.
+- If that JSON cannot load, the player falls back to the channel uploads playlist (`UUpwOvOFobbf-qg-gMhrdymQ`).
+- Starting a video pauses the radio stream, and starting the radio pauses the video.
+
 
 ---
 
