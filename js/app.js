@@ -239,8 +239,17 @@
   const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: loadMap}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
   $$('main section[id]').forEach(s => io.observe(s));
   const hhmm = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
-  function loadSchedule() { get('/api/schedule').then(d => { const days = {mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'};
-    $('#shows').innerHTML = d.shows.map(s => `<li class="show${d.current && d.current.id === s.id ? ' now' : ''}" style="--c:${esc(s.color || '#2F6BFF')}"><b>${esc(s.name)}</b><span>${s.days.split(',').length === 7 ? 'Daily' : s.days.split(',').map(x => days[x] || x).join(' · ')} · ${hhmm(s.start_min)}–${hhmm(s.end_min)}</span><small>${esc(s.host || 'Auto DJ')}</small></li>`).join(''); }).catch(() => $('#shows').innerHTML = '<li>Schedule coming soon.</li>'); }
+  function renderSchedule(d) { const days = {mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'};
+    const list = (d && d.shows) || [];
+    $('#shows').innerHTML = list.length ? list.map(s => `<li class="show${d.current && d.current.id === s.id ? ' now' : ''}" style="--c:${esc(s.color || '#2F6BFF')}"><b>${esc(s.name)}</b><span>${String(s.days).split(',').length === 7 ? 'Daily' : String(s.days).split(',').map(x => days[x] || x).join(' · ')} · ${hhmm(s.start_min)}–${hhmm(s.end_min)}</span><small>${esc(s.host || 'Auto DJ')}</small></li>`).join('') : '<li>Schedule coming soon.</li>'; }
+  function scheduleFallback() { return fetch('assets/schedule/latest.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject('no fallback')); }
+  function loadSchedule() {
+    const fail = () => { $('#shows').innerHTML = '<li>Schedule coming soon.</li>'; };
+    if (DEMO) return get('/api/schedule').then(renderSchedule).catch(() => scheduleFallback().then(renderSchedule).catch(fail));
+    if (PRE) return scheduleFallback().then(renderSchedule).catch(() => get('/api/schedule').then(renderSchedule).catch(fail));
+    // Live: read the station API (same feed the control-room editor writes). Fall back to the committed JSON if the API is down.
+    fetch(C.api + '/api/schedule').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(renderSchedule).catch(() => scheduleFallback().then(renderSchedule).catch(fail));
+  }
   function loadRecent() { get('/api/history?limit=10').then(h => { $('#recentList').innerHTML = h.map(r => `<li><time>${new Date(r.ts * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago'})}</time><b>${esc(r.title)}</b><span>${esc(r.artist || '')}</span></li>`).join(''); }).catch(() => {}); }
   function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots');
     box.innerHTML = m.points.map(p => `<i style="left:${(p.lon + 180) / 360 * 100}%;top:${(84 - p.lat) / 142 * 100}%;--s:${Math.round(6 + Math.sqrt(p.listeners) * 3)}px" title="${p.label ? esc(p.label) + ' · ' : ''}${p.listeners} listening"></i>`).join('');

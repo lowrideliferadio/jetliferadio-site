@@ -145,7 +145,7 @@ Do this only on the **Jet Life** stack, never in Lowride's library.
 8. Test GO LIVE from the Mac app on the Jet Life profile, then the kill switch, then hand-back to AutoDJ, without touching Lowride.
 9. Flip `prelaunch` to `false` on the public site when you are happy with the sound.
 
-The public site already has placeholder show names in prelaunch so the page is not empty. Replace them with the real schedule once the API is up (the control room Settings / site payload overrides them).
+The public Schedule section reads the committed fallback `assets/schedule/latest.json` while prelaunch is on. Once `stream.jetliferadio.com` is up and prelaunch is off, it reads `GET /api/schedule` from that host (the control-room schedule editor writes to the same API) and only uses the JSON if the API is down.
 
 ---
 

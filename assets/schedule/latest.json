@@ -1,0 +1,85 @@
+{
+  "tz": "America/Chicago",
+  "current": null,
+  "shows": [
+    {
+      "id": 1,
+      "name": "Overnight Flight",
+      "days": "mon,tue,wed,thu,fri,sat,sun",
+      "start_min": 0,
+      "end_min": 360,
+      "color": "#3A3A3A",
+      "host": "AutoDJ",
+      "description": "Late-night rotation from the Jet Life Recordings catalog.",
+      "playblock": "Standard Rotation"
+    },
+    {
+      "id": 2,
+      "name": "Morning Departure",
+      "days": "mon,tue,wed,thu,fri",
+      "start_min": 360,
+      "end_min": 600,
+      "color": "#C9A24A",
+      "host": "AutoDJ",
+      "description": "Wake-up cuts to start the day.",
+      "playblock": "Standard Rotation"
+    },
+    {
+      "id": 3,
+      "name": "Cabin Pressure",
+      "days": "mon,tue,wed,thu,fri",
+      "start_min": 600,
+      "end_min": 960,
+      "color": "#8A8A8A",
+      "host": "DJ E.T.",
+      "description": "Midday albums and features.",
+      "playblock": "Standard Rotation"
+    },
+    {
+      "id": 4,
+      "name": "Andretti Afternoon",
+      "days": "mon,tue,wed,thu,fri",
+      "start_min": 960,
+      "end_min": 1140,
+      "color": "#C9A24A",
+      "host": "AutoDJ",
+      "description": null,
+      "playblock": "Afternoon Drive"
+    },
+    {
+      "id": 5,
+      "name": "Pilot Talk",
+      "days": "mon,tue,wed,thu,fri",
+      "start_min": 1140,
+      "end_min": 1320,
+      "color": "#B8B8B8",
+      "host": "AutoDJ",
+      "description": null,
+      "playblock": "Standard Rotation"
+    },
+    {
+      "id": 6,
+      "name": "After Hours",
+      "days": "mon,tue,wed,thu,fri,sat,sun",
+      "start_min": 1320,
+      "end_min": 1440,
+      "color": "#2A2A2A",
+      "host": "AutoDJ",
+      "description": null,
+      "playblock": "Standard Rotation"
+    },
+    {
+      "id": 7,
+      "name": "Weekend Jet Life",
+      "days": "sat,sun",
+      "start_min": 600,
+      "end_min": 1320,
+      "color": "#C9A24A",
+      "host": "Guest DJs",
+      "description": "Weekend rotation and guest sets.",
+      "playblock": "Afternoon Drive"
+    }
+  ],
+  "source": "fallback",
+  "note": "Used while prelaunch is on, or if stream.jetliferadio.com is unreachable. The control room schedule editor writes to GET /api/schedule on that host once the station is live."
+}
