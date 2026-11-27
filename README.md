@@ -12,6 +12,8 @@ The player is configured for `https://stream.jetliferadio.com` (HTTPS on port 44
 
 The car-deck player (Night Rider, Multi-CD, Stack, Touch) is the same style of deck as Lowride Life Radio, restyled in a black, white and gold Jet Life palette.
 
-See `/workspace/jetlife/SETUP.md` in the working copy (and `docs/SETUP.md` in this repo) for domain DNS, the stream subdomain plan, and the music-loading checklist.
+The site links out to the official shop at [jetlifeapparel.com](https://jetlifeapparel.com) (clean URL, no ad tracking) and shows the latest clothing in a carousel at the bottom of the page.
+
+See `docs/SETUP.md` for domain DNS, the stream subdomain plan, and the music-loading checklist.
 
 Do not add a `CNAME` file until `jetliferadio.com` DNS is live — a CNAME would redirect this github.io preview to a domain that does not exist yet. A ready-to-use example is in `CNAME.example`.
