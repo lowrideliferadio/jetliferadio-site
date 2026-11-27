@@ -1,0 +1,248 @@
+{
+  "source": "https://jetlifeapparel.com/products.json",
+  "store": "https://jetlifeapparel.com",
+  "updated": "2026-11-27T20:09:53Z",
+  "sort": "published_at_desc",
+  "products": [
+    {
+      "title": "Jet Life Satin Jacket V2 [YELLOW]",
+      "handle": "jet-life-satin-jacket-v2-yellow",
+      "url": "https://jetlifeapparel.com/products/jet-life-satin-jacket-v2-yellow",
+      "price": "225.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/IMG_0147.jpg?v=1795748437",
+      "published_at": "2026-11-26T19:42:35-06:00",
+      "created_at": "2020-12-18T22:13:01-06:00"
+    },
+    {
+      "title": "Jet Life \"GRAFFITI\" SWEATPANTS [TEAL/GREEN] ELASTIC",
+      "handle": "jet-life-graffiti-sweatpants-teal-green-elastic",
+      "url": "https://jetlifeapparel.com/products/jet-life-graffiti-sweatpants-teal-green-elastic",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/GreenTrackSuit_341_c6c8102f-f735-4a78-a163-9d818b4f76e2.png?v=1737241628",
+      "published_at": "2026-11-23T11:59:26-06:00",
+      "created_at": "2026-11-23T11:59:26-06:00"
+    },
+    {
+      "title": "Jet Life \"GRAFFITI\" SWEATPANTS[HEATHER/CORAL] (ELASTIC)",
+      "handle": "jet-life-graffiti-sweatpantsheather-coral-elastic",
+      "url": "https://jetlifeapparel.com/products/jet-life-graffiti-sweatpantsheather-coral-elastic",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_5882_49f0f052-81f5-44a5-8aa2-9f6f62c11529.png?v=1732387998",
+      "published_at": "2026-11-19T14:51:16-06:00",
+      "created_at": "2026-11-19T14:51:17-06:00"
+    },
+    {
+      "title": "Jet Life \"GRAFFITI\" SWEATPANTS [BLACK/GOLD] ELASTIC",
+      "handle": "jet-life-graffiti-sweatpants-black-gold-elastic",
+      "url": "https://jetlifeapparel.com/products/jet-life-graffiti-sweatpants-black-gold-elastic",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_0462_450b6c30-a9a8-4c1e-8da8-4b552d579ba3.jpg?v=1732838807",
+      "published_at": "2026-11-14T13:29:43-06:00",
+      "created_at": "2026-11-14T11:57:36-06:00"
+    },
+    {
+      "title": "JET LIFE CARGO PANTS [NAVY]",
+      "handle": "jet-life-cargo-pants-navy",
+      "url": "https://jetlifeapparel.com/products/jet-life-cargo-pants-navy",
+      "price": "125.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/jet-life-cargo-pants-navy-file.jpg?v=1794609642",
+      "published_at": "2026-11-14T13:24:52-06:00",
+      "created_at": "2026-11-11T15:53:58-06:00"
+    },
+    {
+      "title": "JET LIFE CARGO PANTS [BLACK]",
+      "handle": "jet-life-cargo-pants-black",
+      "url": "https://jetlifeapparel.com/products/jet-life-cargo-pants-black",
+      "price": "125.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/jet-life-cargo-pants-black_8142.jpg?v=1794608782",
+      "published_at": "2026-11-14T13:24:51-06:00",
+      "created_at": "2026-11-11T15:53:55-06:00"
+    },
+    {
+      "title": "JET LIFE CARGO PANTS [BROWN]",
+      "handle": "jet-life-cargo-pants-brown",
+      "url": "https://jetlifeapparel.com/products/jet-life-cargo-pants-brown",
+      "price": "125.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/jet-life-cargo-pants-brown-9585.jpg?v=1794609644",
+      "published_at": "2026-11-14T13:24:50-06:00",
+      "created_at": "2026-11-11T15:48:46-06:00"
+    },
+    {
+      "title": "JET LIFE \"WORLDS FRESHEST\" ZIP UP HOODIE [HEATHER]",
+      "handle": "jet-life-worlds-freshest-zip-up-hoodie-heather",
+      "url": "https://jetlifeapparel.com/products/jet-life-worlds-freshest-zip-up-hoodie-heather",
+      "price": "125.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_0066_74ae9496-cf57-4452-83e8-8ceb4d250886.jpg?v=1792869482",
+      "published_at": "2026-10-24T15:22:25-05:00",
+      "created_at": "2026-10-24T14:15:52-05:00"
+    },
+    {
+      "title": "JET LIFE \"WORLDS FRESHEST\" JOGGER [HEATHER]",
+      "handle": "jet-life-worlds-freshest-jogger-heather",
+      "url": "https://jetlifeapparel.com/products/jet-life-worlds-freshest-jogger-heather",
+      "price": "125.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_0079_f25af37d-bb3e-47d9-9e85-702808c4aa58.jpg?v=1792869553",
+      "published_at": "2026-10-24T15:22:22-05:00",
+      "created_at": "2026-10-24T14:11:56-05:00"
+    },
+    {
+      "title": "Jet Life \"Nightmare on Canal st\" HOODIE [BLACK]",
+      "handle": "jet-life-nightmare-on-canal-st-hoodie-black",
+      "url": "https://jetlifeapparel.com/products/jet-life-nightmare-on-canal-st-hoodie-black",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/AA713816-E4A0-418D-B404-8337754CDE2B_2.jpg?v=1794695583",
+      "published_at": "2026-10-22T15:40:25-05:00",
+      "created_at": "2026-10-22T15:01:32-05:00"
+    },
+    {
+      "title": "Jet Life \"NIGHTMARE ON CANAL ST 2\" L/S [BLACK]",
+      "handle": "jet-life-nightmare-on-canal-st-2-l-s-gold",
+      "url": "https://jetlifeapparel.com/products/jet-life-nightmare-on-canal-st-2-l-s-gold",
+      "price": "55.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/5174F0BF-6C99-4F44-A632-3CCD73A65F62_3.jpg?v=1794695583",
+      "published_at": "2026-10-22T15:40:04-05:00",
+      "created_at": "2026-10-22T15:17:04-05:00"
+    },
+    {
+      "title": "JET LIFE \"NIGHTMARE ON CANAL ST 2\" TEE [VINTAGE BLACK]",
+      "handle": "nightmare-on-canal-st-2-tee-vintage-black",
+      "url": "https://jetlifeapparel.com/products/nightmare-on-canal-st-2-tee-vintage-black",
+      "price": "48.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/03B490E4-4EC2-4852-851F-907FB7AEF0F3.png?v=1793132747",
+      "published_at": "2026-10-22T15:39:45-05:00",
+      "created_at": "2026-10-22T15:27:14-05:00"
+    },
+    {
+      "title": "JET LIFE \"Never Die\" JERSEY [TAN]",
+      "handle": "jet-life-never-die-jersey-tan",
+      "url": "https://jetlifeapparel.com/products/jet-life-never-die-jersey-tan",
+      "price": "150.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/600F809F-57E1-4F5B-8CD2-2AEDB683A05B.jpg?v=1792260707",
+      "published_at": "2026-10-17T13:02:29-05:00",
+      "created_at": "2026-10-14T20:31:18-05:00"
+    },
+    {
+      "title": "JET LIFE \"Never Die\" JERSEY [BLACK]",
+      "handle": "jet-life-never-die-jersey-black",
+      "url": "https://jetlifeapparel.com/products/jet-life-never-die-jersey-black",
+      "price": "150.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/A27966D5-DF46-4032-BA79-BB1E58DE3814.jpg?v=1792259994",
+      "published_at": "2026-10-17T13:00:49-05:00",
+      "created_at": "2026-10-14T20:26:37-05:00"
+    },
+    {
+      "title": "JetLife \"Winners Circle Tour\" Hoodie [Vintage Black]",
+      "handle": "jet-life-winners-circle-tour-hoodie-vintage-black",
+      "url": "https://jetlifeapparel.com/products/jet-life-winners-circle-tour-hoodie-vintage-black",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_0131.png?v=1795744455",
+      "published_at": "2026-10-10T15:46:08-05:00",
+      "created_at": "2026-10-10T14:50:14-05:00"
+    },
+    {
+      "title": "Jet Life \"SMOKE TRAILS\" S/S [HEATHER]",
+      "handle": "jet-life-smoke-trails-s-s-heather",
+      "url": "https://jetlifeapparel.com/products/jet-life-smoke-trails-s-s-heather",
+      "price": "42.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_66492.png?v=1788625536",
+      "published_at": "2026-09-05T13:00:09-05:00",
+      "created_at": "2023-09-15T16:10:16-05:00"
+    },
+    {
+      "title": "JET LIFE Home Plate S/S [PURPLE/GOLD]",
+      "handle": "jet-life-home-plate-s-s-purple-gold",
+      "url": "https://jetlifeapparel.com/products/jet-life-home-plate-s-s-purple-gold",
+      "price": "42.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_6661.png?v=1788225008",
+      "published_at": "2026-09-05T13:00:07-05:00",
+      "created_at": "2026-08-31T20:42:11-05:00"
+    },
+    {
+      "title": "Jet Life \"2nd ROUND\" BASKETBALL SHORTS (PURPLE/GOLD)",
+      "handle": "jet-life-2nd-round-basketball-shorts-purple-gold",
+      "url": "https://jetlifeapparel.com/products/jet-life-2nd-round-basketball-shorts-purple-gold",
+      "price": "80.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/96E92C37-1D9E-4A95-86BC-2369171E54E3.jpg?v=1791670574",
+      "published_at": "2026-09-05T13:00:06-05:00",
+      "created_at": "2026-08-31T20:09:42-05:00"
+    },
+    {
+      "title": "Jet Life \"UNIVERSITY\" S/S [WHITE/BLUE]",
+      "handle": "jet-life-university-s-s-white-blue",
+      "url": "https://jetlifeapparel.com/products/jet-life-university-s-s-white-blue",
+      "price": "42.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_6787.png?v=1788558087",
+      "published_at": "2026-09-04T16:42:14-05:00",
+      "created_at": "2026-09-03T14:04:20-05:00"
+    },
+    {
+      "title": "JET LIFE \"PARADE SEASON\" TEE [WHITE]",
+      "handle": "jet-life-parade-season-tee-black-copy",
+      "url": "https://jetlifeapparel.com/products/jet-life-parade-season-tee-black-copy",
+      "price": "42.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/GreenTrackSuit_266.png?v=1788553082",
+      "published_at": "2026-09-04T15:15:56-05:00",
+      "created_at": "2026-09-04T13:48:09-05:00"
+    },
+    {
+      "title": "JET LIFE LANES S/S [NAVY]",
+      "handle": "jet-life-lanes-s-s-navy",
+      "url": "https://jetlifeapparel.com/products/jet-life-lanes-s-s-navy",
+      "price": "42.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_6769.png?v=1788406921",
+      "published_at": "2026-09-02T22:49:40-05:00",
+      "created_at": "2026-09-02T22:30:34-05:00"
+    },
+    {
+      "title": "JET LIFE PIN \"SEINFELD\"",
+      "handle": "jet-life-pin-seinfeld",
+      "url": "https://jetlifeapparel.com/products/jet-life-pin-seinfeld",
+      "price": "15.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/image_ebc39604-a22e-4eef-bdb7-02e067d66568.png?v=1659213124",
+      "published_at": "2026-08-17T16:33:23-05:00",
+      "created_at": "2022-07-30T15:30:29-05:00"
+    },
+    {
+      "title": "JET LIFE SOCKS | \"BLUE & GREEN\"",
+      "handle": "jet-life-socks-blue-green",
+      "url": "https://jetlifeapparel.com/products/jet-life-socks-blue-green",
+      "price": "20.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/IMG_6337.png?v=1669344992",
+      "published_at": "2026-08-17T16:30:52-05:00",
+      "created_at": "2022-11-23T10:06:25-06:00"
+    },
+    {
+      "title": "JET LIFE SOCKS [BLUE/YELLOW]",
+      "handle": "jet-life-socks-blue-yellow",
+      "url": "https://jetlifeapparel.com/products/jet-life-socks-blue-yellow",
+      "price": "20.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/GreenTrackSuit_26.png?v=1682185611",
+      "published_at": "2026-08-17T16:20:15-05:00",
+      "created_at": "2023-04-22T12:45:07-05:00"
+    }
+  ]
+}

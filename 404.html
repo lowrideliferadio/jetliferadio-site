@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Not found · Jet Life Radio</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#ddd;font:600 18px system-ui;text-align:center}img{width:min(280px,70vw);height:auto}a{color:#c9a24a}</style>
+<div>
+  <img id="logo" alt="Jet Life Radio">
+  <p>That page took a wrong turn. <a id="home" href="./">Back to the station</a></p>
+</div>
+<script>
+  const ROOT = /github\.io$/i.test(location.hostname) ? '/jetliferadio-site/' : '/';
+  document.getElementById('logo').src = ROOT + 'assets/brand/jlr-full.webp';
+  document.getElementById('home').href = ROOT;
+</script>
