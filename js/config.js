@@ -3,7 +3,7 @@ window.ETB_SITE = {
   prelaunch: true,   // flip to false once stream.jetliferadio.com is on the air
   station: 'Jet Life Radio',
   tagline: 'Curren$y and the Jet Life Recordings catalog · live 24/7',
-  api: 'https://stream.jetliferadio.com',              // ET Broadcaster API (now playing, schedule, requests, map)
+  api: 'https://stream.jetliferadio.com',              // ET Broadcaster API (now playing, schedule, map)
   streams: {
     mp3: 'https://stream.jetliferadio.com/stream',  // MP3 128k (every browser) via Caddy :443
     aac: 'https://stream.jetliferadio.com/stream.aac'
@@ -17,6 +17,6 @@ window.ETB_SITE = {
     { id: 'lTr9Hvmro0k', title: 'Colorblast', artist: 'Curren$y & Harry Fraud' }
   ],
   socials: [ // text links only (no third-party logos)
-    {label: 'Instagram', url: '#'}, {label: 'TikTok', url: '#'}, {label: 'YouTube', url: 'https://www.youtube.com/@jetliferecordings'}, {label: 'Facebook', url: '#'}
+    {label: 'YouTube', url: 'https://www.youtube.com/@jetliferecordings'}   // real links only (no '#' placeholders)
   ]
 };

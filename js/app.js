@@ -9,86 +9,186 @@
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const st = {np: {}, npAt: 0, show: '', vfd: null, t: 0, spec: new Float32Array(64), peaks: new Float32Array(64), levelL: 0, levelR: 0, playing: false, live: false, loud: false,
-    title: 'JET LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 0.8, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
+    title: 'JET LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 1, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
+  /* Volume: 0–1 is 0–100% and is LINEAR. 100% = unity. Past 1.0 is extra makeup gain up to 5×
+     via a dry GainNode only (no EQ, compressor, or waveshaper in the audible path). New visitors
+     start at 100%. Remembered as etb.vol. */
+  const VOL = {
+    STEP: 0.05, UNITY: 1, MAX: 1.5, BOOST: 5, ACCENT: '#7EC8E3',
+    gain(v) { v = +v; if (!(v > 0)) return 0; if (v <= this.UNITY) return v; return 1 + (v - this.UNITY) / (this.MAX - this.UNITY) * (this.BOOST - 1); },
+    volForGain(g) { g = +g; if (!(g > 0)) return 0; if (g <= 1) return g; return this.UNITY + (g - 1) / (this.BOOST - 1) * (this.MAX - this.UNITY); },
+    boosting(s) { return !s.muted && s.vol > this.UNITY + 1e-9; },
+    caption(s) { return this.boosting(s) ? 'BST' : 'VOL'; },
+    seg(s) { if (s.muted) return 'MU'; return this.boosting(s) ? this.gain(s.vol).toFixed(1) : String(Math.round(s.vol * 40)).padStart(2, '0'); },
+    line(s) { if (s.muted) return 'MUTE'; return this.boosting(s) ? 'BOOST ' + this.gain(s.vol).toFixed(1) + '\u00d7' : 'VOL ' + Math.round(s.vol * 100) + '%'; },
+    deckLine(s) { if (s.muted) return 'VOL --'; return this.boosting(s) ? 'BOOST ' + this.gain(s.vol).toFixed(1) + 'X' : 'VOL ' + Math.round(s.vol * 40); }
+  };
+  window.ETB_VOL = VOL;
+  try { const saved = parseFloat(localStorage.getItem('etb.vol')); if (Number.isFinite(saved)) st.vol = Math.max(0, Math.min(VOL.MAX, saved)); } catch (_) {}
   if (DEMO) document.documentElement.classList.add('demo');
+  st.viz = -1; if (window.ETB_VIZ) ETB_VIZ.init(st);   // Spectrum Analyzer pattern (-1 = normal display)
 
-  /* ---------------- audio: <audio> → 7-band EQ → gain → analyser ---------------- */
-  const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;   // the one persistent element (exposed for tests / debugging)
-  let ac = null, an = null, gain = null, eq = [], freq = null, wave = null;
-  function graph() {
-    if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
-    const src = ac.createMediaElementSource(au);
-    eq = [63, 160, 400, 1000, 2500, 6300, 16000].map(f => { const b = ac.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = 1.1; return b; });
-    gain = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
-    src.connect(eq[0]); for (let i = 0; i < 6; i++) eq[i].connect(eq[i + 1]); eq[6].connect(gain); gain.connect(an); an.connect(ac.destination);
-    freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); applyEQ(); applyVol();
+  /* ---------------- audio: the <audio> element is the source of truth.
+     createMediaElementSource mutes native element output, so the audible path is the dry
+     tap: mediaSrc → gain → analysers → destination. Zero EQ, compressor, or waveshaper.
+     At 100% and below, gain is just volume. Boost past 100% is the same gain node, up to 5×. */
+  const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;
+  let ac = null, mediaSrc = null, an = null, anv = null, gain = null, meter = null, freq = null, wave = null, vfreq = null, vwave = null;
+  const AUDIBLE_PATH = 'mediaSrc→gain→anv→an→meter→destination';
+  function makeAC() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    return new Ctx();   // bare context, like the original player. No sampleRate option and no latency hint, so iOS can keep the phone's Bluetooth route.
   }
-  function applyEQ() { const g = DECKS[2].EQP[st.eqPreset] || DECKS[2].EQP.FLAT; eq.forEach((b, i) => b.gain.value = g[i]); }
-  function applyVol() { if (gain) gain.gain.value = st.muted ? 0 : st.vol * st.vol; else au.volume = st.muted ? 0 : st.vol; if (PRE && window.ETB_TEST) { ETB_TEST.setMuted(st.muted); ETB_TEST.setVolume(st.muted ? 0 : st.vol); } }
-  /* Robust live player: ONE persistent <audio> element (deck skins are visual only), auto-reconnect with backoff,
-     stall watchdog (no progress for 3 s → reconnect), MP3 primary → AAC → HLS (where native) fallback. */
-  const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []);
-  const P = {want: false, src: 0, tries: 0, lastT: 0, lastProg: 0, timer: 0, reconnects: 0};
+  function graph() {
+    if (ac) return; ac = makeAC();
+    mediaSrc = ac.createMediaElementSource(au);
+    gain = ac.createGain();
+    an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
+    anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
+    meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;
+    mediaSrc.connect(gain); gain.connect(anv); anv.connect(an); an.connect(meter); meter.connect(ac.destination);
+    freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
+    st.sr = ac.sampleRate; applyVol();
+  }
+  function applyEQ() { /* Stack EQ is display-only. It never enters the audible path. */ }
+  function paintVol() {
+    const r = document.getElementById('volReadout');
+    if (r) { r.textContent = VOL.line(st); r.classList.toggle('boost', VOL.boosting(st)); r.classList.toggle('muted', !!st.muted); }
+  }
+  function applyVol() {
+    const g = st.muted ? 0 : VOL.gain(st.vol);
+    if (gain) { au.volume = 1; gain.gain.value = g; }
+    else au.volume = Math.min(1, g);
+    if (PRE && window.ETB_TEST) { ETB_TEST.setMuted(!!st.muted); ETB_TEST.setVolume(st.muted ? 0 : Math.min(1, st.vol)); }   // prelaunch test track (YouTube) has no Web Audio path; 100% = full
+    paintVol();
+  }
+  VOL.set = function (v, mute) {
+    if (v != null && Number.isFinite(+v)) st.vol = Math.max(0, Math.min(VOL.MAX, +(+v).toFixed(2)));
+    if (mute != null) st.muted = !!mute;
+    applyVol();
+    try { localStorage.setItem('etb.vol', String(st.vol)); } catch (_) {}
+    return {vol: st.vol, muted: st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st)};
+  };
+  window.ETB_METER = {
+    snapshot() {
+      const out = {vol: st.vol, muted: !!st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st), peak: 0, rms: 0, hasGraph: !!ac, sampleRate: ac ? ac.sampleRate : 0, eqPreset: st.eqPreset || 'FLAT', eqInPath: false, limInPath: false, clipInPath: false, path: AUDIBLE_PATH};
+      const node = meter || an; if (!node) return out;
+      let buf;
+      if (node.getFloatTimeDomainData) { buf = new Float32Array(node.fftSize); node.getFloatTimeDomainData(buf); }
+      else { const u = new Uint8Array(node.fftSize); node.getByteTimeDomainData(u); buf = Float32Array.from(u, x => (x - 128) / 128); }
+      let p = 0, s = 0; for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > p) p = a; s += buf[i] * buf[i]; }
+      out.peak = p; out.rms = Math.sqrt(s / buf.length); out.rawMax = st.rawMax || 0; out.real = !!st.real; return out;
+    },
+    bands() {
+      if (!an || !ac || !an.getFloatFrequencyData) return null;
+      const data = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(data);
+      const hz = ac.sampleRate / (2 * data.length);
+      const band = (lo, hi) => { let s = 0, c = 0; for (let i = 0; i < data.length; i++) { const f = i * hz; if (f >= lo && f < hi && isFinite(data[i])) { s += Math.pow(10, data[i] / 10); c++; } } return c ? s / c : 0; };
+      return {sr: ac.sampleRate, bass: band(60, 200), mid: band(500, 2000), high: band(8000, 16000), air: band(12000, 18000)};
+    }
+  };
+  /* One persistent <audio> element. Never replace src while a session is alive.
+     Reconnect only on a real au.error, or if we want to play and the element is paused after play() failed.
+     Do not flip MP3/AAC. Do not treat a frozen currentTime as a stall (iOS live Icecast often does not advance it). */
+  const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []).filter(Boolean);
+  const P = {want: false, src: 0, tries: 0, lastT: 0, lastProg: 0, lastBuf: 0, timer: 0, reconnects: 0, starting: false, inflight: null};
   au.preload = 'none';
-  function startSrc() { au.src = SOURCES[P.src] + (SOURCES[P.src].includes('?') ? '&' : '?') + 't=' + Date.now(); P.lastProg = performance.now(); return au.play(); }
-  function applyTestNP() {
+  function resumeAC() { if (ac && P.want && ac.state !== 'running') ac.resume().catch(() => {}); }
+  function bufEnd() { try { const n = au.buffered.length; return n ? au.buffered.end(n - 1) : 0; } catch (_) { return 0; } }
+  function markProgress() { P.lastProg = performance.now(); const b = bufEnd(); if (b >= P.lastBuf) P.lastBuf = b; }
+  function hasOpenSession() { return !!(au.src && !au.error); }
+  function isHolding() {
+    if (!P.want || au.error) return false;
+    if (P.starting) return true;
+    if (hasOpenSession() && (st.playing || !au.paused || au.readyState >= 2)) return true;
+    return false;
+  }
+  function srcUrl(i) { const u = SOURCES[i] || SOURCES[0]; return u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(); }
+  function startSrc(force) {
+    if (!P.want) return Promise.resolve();
+    if (P.starting && P.inflight) return P.inflight;                 // play() already in flight — do not touch src
+    if (!force && hasOpenSession()) {                                // session still alive — just play(), never a new ?t=
+      return Promise.resolve(au.play()).catch(e => { if (e && e.name === 'AbortError') return; throw e; });
+    }
+    P.starting = true; markProgress();
+    au.src = srcUrl(0);                                              // always MP3; never flip to AAC
+    P.src = 0;
+    const done = () => { P.starting = false; P.inflight = null; };
+    P.inflight = Promise.resolve(au.play()).then(r => { markProgress(); done(); return r; }, e => { done(); throw e; });
+    return P.inflight;
+  }
+  function applyTestNP() {   // prelaunch only: official Curren$y uploads via youtube-nocookie in the visible video deck
     const tr = window.ETB_TEST && ETB_TEST.current();
     if (!tr) return;
-    const d = { on_air: false, live: false, listeners: 0, show: 'Test · prelaunch', now: { title: tr.title, artist: tr.artist } };
-    const n = d.now;
+    const n = {title: tr.title, artist: tr.artist};
     st.title = [n.artist, n.title].filter(Boolean).join(' - ');
-    st.np = n; st.npAt = Date.now() / 1000; st.show = d.show;
-    if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: n.title, artist: n.artist, album: C.station,
-      artwork: [{src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png'}, {src: 'assets/icon-192.png', sizes: '192x192', type: 'image/png'}]});
-    $('#npTitle').textContent = n.title;
-    $('#npArtist').textContent = n.artist;
-    $('#miniTitle').textContent = n.title;
-    $('#miniArtist').textContent = n.artist;
-    $('#npShow').textContent = 'TEST · PRELAUNCH';
-    $('#npLis').textContent = '—';
+    st.np = n; st.npAt = Date.now() / 1000; st.show = 'Test · prelaunch';
+    applyMediaArt();
+    $('#npTitle').textContent = n.title; $('#npArtist').textContent = n.artist;
+    $('#miniTitle').textContent = n.title; $('#miniArtist').textContent = n.artist;
+    $('#npShow').textContent = 'TEST · PRELAUNCH'; $('#npLis').textContent = '—';
     const pl = $('.onair-pill>span'); if (pl) pl.textContent = 'SOON';
     setStatus('Test track — the live stream launches soon');
   }
   async function play() {
     if (PRE) {
       if (!window.ETB_TEST) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
-      // Do not dispatch etb:radio-play — the test track plays through the visible video deck.
-      // Do not mark playing until YouTube reports PLAYING (onStateChange === 1).
-      P.want = true;
-      st.playing = false;
-      applyTestNP();
-      setStatus('Starting test track…');
-      sync();
-      ETB_TEST.play();   // synchronous: startAudio assigns the visible iframe src in this tap
+      // The test track plays through the visible video deck. Do not mark playing until YouTube reports PLAYING.
+      P.want = true; st.playing = false; applyTestNP(); setStatus('Starting test track…'); sync();
+      ETB_TEST.play();   // synchronous: assigns the visible iframe src in this tap
       applyVol();        // unMute + volume, still in the same gesture
       return;
     }
     window.dispatchEvent(new Event('etb:radio-play'));
-    P.want = true; graph(); if (ac.state === 'suspended') await ac.resume().catch(() => {});
-    try { await startSrc(); } catch (e) { scheduleReconnect('start failed'); }
+    P.want = true; graph(); resumeAC();                              // iOS: AudioContext.resume in the same tap as play(). Do not set navigator.audio session type.
+    if (P.starting) { sync(); return; }
+    try {
+      if (hasOpenSession() && !au.error) await startSrc(false);
+      else await startSrc(true);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (au.paused) scheduleReconnect('start failed');
+    }
     sync();
   }
-  function stop() {
-    P.want = false; clearTimeout(P.timer);
-    if (PRE && window.ETB_TEST) ETB_TEST.pause();
-    au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync();
-  }
+  function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); if (PRE && window.ETB_TEST) ETB_TEST.pause(); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync(); }
   function scheduleReconnect(why) {
-    if (!P.want) return; clearTimeout(P.timer); P.tries++; P.reconnects++;
-    if (P.tries % 3 === 0) P.src = (P.src + 1) % SOURCES.length;          // after 3 failures try the next format
-    const wait = Math.min(4000, 500 * Math.pow(2, Math.min(3, P.tries - 1))) * (0.8 + Math.random() * 0.4);   // 0.5 → 1 → 2 → 4 s cap (+/-20% jitter): back within ~4 s of the network returning
-    setStatus(`Reconnecting… (${why})`); P.timer = setTimeout(() => { if (P.want) startSrc().catch(() => scheduleReconnect('retry failed')); }, wait);
+    if (!P.want || P.starting) return;
+    if (why !== 'error' && why !== 'ended' && (isHolding() || (hasOpenSession() && !au.paused))) return;
+    if (why !== 'error' && why !== 'ended' && !au.error && !au.paused) return;
+    clearTimeout(P.timer); P.tries++; P.reconnects++;
+    const wait = Math.min(8000, 1000 * Math.pow(2, Math.min(3, P.tries - 1))) * (0.8 + Math.random() * 0.4);
+    setStatus(`Reconnecting… (${why})`);
+    P.timer = setTimeout(() => {
+      if (!P.want) return;
+      if (isHolding() || (hasOpenSession() && !au.error && !au.paused)) { setStatus(''); return; }
+      const force = !!(au.error || !hasOpenSession());
+      startSrc(force).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); });
+    }, wait);
   }
-  function reconnectNow() { if (PRE && window.ETB_TEST) { if (st.playing) ETB_TEST.next(); else play(); return; } P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); setStatus('Reconnecting…'); startSrc().catch(() => scheduleReconnect('retry failed')); sync(); }
-  au.addEventListener('playing', () => { st.playing = true; P.tries = 0; setStatus(''); sync(); window.dispatchEvent(new Event('etb:radio-play')); });
-  addEventListener('etb:video-play', () => { if (PRE && window.ETB_TEST && ETB_TEST.radioHold && ETB_TEST.radioHold()) return; if (P.want || st.playing) stop(); });
-  au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; P.lastProg = performance.now(); } });
-  ['error', 'ended', 'stalled'].forEach(ev => au.addEventListener(ev, () => { if (P.want && (ev !== 'stalled' || au.paused || au.readyState < 3)) scheduleReconnect(ev); }));
-  au.addEventListener('pause', () => { if (P.want && !au.ended && document.visibilityState === 'visible' && navigator.mediaSession && au.error) scheduleReconnect('paused'); });
-  setInterval(() => {   // stall watchdog
-    if (!PRE && P.want && st.playing && !au.paused && performance.now() - P.lastProg > 3000) { st.playing = false; scheduleReconnect('stalled'); }
-  }, 1000);
-  addEventListener('online', () => { if (!PRE && P.want && (!st.playing || performance.now() - P.lastProg > 1500)) reconnectNow(); });   // only if audio actually stopped
+  function reconnectNow() {                                          // manual Reconnect key only
+    if (PRE && window.ETB_TEST) { if (st.playing) ETB_TEST.next(); else play(); return; }
+    if (P.starting) return;
+    P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); resumeAC();
+    setStatus('Reconnecting…'); startSrc(true).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); }); sync();
+  }
+  au.addEventListener('playing', () => { st.playing = true; P.tries = 0; markProgress(); setStatus(''); sync(); window.dispatchEvent(new Event('etb:radio-play')); });
+  addEventListener('etb:video-play', () => { if (PRE && window.ETB_TEST && ETB_TEST.radioHold && ETB_TEST.radioHold()) return; if (P.want || st.playing) stop(); });   // one audio source at a time
+  au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; markProgress(); } });
+  au.addEventListener('progress', () => { if (bufEnd() > P.lastBuf + 0.01 || au.readyState >= 2) markProgress(); });
+  au.addEventListener('loadeddata', markProgress);
+  au.addEventListener('canplay', markProgress);
+  au.addEventListener('error', () => { if (P.want && !P.starting) scheduleReconnect('error'); });
+  au.addEventListener('ended', () => { if (P.want && !P.starting) scheduleReconnect('ended'); });
+  // If we still want playback and the element paused without an error (iOS interrupt), resume play() on the SAME src.
+  setInterval(() => {
+    if (PRE || !P.want || P.starting || document.visibilityState !== 'visible') return;
+    if (au.error) { scheduleReconnect('error'); return; }
+    if (au.paused && hasOpenSession()) au.play().catch(() => {});
+  }, 2000);
+  addEventListener('online', () => { if (P.want && au.error) scheduleReconnect('error'); });
+  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play4' };
+
   function setStatus(t) { const e = $('#npStatus'); if (e) { e.textContent = t; e.hidden = !t; } }
   if ('mediaSession' in navigator) {   // lock screen / car head unit / headset buttons
     navigator.mediaSession.setActionHandler('play', () => play());
@@ -103,20 +203,26 @@
     ETB_TEST.on('playing', () => { st.playing = true; P.want = true; applyTestNP(); sync(); });
     ETB_TEST.on('stopped', () => { if (!P.want) { st.playing = false; setStatus(''); sync(); } });
   }
-
+  ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { resumeAC(); }, {passive: true}));   // iOS can suspend/interrupt the context
   function sync() { document.documentElement.classList.toggle('playing', st.playing); document.documentElement.classList.toggle('test-track', !!(PRE && st.playing)); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
 
   // log-spaced 64-band spectrum from the analyser (or the deck's own DEMO pattern when idle, like a real head unit)
   const bins = Array.from({length: 65}, (_, i) => Math.round(2 * Math.pow(900 / 2, i / 64)));
   function analyse(dt) {
     const s = st.spec;
+    // visualizers (js/viz.js) only move on real analyser data: st.real needs non-zero bins in the last 0.6 s, not just "playing"
+    st.vfreq = vfreq; st.vwave = vwave; st.rawMax = 0;
+    if (st.playing && anv) { anv.getByteFrequencyData(vfreq); anv.getByteTimeDomainData(vwave); let mx = 0; for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i]; st.rawMax = mx;
+      const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; } else st.silentFor = (st.silentFor || 0) + dt;
+      if (ac && ac.state !== 'running' && !st._resumeTry) { st._resumeTry = 1; ac.resume().catch(() => {}).finally(() => { st._resumeTry = 0; }); } }
+    st.real = !!(st.playing && anv && st.sigAt && performance.now() - st.sigAt < 600);
     if (st.playing && an) {
       an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave);
       for (let i = 0; i < 64; i++) { let m = 0; for (let k = bins[i]; k <= Math.max(bins[i], bins[i + 1] - 1); k++) m = Math.max(m, freq[k]); s[i] = Math.pow(m / 255, 1.35); }
       let l = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; l += v * v; } l = Math.sqrt(l / wave.length) * 3.2;
       st.levelL += (Math.min(1, l) - st.levelL) * 0.35; st.levelR += (Math.min(1, l * (0.92 + 0.08 * Math.sin(st.t * 5))) - st.levelR) * 0.35;
-    } else if (st.playing) {
-      // Prelaunch test (YouTube audio can't feed Web Audio) — livelier stand-in meters while a test track is on.
+    } else if (PRE && st.playing) {
+      // Prelaunch test (YouTube audio can't feed Web Audio): livelier stand-in meters on the normal display only. Spectrum Analyzer viz stays on real data.
       const t = st.t; for (let i = 0; i < 64; i++) { const f = i / 64;
         s[i] = Math.max(0, Math.min(1, 0.88 * Math.exp(-f * 1.15) * (0.5 + 0.5 * Math.sin(t * 11 + i * 0.34)) + 0.42 * Math.abs(Math.sin(t * 5.6 + f * 9)) * (1 - f * 0.45))); }
       const b = 0.64 + 0.36 * Math.abs(Math.sin(t * 8.1)); st.levelL += (Math.min(1, b) - st.levelL) * 0.45; st.levelR += (Math.min(1, b * (0.88 + 0.12 * Math.sin(t * 6))) - st.levelR) * 0.45;
@@ -150,7 +256,7 @@
     fit(); sync();
     $('#deckName').textContent = `${d.name} · ${d.model}`;
     $$('.dots button').forEach((b, k) => b.setAttribute('aria-current', k === cur));
-    st.boot = animate && !RM ? 0 : 1; st.mode = 0;
+    st.boot = animate && !RM ? 0 : 1; st.mode = 0; st.deckId = d.id;
     document.documentElement.style.setProperty('--deck-ar', d.w / d.h);
   }
   function fit() {
@@ -175,9 +281,16 @@
   const SECTIONS = { get length() { return 6; } };
   function act(a) {
     if (a === 'play') return st.playing ? stop() : play();
-    if (a === 'volup' || a === 'voldn') { st.vol = Math.max(0, Math.min(1, st.vol + (a === 'volup' ? 0.05 : -0.05))); st.muted = false; applyVol(); return; }
-    if (a === 'mute') { st.muted = !st.muted; applyVol(); return; }
-    if (a === 'disp') { st.mode++; return; } if (a === 'dispprev') { st.mode += 2; return; }
+    if (a === 'volup' || a === 'voldn') {
+      resumeAC();
+      const next = Math.round((st.vol + (a === 'volup' ? VOL.STEP : -VOL.STEP)) / VOL.STEP) * VOL.STEP;
+      st.vol = Math.max(0, Math.min(VOL.MAX, +next.toFixed(2))); st.muted = false; applyVol();
+      try { localStorage.setItem('etb.vol', String(st.vol)); } catch (_) {}
+      return;
+    }
+    if (a === 'mute') { resumeAC(); st.muted = !st.muted; applyVol(); return; }
+    if (a.startsWith('viz') && window.ETB_VIZ) { ETB_VIZ.select(+a.slice(3) - 1, st); return; }
+    if (a === 'disp') { if (st.viz >= 0) { st.viz = -1; try { localStorage.setItem('etb.viz', '-1'); } catch (_) {} return; } st.mode++; return; } if (a === 'dispprev') { st.mode += 2; return; }
     if (a === 'mode') return mount(nextEnabled(1));
     if (a === 'reconnect') return reconnectNow();
     if (a.startsWith('eq:')) { st.eqPreset = a.slice(3); localStorage.setItem('etb.eq', st.eqPreset); applyEQ(); return; }
@@ -204,7 +317,7 @@
     : p.startsWith('/api/schedule') ? {current: null, shows: [
         {id: 1, name: 'Overnight Flight', days: 'mon,tue,wed,thu,fri,sat,sun', start_min: 0, end_min: 360, color: '#3A3A3A', host: 'AutoDJ'},
         {id: 2, name: 'Morning Departure', days: 'mon,tue,wed,thu,fri', start_min: 360, end_min: 600, color: '#C9A24A', host: 'AutoDJ'},
-        {id: 3, name: 'Cabin Pressure', days: 'mon,tue,wed,thu,fri', start_min: 600, end_min: 960, color: '#8A8A8A', host: 'DJ E.T.'},
+        {id: 3, name: 'Cabin Pressure', days: 'mon,tue,wed,thu,fri', start_min: 600, end_min: 960, color: '#8A8A8A', host: 'AutoDJ'},
         {id: 4, name: 'Andretti Afternoon', days: 'mon,tue,wed,thu,fri', start_min: 960, end_min: 1140, color: '#C9A24A', host: 'AutoDJ'},
         {id: 5, name: 'Pilot Talk', days: 'mon,tue,wed,thu,fri', start_min: 1140, end_min: 1320, color: '#B8B8B8', host: 'AutoDJ'},
         {id: 6, name: 'After Hours', days: 'mon,tue,wed,thu,fri,sat,sun', start_min: 1320, end_min: 1440, color: '#2A2A2A', host: 'AutoDJ'},
@@ -219,11 +332,39 @@
         video: {enabled: true, loop: true, shuffle: false}}
     : p.startsWith('/api/public/videos') ? [] : null;
   const get = p => PRE ? (PRE_DATA(p) ? Promise.resolve(PRE_DATA(p)) : Promise.reject('prelaunch')) : DEMO ? Promise.resolve(window.ETB_DEMO(p)) : fetch(C.api + p).then(r => r.ok ? r.json() : Promise.reject(r.status));
+  const PLAYER_DEF_512 = 'assets/icon-512.png?v=20261129', PLAYER_DEF_192 = 'assets/icon-192.png?v=20261129';
+  const MINI_DEF_WEBP = 'assets/mini-logo.webp?v=20261129', MINI_DEF_PNG = 'assets/mini-logo.png?v=20261129';
+  let PLAYER_ART = '';   // studio Player Logo (_player); empty = the Jet Life mark on lock screen + #mini
+  function artBust(u) { if (!u) return u; if (/[?&]v=/.test(u)) return u; return u + (u.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent((u.split('/').pop() || 'art').split('?')[0]); }
+  function artType(u) { return /\.png(\?|$)/i.test(u) ? 'image/png' : /\.webp(\?|$)/i.test(u) ? 'image/webp' : 'image/jpeg'; }
+  function playerArtwork() {
+    const u = PLAYER_ART ? artBust(PLAYER_ART) : '';
+    return u
+      ? [{src: u, sizes: '512x512', type: artType(u)}, {src: u, sizes: '192x192', type: artType(u)}]
+      : [{src: PLAYER_DEF_512, sizes: '512x512', type: 'image/png'}, {src: PLAYER_DEF_192, sizes: '192x192', type: 'image/png'}];
+  }
+  function applyMediaArt() {
+    if (!('mediaSession' in navigator && window.MediaMetadata)) return;
+    const n = st.np || {};
+    navigator.mediaSession.metadata = new MediaMetadata({title: n.title || C.station, artist: n.artist || C.tagline, album: C.station, artwork: playerArtwork()});
+  }
+  function applyMiniArt() {
+    const img = document.querySelector('#mini .mini-art img'), source = document.querySelector('#mini .mini-art source');
+    if (!img) return;
+    if (PLAYER_ART) {
+      const u = artBust(PLAYER_ART);
+      if (source) { if (/\.webp(\?|$)/i.test(PLAYER_ART)) source.type = 'image/webp'; else source.removeAttribute('type'); source.srcset = u; }
+      img.onerror = () => { img.onerror = null; PLAYER_ART = ''; applyMiniArt(); applyMediaArt(); };
+      if (img.getAttribute('src') !== u) img.src = u;
+    } else {
+      if (source) { source.type = 'image/webp'; source.srcset = MINI_DEF_WEBP; }
+      if (img.getAttribute('src') !== MINI_DEF_PNG) img.src = MINI_DEF_PNG;
+    }
+  }
   function setNP(d) {
     st.live = !!d.live; st.listeners = d.listeners || 0;
     const n = d.now || {}; st.title = [n.artist, n.title].filter(Boolean).join(' - ') || C.station; st.np = n; st.npAt = Date.now() / 1000; st.show = d.show || '';
-    if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: n.title || C.station, artist: n.artist || C.tagline, album: C.station,
-      artwork: [{src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png'}, {src: 'assets/icon-192.png', sizes: '192x192', type: 'image/png'}]});
+    applyMediaArt();
     $('#npTitle').textContent = n.title || C.station; $('#npArtist').textContent = n.artist || C.tagline;
     $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
     $('#npShow').textContent = d.live ? 'LIVE ON AIR' : (d.show ? 'NOW · ' + d.show : 'AUTO DJ'); $('#npLis').textContent = (d.listeners || 0).toLocaleString('en-US');
@@ -236,28 +377,65 @@
   if (!DEMO && !PRE && 'WebSocket' in window) { try { const ws = new WebSocket(C.api.replace(/^http/, 'ws') + '/ws');
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'nowplaying') refreshNP(); if (m.type === 'site') applySite(m.data); if (m.type === 'videos') loadVideos(); if (m.type === 'listeners') { st.listeners = m.data.current; $('#npLis').textContent = m.data.current.toLocaleString('en-US'); } }; } catch (_) {} }
 
-  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: loadMap}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
+  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: () => { loadMap(); setInterval(() => { if (!document.hidden) loadMap(); }, 60000); }}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
   $$('main section[id]').forEach(s => io.observe(s));
+  const songTime = ts => new Date(ts * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago'});
+  function isSong(r) {
+    const typ = String(r.type || '').toLowerCase();
+    const kind = String(r.kind || '').toLowerCase();
+    const title = String(r.title || '');
+    const artist = String(r.artist || '');
+    const tl = title.toLowerCase();
+    const al = artist.toLowerCase();
+    if (typ === 'interview' || typ === 'promo' || typ === 'bumper' || typ === 'skit') return false;
+    const music = typ === 'music' || typ === 'track' || kind === 'track' || typ === '';
+    if (!music) return false;
+    if (/\bbumper\b/.test(tl) || /\bstation id\b/.test(tl)) return false;
+    if (tl.includes('on the mic') || al.includes('on the mic')) return false;
+    if (/24\s*\/\s*7/.test(title)) return false;
+    if (/^jet\s*life\s*(radio|mix)\b/.test(tl) || /^jet\s*life\s*radio$/.test(al)) return false;
+    return true;
+  }
+  function lastSongs(h, n) { return (h || []).filter(isSong).slice(0, n); }
+  function renderSongs(el, h) {
+    const songs = lastSongs(h, 5);
+    el.innerHTML = songs.map(r => `<li><time>${songTime(r.ts)}</time><b>${esc(r.title)}</b><span>${esc(r.artist || '')}</span></li>`).join('');
+  }
   const hhmm = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
   function renderSchedule(d) { const days = {mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'};
-    const list = (d && d.shows) || [];
-    $('#shows').innerHTML = list.length ? list.map(s => `<li class="show${d.current && d.current.id === s.id ? ' now' : ''}" style="--c:${esc(s.color || '#2F6BFF')}"><b>${esc(s.name)}</b><span>${String(s.days).split(',').length === 7 ? 'Daily' : String(s.days).split(',').map(x => days[x] || x).join(' · ')} · ${hhmm(s.start_min)}–${hhmm(s.end_min)}</span><small>${esc(s.host || 'Auto DJ')}</small></li>`).join('') : '<li>Schedule coming soon.</li>'; }
+    const list = (d && d.shows) || [], el = $('#shows'); el.className = 'shows';
+    el.innerHTML = list.length ? list.map(s => `<li class="show${d.current && d.current.id === s.id ? ' now' : ''}" style="--c:${esc(s.color || '#C9A24A')}"><b>${esc(s.name)}</b><span>${String(s.days).split(',').length === 7 ? 'Daily' : String(s.days).split(',').map(x => days[x] || x).join(' · ')} · ${hhmm(s.start_min)}–${hhmm(s.end_min)}</span><small>${esc(s.host || 'Auto DJ')}</small>${s.description ? `<em class="show-desc">${esc(s.description)}</em>` : ''}</li>`).join('') : '<li>Schedule coming soon.</li>'; }
   function scheduleFallback() { return fetch('assets/schedule/latest.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject('no fallback')); }
-  function loadSchedule() {
+  function loadShows() {   // station API schedule (names from the control room), committed JSON as the fallback
     const fail = () => { $('#shows').innerHTML = '<li>Schedule coming soon.</li>'; };
-    if (DEMO) return get('/api/schedule').then(renderSchedule).catch(() => scheduleFallback().then(renderSchedule).catch(fail));
     if (PRE) return scheduleFallback().then(renderSchedule).catch(() => get('/api/schedule').then(renderSchedule).catch(fail));
-    // Live: read the station API (same feed the control-room editor writes). Fall back to the committed JSON if the API is down.
-    fetch(C.api + '/api/schedule').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(renderSchedule).catch(() => scheduleFallback().then(renderSchedule).catch(fail));
+    get('/api/schedule').then(renderSchedule).catch(() => scheduleFallback().then(renderSchedule).catch(fail));
   }
-  function loadRecent() { get('/api/history?limit=10').then(h => { $('#recentList').innerHTML = h.map(r => `<li><time>${new Date(r.ts * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago'})}</time><b>${esc(r.title)}</b><span>${esc(r.artist || '')}</span></li>`).join(''); }).catch(() => {}); }
-  function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots');
-    box.innerHTML = m.points.map(p => `<i style="left:${(p.lon + 180) / 360 * 100}%;top:${(84 - p.lat) / 142 * 100}%;--s:${Math.round(6 + Math.sqrt(p.listeners) * 3)}px" title="${p.label ? esc(p.label) + ' · ' : ''}${p.listeners} listening"></i>`).join('');
-    $('#mapInfo').textContent = `${(m.listeners || 0).toLocaleString('en-US')} listening in ${m.countries} countries`; }).catch(() => {}); }
-  function renderSocials(list) { $('#socialLinks').innerHTML = list.map(s => s.url ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.label)}</a>` : `<span class="soon">${esc(s.label)}</span>`).join(''); }
+  function loadSchedule() {   // F2: last 5 songs once the stream has history; until then the Jet Life schedule
+    get('/api/history?limit=40').then(h => { if (lastSongs(h, 5).length) { $('#shows').className = 'recent'; renderSongs($('#shows'), h); } else loadShows(); }).catch(loadShows); }
+  function loadRecent() { get('/api/history?limit=40').then(h => renderSongs($('#recentList'), h)).catch(() => {}); }
+  /* Listener atlas: Winkel Tripel main map + Lambert azimuthal polar insets. Constants match tools/render_world_atlas.py output. */
+  const WT_P1 = Math.acos(2 / Math.PI), WT_SX = 18.67126, WT_SY = 29.8025, POLE = {r: 2 * Math.sin(20 * Math.PI / 180), rx: 7.25, ry: 11.57, cy: 13.487};
+  function wintri(lon, lat) { const l = lon * Math.PI / 180, p = lat * Math.PI / 180, a = Math.acos(Math.cos(p) * Math.cos(l / 2)), s = a ? Math.sin(a) / a : 1;
+    return [50 + .5 * (l * Math.cos(WT_P1) + 2 * Math.cos(p) * Math.sin(l / 2) / s) * WT_SX, 50 - .5 * (p + Math.sin(p) / s) * WT_SY]; }
+  function polar(lon, lat) { const n = lat >= 50, sth = lat <= -50; if (!n && !sth) return null;
+    const r = 2 * Math.sin((90 - Math.abs(lat)) * Math.PI / 360) / POLE.r, t = (lon - (n ? -100 : 0)) * Math.PI / 180;
+    return [(n ? 8.45 : 91.55) + r * Math.sin(t) * POLE.rx, POLE.cy + (n ? 1 : -1) * r * Math.cos(t) * POLE.ry]; }
+  function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots'), pts = (m.points || []).filter(p => isFinite(p.lat) && isFinite(p.lon));
+    const dot = (xy, p, cls) => { const n = p.listeners || 0, px = Math.min(30, Math.round(7 + Math.sqrt(n) * 1.9));
+      return `<i class="${cls}" style="left:${xy[0].toFixed(2)}%;top:${xy[1].toFixed(2)}%;--s:${px}px;--sc:${(px / 10.5).toFixed(2)}cqw" title="${p.label ? esc(p.label) + ' · ' : ''}${n} listening">${n >= 25 ? `<b>${n}</b>` : ''}</i>`; };
+    window.ETB_GLOBE?.setPoints(pts);
+    box.innerHTML = pts.map(p => dot(wintri(p.lon, p.lat), p, 'd')).join('') + pts.map(p => { const xy = polar(p.lon, p.lat); return xy ? dot(xy, p, 'd pd') : ''; }).join('');
+    const n = m.listeners || 0, c = m.countries || 0, nf = n.toLocaleString('en-US');
+    if ($('#mapNow')) $('#mapNow').textContent = nf;
+    if ($('#mapCountries')) $('#mapCountries').textContent = c ? `${c} ${c === 1 ? 'country' : 'countries'}` : '';
+    $('#mapInfo').textContent = pts.length ? `${nf} listening in ${c} ${c === 1 ? 'country' : 'countries'}`
+      : n ? `${nf} listening right now · no city-level locations to plot yet` : 'Nobody plotted yet. Tune in and put your city on the map.'; }).catch(() => {}); }
+  function renderSocials(list) { $('#socialLinks').innerHTML = list.filter(s => !String(s.label || '').startsWith('_')).map(s => s.url ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.label)}</a>` : `<span class="soon">${esc(s.label)}</span>`).join(''); }
   renderSocials(C.socials);
 
   /* ---------------- owner settings (colours, text, decks, presets …) applied live ---------------- */
+  const HERO_DEF = 'assets/brand/jlr-full.webp';
   let SITE = null, VCFG = {loop: true, shuffle: false, enabled: true};
   function applySite(c) {
     if (!c) return; SITE = c; const r = document.documentElement.style, t = c.theme || {};
@@ -267,16 +445,19 @@
     if (c.seo) { document.title = c.seo.title; document.querySelector('meta[name=description]')?.setAttribute('content', c.seo.description); }
     $$('.jlr-word, .jlr-hero img').forEach(i => i.alt = c.station || C.station); C.station = c.station || C.station; C.tagline = c.tagline || C.tagline;
     if (c.logo) $$('.logo img, .foot img').forEach(i => i.src = c.logo);
+    { const hi = $('.jlr-hero img'), hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;   // owner's deck picture (studio → Deck Pic), default logo + car
+      if (hi && hi.getAttribute('src') !== hu) { hi.onerror = () => { hi.onerror = null; hi.src = HERO_DEF; }; hi.src = hu; } }
+    { const pu = ((c.socials || []).find(s => s && s.label === '_player' && s.url) || {}).url || '';   // studio → Player Logo: lock-screen MediaSession + sticky #mini
+      if (pu !== PLAYER_ART) { PLAYER_ART = pu; applyMiniArt(); applyMediaArt(); } }
     const ban = $('#banner'); ban.hidden = !(c.banner && c.banner.enabled && c.banner.text);
     if (!ban.hidden) ban.innerHTML = c.banner.link ? `<a href="${esc(c.banner.link)}">${esc(c.banner.text)}</a>` : esc(c.banner.text);
     const ht = $('#heroText'); ht.textContent = c.hero_text || ''; ht.hidden = !c.hero_text;
     LASTBG = c.background; ETB_BG.apply($('#bgl'), c.background, PV_DEVICE);
-    if (c.presets) c.presets.forEach((p, i) => { window.ETB_PRESETS[i][0] = p.label; window.ETB_PRESETS[i][1] = p.target === 'live' ? 'live' : p.target; });
+    if (c.presets) { const next = c.presets.filter(p => p && p.target !== 'requests' && p.target !== 'djs').map(p => [p.label, p.target === 'live' ? 'live' : p.target]); window.ETB_PRESETS.splice(0, window.ETB_PRESETS.length, ...next); }
     if (c.socials) renderSocials(c.socials); renderPgrid();
     ENABLED = (c.decks && c.decks.enabled) || ENABLED;
     $$('.dots button').forEach((b, k) => b.hidden = !ENABLED.includes(DECKS[k].id));
-    VCFG = c.video || VCFG;
-    // YouTube catalog lives in the in-dash video unit under the radio; keep it visible.
+    VCFG = c.video || VCFG;   // Jet Life: the YouTube catalog lives in the in-dash video unit under the radio; keep it visible
     const want = Q.get('deck') || localStorage.getItem('etb.deck'); const def = DECKS.findIndex(d => d.id === (c.decks && c.decks.default));
     if (!ENABLED.includes(DECKS[cur].id) || (!want && def >= 0)) mount(def >= 0 ? def : nextEnabled(1), false); else mount(cur, false);
     loadVideos();
@@ -289,7 +470,7 @@
   var LASTBG = null, PV_DEVICE = null; ETB_BG.apply($('#bgl'), null);   // background: re-pick when the page crosses the phone/desktop breakpoint
   addEventListener('resize', () => { clearTimeout(window._bgT); window._bgT = setTimeout(() => ETB_BG.apply($('#bgl'), LASTBG, PV_DEVICE), 200); });
   if (Q.has('preview')) {   // owner studio live preview (draft settings via postMessage from the studio origin only)
-    const ok = [C.studioOrigin].concat(/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? ['http://127.0.0.1:8080', 'http://localhost:8080'] : []);
+    const ok = [C.studioOrigin, C.api].filter(Boolean).concat(/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? ['http://127.0.0.1:8080', 'http://localhost:8080'] : []);
     addEventListener('message', e => { if (ok.includes(e.origin) && e.data && e.data.type === 'etb-preview') { PV_DEVICE = e.data.device || null; applySite(e.data.site); } });
   }
   get('/api/public/site').then(applySite).catch(() => loadVideos());
@@ -301,6 +482,7 @@
   if (matchMedia('(pointer:coarse)').matches) $('#mini').hidden = false;   // phones: one compact sticky mini-player, always there
   else new IntersectionObserver(([e]) => { $('#mini').hidden = e.isIntersecting; }, {threshold: 0}).observe($('.np'));
   mount(cur, true);
+  paintVol();
   // pre-render the logo into a dot grid for the dot-matrix window
   const li = new Image(); li.src = 'assets/logo-96.webp'; li.onload = () => { st.logoGrid = VFD.imageGrid(li, 48, 26); };
   if (document.fonts) document.fonts.ready.then(fit);

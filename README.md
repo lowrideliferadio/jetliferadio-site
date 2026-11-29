@@ -21,3 +21,20 @@ A matching in-dash video deck sits directly under the car stereo, the same way i
 See `docs/SETUP.md` for domain DNS, the stream subdomain plan, and the music-loading checklist.
 
 Do not add a `CNAME` file until `jetliferadio.com` DNS is live — a CNAME would redirect this github.io preview to a domain that does not exist yet. A ready-to-use example is in `CNAME.example`.
+
+## F5 listener globe (The Jet Life World)
+- `js/globe.js`: three.js Earth (NASA Blue Marble day map, Black Marble city lights, clouds, #7EC8E3 atmosphere), lazy-loaded from the vendored
+  `js/vendor/three-r171/` (MIT) when #map is near; textures in `assets/earth/` (see CREDITS.txt). No WebGL -> flat atlas fallback
+  (`assets/map/world-atlas-*.webp`, Natural Earth public domain, rendered by `tools/render_world_atlas.py`).
+- Dots come only from `GET /api/public/map` on `stream.jetliferadio.com`. Prelaunch: no stream server, so no dots. Nothing is invented (also not in `?demo=1`).
+
+## Player audio (dry path, same as Lowride play4)
+- `<audio>` -> MediaElementSource -> GainNode -> analysers -> destination on a bare AudioContext. No EQ, compressor, soft-clip, or other DSP in the audible path.
+  No `navigator.audioSession`, no `latencyHint`, no forced `sampleRate` (car Bluetooth keeps its route). One MP3 SOURCE tap is held; no 3 s stall reconnect loop.
+- Deck volume: linear 0-100% (100% = stream at unity, default), extra makeup gain past 100% up to 5×. Remembered as `etb.vol`. Stack EQ presets light the deck only.
+- Spectrum Analyzer (`js/viz.js`): SPACE / TYPE A-D on all four decks, driven by a tap analyser on real stream data only.
+
+## Studio-controlled art (no API field needed)
+- Deck Pic: a hidden social with label `_hero` sets the picture above the deck (default `assets/brand/jlr-full.webp`).
+- Player Logo: a hidden social with label `_player` sets lock-screen MediaSession art and the sticky mini-player art.
+  Labels starting with `_` are never shown in Follow.

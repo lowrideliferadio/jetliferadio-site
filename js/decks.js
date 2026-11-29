@@ -7,6 +7,10 @@
   const cv = (id, x, y, w, h) => `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><canvas data-vfd="${id}" data-w="${w}" data-h="${h}"></canvas><i class="glass"></i></div>`;
   const brand = (x, y, model, cls = '') => `<div class="brand ${cls}" style="left:${x}px;top:${y}px"><img src="assets/logo-96.webp" alt="" width="34" height="34"><span><b>JET LIFE</b><small>RECORDINGS</small></span></div>`;
   const ICON = {play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'};
+  const VIZK = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D'], VIZN = ['Space Producer', 'Type-A', 'Type-B', 'Type-C bar meter', 'Type-D'];
+  // the five Spectrum Analyzer keys (js/viz.js), laid out as one row on every deck
+  const vizRow = (x0, y0, w, h, gap, cls = '') => VIZK.map((t, i) => btn('viz' + (i + 1), x0 + i * (w + gap), y0, w, h, 'key vizk ' + cls, `<em>${t}</em><i class="lamp"></i>`, 'Spectrum analyzer: ' + VIZN[i])).join('');
+  const vizOn = (V, k, st, root, W, H) => { if (!window.ETB_VIZ) return false; ETB_VIZ.keys(root, st); if (st.viz < 0 || !V[k]) return false; ETB_VIZ.draw(V[k], st, W, H); return true; };
   const cyc = st => (st.title || '').toUpperCase();
   const scroll = (txt, n, t, speed = 4.2) => {   // marquee for segment displays
     if (txt.length <= n) return txt.padEnd(n, ' ');
@@ -18,26 +22,38 @@
   const bootMask = (v, st, w, h) => { if (st.boot >= 1) return; const x = v.x; x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#fff';
     const p = Math.max(0, (st.boot - 0.35) / 0.65); x.fillRect(0, 0, st.boot < 0.35 ? w : w * p, h); x.restore(); };
 
+  const volAccent = '#7EC8E3';
+  const volAPI = () => window.ETB_VOL;
+  const volBoost = st => !!(volAPI() && ETB_VOL.boosting(st));
+  const volCol = (base, st) => volBoost(st) ? volAccent : base;
+  const volCap = st => volAPI() ? ETB_VOL.caption(st) : 'VOL';
+  const volSeg = st => volAPI() ? ETB_VOL.seg(st) : (st.muted ? 'MU' : String(Math.round(st.vol * 40)).padStart(2, '0'));
+  const volDeck = st => volAPI() ? ETB_VOL.deckLine(st) : (st.muted ? 'VOL --' : 'VOL ' + Math.round(st.vol * 40));
+  const volLine = st => volAPI() ? ETB_VOL.line(st) : (st.muted ? 'MUTE' : 'VOL ' + Math.round(st.vol * 100) + '%');
+
+
   /* ---------------------------------------------------------------- 1. NIGHT RIDER — black 1-DIN, multicolour VFD */
   const nightrider = {
     id: 'nightrider', name: 'Night Rider', model: 'ET-7000', w: 1000, h: 290, cls: 'skin-night',
     html() {
       return `<div class="plate night">
         <i class="lip top"></i><i class="led red" style="left:214px;top:22px"></i>
-        <div class="silk" style="left:232px;top:21px">MULTI-COLOUR VFD RECEIVER · 4×50W · ET-7000</div>
+        <div class="silk tiny" style="left:30px;top:234px">MULTI-COLOUR VFD RECEIVER</div><div class="silk tiny" style="left:30px;top:248px">4×50W · ET-7000</div>
+        ${vizRow(232, 5, 88, 37, 4)}
         ${brand(700, 7, 'JET LIFE RADIO', 'sm')}
         ${btn('play', 30, 74, 150, 92, 'rubber blue big', `<span class="ico">${ICON.play}${ICON.pause}</span><em>SOURCE</em>`, 'Play / pause')}
         ${btn('disp', 120, 22, 70, 36, 'rubber green', '<em>DISP</em>', 'Display mode')}
         ${btn('mute', 30, 182, 72, 34, 'key dark', '<em>MUTE</em>', 'Mute')}
         ${btn('mode', 108, 182, 72, 34, 'key dark', '<em>MODE</em>', 'Next deck')}
         ${cv('main', 232, 46, 622, 166)}
-        ${PRESETS.map((p, i) => btn('preset' + (i + 1), 236 + i * 104, 226, 96, 44, 'key fkey', `<em>F${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0])).join('')}
+        ${PRESETS.map((p, i) => { const n = PRESETS.length, w = 96, x0 = 236, x1 = 852, step = n > 1 ? (x1 - x0 - w) / (n - 1) : 0; return btn('preset' + (i + 1), x0 + i * step, 226, w, 44, 'key fkey', `<em>F${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0]); }).join('')}
         ${btn('volup', 878, 62, 96, 74, 'rubber green tall', '<em>VOL ▲</em>', 'Volume up')}
         ${btn('voldn', 878, 146, 96, 74, 'rubber green tall', '<em>VOL ▼</em>', 'Volume down')}
         <div class="silk tiny" style="left:886px;top:236px">ET DIGITAL</div>
       </div>`;
     },
-    draw(V, st) {
+    draw(V, st, root) {
+      if (vizOn(V, 'main', st, root, 622, 166)) return;   // SPACE / TYPE A-D keys
       const v = V.main, W = 622, H = 166, t = st.t; v.begin('#020406');
       const blue = '#2f9bff', cyan = '#53f0ff', green = (st.vfd && st.vfd.nightrider) || '#6dff8a', amber = '#ffb84a', pink = '#ff4fa0';
       // left: arc level meter (L/R) like a sweep tachometer
@@ -56,9 +72,9 @@
         v.seg(hhmm(), 196, 34, 58, green); v.label(st.live ? 'ON AIR' : 'NOW PLAYING', 420, 64, 16, amber);
       }
       // preset boxes inside the glass (lit = current section)
-      PRESETS.forEach((p, i) => { const bx = 168 + i * 72; v.box(bx, 112, 64, 22, green, i === st.section ? 1 : 0.35); v.label(`F${i + 1} ${p[0]}`, bx + 32, 123, 12, green, 'center', i === st.section ? 1 : 0.45); });
+      PRESETS.forEach((p, i) => { const n = PRESETS.length, w = 64, x0 = 168, x1 = 592, step = n > 1 ? (x1 - x0 - w) / (n - 1) : 0, bx = x0 + i * step; v.box(bx, 112, w, 22, green, i === st.section ? 1 : 0.35); v.label(`F${i + 1} ${p[0]}`, bx + w / 2, 123, 12, green, 'center', i === st.section ? 1 : 0.45); });
       // right: small amber volume + listener counter
-      v.label('VOL', 548, 150, 11, amber, 'left', 0.9); v.seg(st.muted ? 'MU' : String(Math.round(st.vol * 40)).padStart(2, '0'), 576, 140, 18, amber, {lw: 2.2});
+      v.label(volCap(st), 548, 150, 11, volCol(amber, st), 'left', 0.9); v.seg(volSeg(st), volBoost(st) ? 566 : 576, 140, 18, volCol(amber, st), {lw: 2.2});
       v.label('LISTENERS', 168, 152, 11, cyan, 'left', 0.9); v.seg(String(st.listeners).padStart(5, ' '), 236, 140, 18, cyan, {lw: 2.2});
       v.label('JET LIFE RADIO', 470, 18, 12, cyan, 'left', 0.85);
       bootMask(v, st, W * v.s, H * v.s); v.end(0.95);
@@ -74,7 +90,7 @@
         <i class="lip top"></i>
         <div class="slot" style="left:150px;top:26px;width:700px"></div>
         <div class="silk" style="left:470px;top:50px">MULTI-DISC CONTROL · ET-9000</div>
-        ${PRESETS.map((p, i) => btn('preset' + (i + 1), 262 + i * 100, 74, 88, 40, 'key gunkey', `<em class="num">${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0])).join('')}
+        ${PRESETS.map((p, i) => { const n = PRESETS.length, w = 88, x0 = 262, x1 = 850, step = n > 1 ? (x1 - x0 - w) / (n - 1) : 0; return btn('preset' + (i + 1), x0 + i * step, 74, w, 40, 'key gunkey', `<em class="num">${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0]); }).join('')}
         <div class="silk" style="left:40px;top:118px">VOLUME</div>
         <div class="pad" style="left:36px;top:140px">
           ${btn('volup', 62, 0, 76, 58, 'padk up', '<em>FRONT ▲</em>', 'Volume up')}
@@ -88,15 +104,16 @@
         ${cv('main', 252, 128, 612, 250)}
         ${btn('mode', 888, 140, 76, 40, 'key gunkey sm', '<em>DECK</em>', 'Next deck')}
         ${btn('preset5', 888, 192, 76, 40, 'key gunkey sm', '<em>MAP</em>', 'Listener map')}
-        ${btn('preset3', 888, 244, 76, 40, 'key gunkey sm', '<em>VIDEO</em>', 'Videos')}
-        ${btn('disp', 888, 296, 76, 40, 'key gunkey sm', '<em>DISP</em>', 'Display mode')}
+        ${btn('disp', 888, 244, 76, 40, 'key gunkey sm', '<em>DISP</em>', 'Display mode')}
         ${[['DISP', 'disp'], ['SCAN', 'preset2'], ['LIST', 'preset4'], ['A−', 'voldn'], ['A+', 'volup'], ['MUTE', 'mute']].map((b, i) =>
           btn(b[1], 262 + i * 100, 400, 88, 34, 'key gunkey soft', `<em>${b[0]}</em>`, b[0])).join('')}
-        ${brand(712, 452, 'JET LIFE RADIO')}
-        <div class="silk tiny" style="left:262px;top:470px">13-BAND SPECTRUM · GRAPHIC DOT MATRIX</div>
+        ${brand(736, 452, 'JET LIFE RADIO')}
+        ${vizRow(262, 446, 84, 44, 4)}
+        <div class="silk tiny" style="left:262px;top:500px">13-BAND SPECTRUM · GRAPHIC DOT MATRIX · SPECTRUM ANALYZER</div>
       </div>`;
     },
-    draw(V, st) {
+    draw(V, st, root) {
+      if (vizOn(V, 'main', st, root, 612, 250)) return;
       const v = V.main, W = 612, H = 250, t = st.t; v.begin('#03050a');
       const white = (st.vfd && st.vfd.multicd) || '#eaf6ff', blue = '#3aa0ff', ice = '#9fe6ff', amber = '#ffc35c';
       // top segment line: CH / time / text
@@ -111,7 +128,7 @@
       BANDS.forEach((b, i) => v.label(b, 16 + i * ((330 - 72) / 13 + 6) + (330 - 72) / 26, 218, 10, ice, 'center', 0.85));
       v.label('Hz', 340, 218, 10, ice, 'left', 0.7);
       v.label(st.live ? 'ON AIR' : 'AUTO DJ', 16, 238, 11, amber); v.label(['SPECTRUM', 'LOGO', 'MARQUEE'][mode], 110, 238, 11, ice, 'left', 0.8);
-      v.label(`VOL ${st.muted ? '--' : Math.round(st.vol * 40)}`, 230, 238, 11, ice, 'left', 0.8); v.label(`${st.listeners} LISTENING`, 330, 238, 11, amber, 'right');
+      v.label(volDeck(st), 230, 238, 11, volCol(ice, st), 'left', 0.8); v.label(`${st.listeners} LISTENING`, 330, 238, 11, amber, 'right');
       // blue dot-matrix window: logo / waterfall / marquee
       const cols = 48, rows = 26, gx = 372, gy = 66, gw = 226, gh = 160;
       v.box(gx - 6, gy - 6, gw + 12, gh + 12, blue, 0.35);
@@ -160,23 +177,25 @@
           ${btn('volup', 24, 92, 86, 70, 'rocker up', '<em>▲</em>', 'Volume up')}
           ${btn('voldn', 24, 166, 86, 70, 'rocker dn', '<em>▼</em>', 'Volume down')}
           <div class="silk dark small" style="left:124px;top:96px">DISC TITLE MEMORY</div>
-          ${PRESETS.map((p, i) => btn('preset' + (i + 1), 286 + (i % 3) * 72, 100 + Math.floor(i / 3) * 74, 64, 56, 'key dark3', `<em class="num">${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0])).join('')}
+          ${PRESETS.map((p, i) => { const cols = 3, row = Math.floor(i / cols), col = i % cols, inRow = Math.min(cols, PRESETS.length - row * cols), full = cols * 64 + (cols - 1) * 8, rowW = inRow * 64 + (inRow - 1) * 8, x0 = 286 + (full - rowW) / 2; return btn('preset' + (i + 1), x0 + col * 72, 100 + row * 74, 64, 56, 'key dark3', `<em class="num">${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0]); }).join('')}
           ${cv('cd', 512, 96, 456, 132)}
           ${brand(780, 236, 'CD HEAD UNIT · ET-5500', 'dark')}
           ${btn('disp', 124, 120, 140, 44, 'key teal', '<em>DISP / MODE</em>', 'Display mode')}
           ${btn('preset3', 124, 176, 140, 44, 'key teal', '<em>VIDEO</em>', 'Videos')}
+          ${vizRow(124, 240, 122, 40, 8, 'silv')}
         </div>`;
     },
-    draw(V, st) {
+    draw(V, st, root) {
+      const vz = vizOn(V, 'eq', st, root, 820, 162);   // analyzer in the big EQ window; CD window stays normal
       const t = st.t;
       // EQ window: preset tabs, pattern readout, 7 tall bars (cyan over yellow) = EQ gain + live band level
-      const e = V.eq; e.begin('#030406');
       const cyan = '#43d8ff', yellow = '#ffe14a', red = '#ff5a5a', amber = (st.vfd && st.vfd.stack) || '#ffb347', green = '#7dff9a';
+      if (!vz) { const e = V.eq; e.begin('#030406');
       Object.keys(EQP).forEach((k, i) => { const on = k === st.eqPreset; e.box(232 + i * 96, 10, 88, 20, on ? amber : '#ff6b9a', on ? 1 : 0.45, false); e.label(k, 276 + i * 96, 20, 12, on ? amber : '#ff8fb5', 'center', on ? 1 : 0.6); });
       e.seg('P' + String(Object.keys(EQP).indexOf(st.eqPreset) + 1).padStart(2, '0'), 12, 16, 40, yellow, {lw: 2.4, adv: 13});
       e.label('dB', 118, 22, 11, yellow, 'left', 0.8); e.label('Hz', 118, 52, 11, yellow, 'left', 0.8);
-      e.label(st.live ? 'LIVE ON AIR' : 'AUTO DJ', 12, 90, 13, green); e.label('VOL', 12, 118, 12, cyan, 'left', 0.8);
-      e.seg(st.muted ? '--' : String(Math.round(st.vol * 40)).padStart(2, '0'), 46, 106, 22, cyan, {lw: 2.4});
+      e.label(st.live ? 'LIVE ON AIR' : 'AUTO DJ', 12, 90, 13, green); e.label(volCap(st), 12, 118, 12, volCol(cyan, st), 'left', 0.8);
+      e.seg(st.muted ? '--' : volSeg(st), volBoost(st) ? 40 : 46, 106, 22, volCol(cyan, st), {lw: 2.4});
       const sp = resample(st.spec, 7), pk = resample(st.peaks, 7), g = EQP[st.eqPreset] || EQP.FLAT;
       const vals = sp.map((x, i) => Math.min(1, 0.18 + (g[i] + 8) / 26 * 0.35 + x * 0.55));
       e.bars(vals, pk.map((x, i) => Math.min(1, vals[i] + 0.06)), 232, 38, 568, 96, {segs: 14, gap: 26, color: f => f > 0.5 ? cyan : yellow});
@@ -186,7 +205,7 @@
           const y = 86 - gg * 4 - 3 * Math.sin(t * 2 + f * 9) * (st.playing ? 1 : 0.4); i ? x.lineTo(240 + f * 552, y) : x.moveTo(240 + f * 552, y); } x.stroke();
       }
       EQF.forEach((f, i) => e.label(f, 232 + i * ((568 - 26 * 6) / 7 + 26) + (568 - 156) / 14, 146, 11, cyan, 'center', 0.85));
-      bootMask(e, st, 820 * e.s, 162 * e.s); e.end(0.85);
+      bootMask(e, st, 820 * e.s, 162 * e.s); e.end(0.85); }
       // CD amber VFD: indicator column, big amber segments, level strip
       const c = V.cd; c.begin('#060302');
       ['LIVE', 'AUTO', 'MUTE'].forEach((k, i) => { const on = (k === 'LIVE' && st.live) || (k === 'AUTO' && !st.live) || (k === 'MUTE' && st.muted);
@@ -232,14 +251,15 @@
           <button class="ts-ico k" data-act="preset4" style="right:22px;top:156px" aria-label="Recently played / set list">${I.list}</button>
           <div class="ts-meta"><b data-ts="title">Jet Life Radio</b>
             <span>${I.person}<i data-ts="artist">Jet Life Recordings</i></span><span>${I.disc}<i data-ts="album">Live 24/7</i></span></div>
-          <div class="ts-art" data-ts="art"><span>ART<br>PLACEHOLDER</span><small data-ts="lis"></small></div>
-          <div class="ts-prog"><small data-ts="elapsed">00'00"</small><i><b data-ts="bar"></b></i></div>
+          <div class="ts-art" data-ts="art"><picture><source type="image/webp" srcset="assets/now-logo-116.webp?v=20261129-jl1 116w, assets/now-logo-428.webp?v=20261129-jl1 428w" sizes="214px"><img src="assets/now-logo-428.png?v=20261129-jl1" srcset="assets/now-logo-116.png?v=20261129-jl1 116w, assets/now-logo-428.png?v=20261129-jl1 428w" sizes="214px" width="214" height="214" alt=""></picture><small data-ts="lis"></small></div>
+          <div class="ts-prog"><small data-ts="elapsed">00'00"</small><small class="ts-vol" data-ts="vol">VOL 100%</small><i><b data-ts="bar"></b></i></div>
           <div class="ts-bar">
             ${[['play', `<span class="ico">${ICON.play}${ICON.pause}</span>`, 'Play / pause'], ['dispprev', I.prev, 'Previous screen'], ['disp', I.next, 'Next screen'],
                ['reconnect', I.repeat, 'Reconnect stream'], ['preset5', I.shuffle, 'Listener map'], ['preset3', I.mic, 'Videos']]
-              .map((b, i) => `<button class="k tb${i === 5 ? ' last' : ''}" data-act="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('')}
+              .map((b, i, a) => `<button class="k tb${i === a.length - 1 ? ' last' : ''}" data-act="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('')}
           </div>
           <div class="ts-vis" data-ts="vis"><canvas data-vfd="vis" data-w="850" data-h="440"></canvas></div>
+          ${vizRow(30, 272, 92, 34, 8, 'soft')}
           <i class="glass big"></i>
         </div>
         ${brand(410, 494, 'JET LIFE RADIO', 'sm')}
@@ -253,8 +273,11 @@
       const d = new Date(); set('date', `${d.getMonth() + 1}/${d.getDate()}`); set('lis', `${st.listeners.toLocaleString('en-US')} listening`);
       const el = n.duration ? Math.min(n.duration, (n.elapsed || 0) + (Date.now() / 1000 - (st.npAt || Date.now() / 1000))) : 0;
       set('elapsed', `${String(Math.floor(el / 60)).padStart(2, '0')}'${String(Math.floor(el % 60)).padStart(2, '0')}"`);
+      const volEl = q('vol'); if (volEl) { const vt = volLine(st); if (volEl.textContent !== vt) volEl.textContent = vt; volEl.classList.toggle('boost', volBoost(st)); volEl.classList.toggle('muted', !!st.muted); }
       const bar = q('bar'); if (bar) bar.style.width = (n.duration ? Math.min(100, el / n.duration * 100) : 0).toFixed(2) + '%';
-      const vis = q('vis'); const on = st.mode % 2 === 1; if (vis) vis.classList.toggle('on', on);
+      const vis = q('vis'); if (st.viz >= 0 && window.ETB_VIZ) { if (vis) vis.classList.add('on'); vizOn(V, 'vis', st, root, 850, 368); return; }
+      if (window.ETB_VIZ) ETB_VIZ.keys(root, st);
+      const on = st.mode % 2 === 1; if (vis) vis.classList.toggle('on', on);
       if (on && V.vis) { const v = V.vis, col = (st.vfd && st.vfd.touch) || '#2f8bff'; v.begin('#020610', 0.55);
         const sp = resample(st.spec, 32); v.bars(sp, resample(st.peaks, 32), 40, 60, 770, 300, {segs: 20, gap: 6, color: f => f > 0.8 ? '#ff4fa0' : (f > 0.55 ? '#53f0ff' : col)});
         v.label('EQ · SPECTRUM', 40, 34, 18, '#cfe3ff', 'left', 0.9); v.label('TAP EQ TO CLOSE', 810, 34, 14, '#cfe3ff', 'right', 0.6);
