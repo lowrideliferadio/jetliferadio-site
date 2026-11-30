@@ -14,6 +14,9 @@ While prelaunch is on, the car-deck Play button plays an official Curren$y track
 
 The car-deck player (Night Rider, Multi-CD, Stack, Touch) is the same style of deck as Lowride Life Radio, restyled in a black, white and gold Jet Life palette.
 
+The now-playing strip and sticky mini-player show **live album art** of the current track, with a short crossfade on change, the same way Lowride Life Radio does. Once the station API is on the air, that art comes from `/api/art/{id}`. If a promo, ID, interview, or other talk item has no cover (or the art URL fails), the official Jet Life Radio logo is used. While prelaunch is on, Play shows the official YouTube thumbnail of the Curren$y test track, and falls back to that same logo. Cache-bust `app.js` and `site.css` to `art2-jl` after art changes.
+
+
 The site links out to the official shop at [jetlifeapparel.com](https://jetlifeapparel.com) (clean URL, no ad tracking) and shows the latest clothing in a carousel at the bottom of the page.
 
 A matching in-dash video deck sits directly under the car stereo, the same way it does on Lowride Life Radio, and embeds the latest uploads from the official [Jet Life Recordings](https://www.youtube.com/@jetliferecordings) YouTube channel (`UCpwOvOFobbf-qg-gMhrdymQ`). The list is refreshed about every six hours from the channel's public RSS feed into `assets/video/latest.json` (no API key). If that file cannot load, the player falls back to the channel uploads playlist. A thumbnail strip under the unit lets you pick a video. Starting a video pauses the radio, and starting the radio pauses the video.
