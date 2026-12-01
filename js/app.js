@@ -124,6 +124,7 @@
     st.title = [n.artist, n.title].filter(Boolean).join(' - ');
     st.np = n; st.npAt = Date.now() / 1000; st.show = 'Test · prelaunch';
     TRACK_ART = tr.id ? ('https://i.ytimg.com/vi/' + encodeURIComponent(tr.id) + '/hqdefault.jpg') : '';
+    window._npArtAlt = [n.title, n.artist].filter(Boolean).join(' — ') || (C.station + ' — now playing');
     applyPlayerArt();
     $('#npTitle').textContent = n.title; $('#npArtist').textContent = n.artist;
     $('#miniTitle').textContent = n.title; $('#miniArtist').textContent = n.artist;
@@ -353,7 +354,7 @@
     if (cur && (cur.dataset.art === url || cur.getAttribute('src') === url)) return;
     const gen = (box._artGen = (box._artGen || 0) + 1);
     const next = document.createElement('img');
-    next.alt = ''; next.className = 'art-show'; next.dataset.art = url; next.style.opacity = '0';
+    next.alt = (window._npArtAlt || 'Now playing on Jet Life Radio'); next.className = 'art-show'; next.dataset.art = url; next.style.opacity = '0';
     const go = () => {
       if (box._artGen !== gen) return;
       next.style.opacity = '1';
@@ -390,6 +391,7 @@
     st.live = !!d.live; st.listeners = d.listeners || 0;
     const n = d.now || {}; st.title = [n.artist, n.title].filter(Boolean).join(' - ') || C.station; st.np = n; st.npAt = Date.now() / 1000; st.show = d.show || '';
     TRACK_ART = (n && n.art) ? trackArtUrl(n) : '';
+    window._npArtAlt = [n.title, n.artist].filter(Boolean).join(' — ') || (C.station + ' — now playing');
     applyPlayerArt();
     $('#npTitle').textContent = n.title || C.station; $('#npArtist').textContent = n.artist || C.tagline;
     $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
