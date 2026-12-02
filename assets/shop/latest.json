@@ -1,9 +1,29 @@
 {
   "source": "https://jetlifeapparel.com/products.json",
   "store": "https://jetlifeapparel.com",
-  "updated": "2026-12-02T02:31:21Z",
+  "updated": "2026-12-02T20:13:53Z",
   "sort": "published_at_desc",
   "products": [
+    {
+      "title": "JET LIFE TRACK PANTS | RACING GREEN & RED",
+      "handle": "jet-life-track-pants-christmas-green-red",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-pants-christmas-green-red",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/GreenTrackSuit_8.jpg?v=1795743831",
+      "published_at": "2026-12-02T13:59:47-06:00",
+      "created_at": "2022-11-15T12:48:29-06:00"
+    },
+    {
+      "title": "JET LIFE TRACK JACKET | RACING GREEN & RED",
+      "handle": "jet-life-track-jacket-christmas-green-red",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-jacket-christmas-green-red",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/GreenTrackSuit_3.jpg?v=1795743830",
+      "published_at": "2026-12-02T13:58:38-06:00",
+      "created_at": "2022-11-15T12:46:15-06:00"
+    },
     {
       "title": "JET LIFE TRACK PANTS | Royal Blue & White",
       "handle": "jet-life-track-pants-royal-blue-white",
@@ -223,26 +243,6 @@
       "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/5174F0BF-6C99-4F44-A632-3CCD73A65F62_3.jpg?v=1794695583",
       "published_at": "2026-10-22T15:40:04-05:00",
       "created_at": "2026-10-22T15:17:04-05:00"
-    },
-    {
-      "title": "JET LIFE \"NIGHTMARE ON CANAL ST 2\" TEE [VINTAGE BLACK]",
-      "handle": "nightmare-on-canal-st-2-tee-vintage-black",
-      "url": "https://jetlifeapparel.com/products/nightmare-on-canal-st-2-tee-vintage-black",
-      "price": "48.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/03B490E4-4EC2-4852-851F-907FB7AEF0F3.png?v=1793132747",
-      "published_at": "2026-10-22T15:39:45-05:00",
-      "created_at": "2026-10-22T15:27:14-05:00"
-    },
-    {
-      "title": "JET LIFE \"Never Die\" JERSEY [TAN]",
-      "handle": "jet-life-never-die-jersey-tan",
-      "url": "https://jetlifeapparel.com/products/jet-life-never-die-jersey-tan",
-      "price": "150.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/600F809F-57E1-4F5B-8CD2-2AEDB683A05B.jpg?v=1792260707",
-      "published_at": "2026-10-17T13:02:29-05:00",
-      "created_at": "2026-10-14T20:31:18-05:00"
     }
   ]
 }
