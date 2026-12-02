@@ -1,9 +1,119 @@
 {
   "source": "https://jetlifeapparel.com/products.json",
   "store": "https://jetlifeapparel.com",
-  "updated": "2026-11-27T20:09:53Z",
+  "updated": "2026-12-02T02:31:21Z",
   "sort": "published_at_desc",
   "products": [
+    {
+      "title": "JET LIFE TRACK PANTS | Royal Blue & White",
+      "handle": "jet-life-track-pants-royal-blue-white",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-pants-royal-blue-white",
+      "price": "90.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/image_5aa19e90-c9cd-4722-90c1-da3f4d6cec66.png?v=1795743819",
+      "published_at": "2026-12-01T17:51:20-06:00",
+      "created_at": "2022-08-12T16:29:36-05:00"
+    },
+    {
+      "title": "JET LIFE TRACK JACKET [TIFFANY]",
+      "handle": "jet-life-track-jacket-tiffany",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-jacket-tiffany",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/IMG_0138.jpg?v=1795735193",
+      "published_at": "2026-12-01T17:50:50-06:00",
+      "created_at": "2021-04-01T12:45:44-05:00"
+    },
+    {
+      "title": "JET LIFE TRACK JACKET [BLUE / YELLOW TRIM]",
+      "handle": "jet-life-track-jacket-blue-1",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-jacket-blue-1",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_0460.png?v=1795735193",
+      "published_at": "2026-12-01T17:50:10-06:00",
+      "created_at": "2024-03-08T12:59:06-06:00"
+    },
+    {
+      "title": "JET LIFE TRACK PANT [BLUE / YELLOW TRIM]]",
+      "handle": "copy-of-jet-life-track-pant-blue",
+      "url": "https://jetlifeapparel.com/products/copy-of-jet-life-track-pant-blue",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/pixelcut_125.png?v=1709930541",
+      "published_at": "2026-12-01T17:48:57-06:00",
+      "created_at": "2024-03-08T13:12:11-06:00"
+    },
+    {
+      "title": "JET LIFE TRACK JACKET [RED]",
+      "handle": "jet-life-track-jacket-red-white",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-jacket-red-white",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/1.png?v=1795743811",
+      "published_at": "2026-12-01T17:47:20-06:00",
+      "created_at": "2021-12-04T13:28:20-06:00"
+    },
+    {
+      "title": "JET LIFE TRACK PANTS [RED]",
+      "handle": "jet-life-track-pants-red-white",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-pants-red-white",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/4_50e5de4f-97ca-49ff-a4b9-9190ea7d0cc5.png?v=1795743812",
+      "published_at": "2026-12-01T17:46:42-06:00",
+      "created_at": "2021-12-04T13:37:30-06:00"
+    },
+    {
+      "title": "JET LIFE TRACK PANTS [MUSTARD]",
+      "handle": "copy-of-jet-life-track-pants-mustard",
+      "url": "https://jetlifeapparel.com/products/copy-of-jet-life-track-pants-mustard",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/IMG_2680.jpg?v=1795739943",
+      "published_at": "2026-12-01T17:45:03-06:00",
+      "created_at": "2022-04-01T20:37:41-05:00"
+    },
+    {
+      "title": "JET LIFE TRACK JACKET [MUSTARD]",
+      "handle": "jet-life-track-jacket-mustard",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-jacket-mustard",
+      "price": "125.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/IMG_2682.jpg?v=1795743816",
+      "published_at": "2026-12-01T17:44:15-06:00",
+      "created_at": "2022-04-01T21:00:52-05:00"
+    },
+    {
+      "title": "JET LIFE TRACK JACKET \"COTTON CANDY\" [SKY BLUE/PINK]",
+      "handle": "jet-life-track-jacket-cotton-candy-sky-blue-pink",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-jacket-cotton-candy-sky-blue-pink",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/pixelcut_311.jpg?v=1795734534",
+      "published_at": "2026-12-01T17:39:30-06:00",
+      "created_at": "2023-04-01T09:43:39-05:00"
+    },
+    {
+      "title": "JET LIFE TRACK PANTS \"COTTON CANDY\" [SKY BLUE/PINK]",
+      "handle": "jet-life-track-pants-cotton-candy-sky-blue-pink",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-pants-cotton-candy-sky-blue-pink",
+      "price": "100.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/pixelcut_88.jpg?v=1795743835",
+      "published_at": "2026-12-01T17:38:38-06:00",
+      "created_at": "2023-04-01T09:55:44-05:00"
+    },
+    {
+      "title": "JET LIFE TRACK JACKET | Royal Blue & White",
+      "handle": "jet-life-track-jacket-royal-blue-white",
+      "url": "https://jetlifeapparel.com/products/jet-life-track-jacket-royal-blue-white",
+      "price": "90.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/image_246cb559-78b6-45d5-bde4-be08660f5138.png?v=1795743824",
+      "published_at": "2026-12-01T17:34:11-06:00",
+      "created_at": "2022-08-12T16:30:33-05:00"
+    },
     {
       "title": "Jet Life Satin Jacket V2 [YELLOW]",
       "handle": "jet-life-satin-jacket-v2-yellow",
@@ -133,116 +243,6 @@
       "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/600F809F-57E1-4F5B-8CD2-2AEDB683A05B.jpg?v=1792260707",
       "published_at": "2026-10-17T13:02:29-05:00",
       "created_at": "2026-10-14T20:31:18-05:00"
-    },
-    {
-      "title": "JET LIFE \"Never Die\" JERSEY [BLACK]",
-      "handle": "jet-life-never-die-jersey-black",
-      "url": "https://jetlifeapparel.com/products/jet-life-never-die-jersey-black",
-      "price": "150.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/A27966D5-DF46-4032-BA79-BB1E58DE3814.jpg?v=1792259994",
-      "published_at": "2026-10-17T13:00:49-05:00",
-      "created_at": "2026-10-14T20:26:37-05:00"
-    },
-    {
-      "title": "JetLife \"Winners Circle Tour\" Hoodie [Vintage Black]",
-      "handle": "jet-life-winners-circle-tour-hoodie-vintage-black",
-      "url": "https://jetlifeapparel.com/products/jet-life-winners-circle-tour-hoodie-vintage-black",
-      "price": "100.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_0131.png?v=1795744455",
-      "published_at": "2026-10-10T15:46:08-05:00",
-      "created_at": "2026-10-10T14:50:14-05:00"
-    },
-    {
-      "title": "Jet Life \"SMOKE TRAILS\" S/S [HEATHER]",
-      "handle": "jet-life-smoke-trails-s-s-heather",
-      "url": "https://jetlifeapparel.com/products/jet-life-smoke-trails-s-s-heather",
-      "price": "42.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_66492.png?v=1788625536",
-      "published_at": "2026-09-05T13:00:09-05:00",
-      "created_at": "2023-09-15T16:10:16-05:00"
-    },
-    {
-      "title": "JET LIFE Home Plate S/S [PURPLE/GOLD]",
-      "handle": "jet-life-home-plate-s-s-purple-gold",
-      "url": "https://jetlifeapparel.com/products/jet-life-home-plate-s-s-purple-gold",
-      "price": "42.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_6661.png?v=1788225008",
-      "published_at": "2026-09-05T13:00:07-05:00",
-      "created_at": "2026-08-31T20:42:11-05:00"
-    },
-    {
-      "title": "Jet Life \"2nd ROUND\" BASKETBALL SHORTS (PURPLE/GOLD)",
-      "handle": "jet-life-2nd-round-basketball-shorts-purple-gold",
-      "url": "https://jetlifeapparel.com/products/jet-life-2nd-round-basketball-shorts-purple-gold",
-      "price": "80.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/96E92C37-1D9E-4A95-86BC-2369171E54E3.jpg?v=1791670574",
-      "published_at": "2026-09-05T13:00:06-05:00",
-      "created_at": "2026-08-31T20:09:42-05:00"
-    },
-    {
-      "title": "Jet Life \"UNIVERSITY\" S/S [WHITE/BLUE]",
-      "handle": "jet-life-university-s-s-white-blue",
-      "url": "https://jetlifeapparel.com/products/jet-life-university-s-s-white-blue",
-      "price": "42.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_6787.png?v=1788558087",
-      "published_at": "2026-09-04T16:42:14-05:00",
-      "created_at": "2026-09-03T14:04:20-05:00"
-    },
-    {
-      "title": "JET LIFE \"PARADE SEASON\" TEE [WHITE]",
-      "handle": "jet-life-parade-season-tee-black-copy",
-      "url": "https://jetlifeapparel.com/products/jet-life-parade-season-tee-black-copy",
-      "price": "42.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/GreenTrackSuit_266.png?v=1788553082",
-      "published_at": "2026-09-04T15:15:56-05:00",
-      "created_at": "2026-09-04T13:48:09-05:00"
-    },
-    {
-      "title": "JET LIFE LANES S/S [NAVY]",
-      "handle": "jet-life-lanes-s-s-navy",
-      "url": "https://jetlifeapparel.com/products/jet-life-lanes-s-s-navy",
-      "price": "42.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_6769.png?v=1788406921",
-      "published_at": "2026-09-02T22:49:40-05:00",
-      "created_at": "2026-09-02T22:30:34-05:00"
-    },
-    {
-      "title": "JET LIFE PIN \"SEINFELD\"",
-      "handle": "jet-life-pin-seinfeld",
-      "url": "https://jetlifeapparel.com/products/jet-life-pin-seinfeld",
-      "price": "15.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/image_ebc39604-a22e-4eef-bdb7-02e067d66568.png?v=1659213124",
-      "published_at": "2026-08-17T16:33:23-05:00",
-      "created_at": "2022-07-30T15:30:29-05:00"
-    },
-    {
-      "title": "JET LIFE SOCKS | \"BLUE & GREEN\"",
-      "handle": "jet-life-socks-blue-green",
-      "url": "https://jetlifeapparel.com/products/jet-life-socks-blue-green",
-      "price": "20.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/IMG_6337.png?v=1669344992",
-      "published_at": "2026-08-17T16:30:52-05:00",
-      "created_at": "2022-11-23T10:06:25-06:00"
-    },
-    {
-      "title": "JET LIFE SOCKS [BLUE/YELLOW]",
-      "handle": "jet-life-socks-blue-yellow",
-      "url": "https://jetlifeapparel.com/products/jet-life-socks-blue-yellow",
-      "price": "20.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/products/GreenTrackSuit_26.png?v=1682185611",
-      "published_at": "2026-08-17T16:20:15-05:00",
-      "created_at": "2023-04-22T12:45:07-05:00"
     }
   ]
 }
