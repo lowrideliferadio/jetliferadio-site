@@ -18,9 +18,9 @@
 <link rel="preload" href="assets/Orbitron.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/Rajdhani-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="assets/bg/night-sky-d.webp">
-<link rel="stylesheet" href="css/site.css?v=20261130-polish1-jl">
-<link rel="stylesheet" href="css/deck-selector.css?v=20261203-fix3">
-<link rel="stylesheet" href="css/decks-extra.css?v=20261203-fix3">
+<link rel="stylesheet" href="css/site.css?v=20261203-fix4">
+<link rel="stylesheet" href="css/deck-selector.css?v=20261203-fix4">
+<link rel="stylesheet" href="css/decks-extra.css?v=20261203-fix4">
 </head>
 <body>
 <a class="skip" href="#main" data-copy="skip">Skip to content</a>
@@ -43,24 +43,20 @@
       <div class="hu-sleeve"><i class="hu-ear l"><i class="hu-hex"></i></i><i class="hu-ear r"><i class="hu-hex"></i></i>
       <div class="hu-plate">
         <i class="hu-screw tl"></i><i class="hu-screw tr"></i><i class="hu-screw bl"></i><i class="hu-screw br"></i>
-        <div class="hu-knob" aria-hidden="true"><i class="hu-ring"></i><i class="hu-cap"><i class="hu-tick"></i></i><small class="silk">VOL · DECK</small></div>
-        <div class="hu-side l"><button id="prevDeck" class="arrow hu-k hu-seek" aria-label="Previous deck"><b>&#9664;&#9664;</b></button><small class="silk">DECK</small></div>
-        <div class="hu-mid">
-          <div class="hu-lcd">
-            <div class="hu-ind" aria-hidden="true"><span class="on">DECK</span><span class="on">ST</span><span>LOUD</span><span class="on">AUTO</span></div>
-            <div class="hu-dm"><div id="deckName" class="deck-name"></div></div>
-            <div class="hu-seg" aria-hidden="true"><i class="ghost">8/8</i><b id="huIdx">1/4</b></div>
-            <div class="hu-spec" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-            <i class="hu-glass"></i>
-          </div>
-          <div class="hu-keys" role="group" aria-label="Shop, schedule and decks">
-            <button type="button" class="hu-k hu-pre hu-jump" data-jump="#shop" aria-label="Shop Jet Life Apparel"><i class="led"></i><b>1</b><small class="silk">SHOP</small></button>
-            <button type="button" class="hu-k hu-pre hu-jump" data-jump="#schedule" aria-label="Schedule"><i class="led"></i><b>2</b><small class="silk">SCHED</small></button>
-            <div class="dots hu-presets" role="group" aria-label="Choose a deck"></div>
-          </div>
+        <button type="button" class="hu-knob" id="huKnob" aria-label="Browse decks">
+          <i class="hu-ring"></i><i class="hu-cap"><i class="hu-tick"></i></i>
+        </button>
+        <div class="hu-side l"><button id="prevDeck" class="arrow hu-k hu-seek" aria-label="Previous deck"><b>&#9664;&#9664;</b></button></div>
+        <div class="hu-lcd">
+          <div class="hu-ind" aria-hidden="true"><span class="on">DECK</span><span class="on">ST</span><span>LOUD</span><span class="on">AUTO</span></div>
+          <div class="hu-dm"><div id="deckName" class="deck-name"></div></div>
+          <div class="hu-seg" aria-hidden="true"><i class="ghost">8/8</i><b id="huIdx">1/8</b></div>
+          <div class="hu-spec" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <i class="hu-glass"></i>
         </div>
-        <div class="hu-side r"><button id="nextDeck" class="arrow hu-k hu-seek" aria-label="Next deck"><b>&#9654;&#9654;</b></button><small class="silk">DECK</small></div>
-        <div class="hu-badge" aria-hidden="true"><b>JET LIFE</b><span>ET-990DS</span><small id="huDeckCount">DECK SELECTOR</small><small>DOT MATRIX · AMBER</small></div>
+        <div class="hu-side r"><button id="nextDeck" class="arrow hu-k hu-seek" aria-label="Next deck"><b>&#9654;&#9654;</b></button></div>
+        <div class="hu-badge" aria-hidden="true"><b>JET LIFE</b><span>ET-990DS</span><small id="huDeckCount">DECK SELECTOR</small></div>
+        <div class="dots hu-presets" hidden></div>
       </div></div>
     </div>
     <div class="din vdin" id="videos">
@@ -127,6 +123,6 @@
 <div id="mini" class="mini" hidden><div class="mini-art" id="miniArt" aria-hidden="true"><img class="art-show" src="assets/now-logo-116.png?v=20261129-jl1" width="44" height="44" alt="Now playing on Jet Life Radio"></div><div class="mini-t"><b id="miniTitle">Jet Life Radio</b><span id="miniArtist">Live 24/7</span></div>
   <button data-act="reconnect" class="mini-k" aria-label="Reconnect stream">↻</button><button data-act="play" class="mini-k play" aria-label="Play / pause"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 5l12 7-12 7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="js/config.js?v=20261203-live1"></script><script src="js/plates.js?v=20261129-jl1"></script><script src="js/bg.js?v=20261129-jl1"></script><script src="js/vfd.js?v=20261129-jl1" defer></script><script src="js/viz.js?v=20261130-viz7-jl" defer></script><script src="js/decks.js?v=20261203-fix3" defer></script><script src="js/decks-extra.js?v=20261203-fix3" defer></script><script src="js/demo.js?v=20261129-jl1" defer></script><script src="js/videodeck.js?v=20261129-jl1" defer></script><script src="js/testradio.js?v=20261129-jl1" defer></script><script src="js/globe.js?v=20261129-globe1" defer></script><script src="js/app.js?v=20261203-fix3" defer></script><script src="js/deck-selector.js?v=20261203-fix3" defer></script><script src="js/shop.js?v=20261129-jl1" defer></script><script src="js/videos.js?v=20261129-jl1" defer></script><script src="js/touch.js?v=20261129-jl1" defer></script>
+<script src="js/config.js?v=20261203-live1"></script><script src="js/plates.js?v=20261129-jl1"></script><script src="js/bg.js?v=20261129-jl1"></script><script src="js/vfd.js?v=20261129-jl1" defer></script><script src="js/viz.js?v=20261130-viz7-jl" defer></script><script src="js/decks.js?v=20261203-fix4" defer></script><script src="js/decks-extra.js?v=20261203-fix4" defer></script><script src="js/demo.js?v=20261129-jl1" defer></script><script src="js/videodeck.js?v=20261203-fix4" defer></script><script src="js/testradio.js?v=20261129-jl1" defer></script><script src="js/globe.js?v=20261129-globe1" defer></script><script src="js/app.js?v=20261203-fix4" defer></script><script src="js/deck-selector.js?v=20261203-fix4" defer></script><script src="js/shop.js?v=20261129-jl1" defer></script><script src="js/videos.js?v=20261203-fix4" defer></script><script src="js/touch.js?v=20261129-jl1" defer></script>
 </body>
 </html>

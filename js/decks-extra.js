@@ -70,10 +70,10 @@
   /* ---------------------------------------------------------------- 6. CARROZZERIA DEH-990 + EQ-990 — green VFD over rainbow graphic EQ */
   const EQF = ['63', '160', '400', '1K', '2.5K', '6.3K', '16K'];
   const deh990 = {
-    id: 'deh990', name: 'DEH-990', model: 'ET-990 / ET-990EQ', w: 1000, h: 580, cls: 'skin-deh', EQP,
+    id: 'deh990', name: 'DEH-990', model: 'ET-990 / ET-990EQ', w: 1000, h: 592, cls: 'skin-deh', EQP,
     html() {
       const eqKeys = Object.keys(EQP);
-      return `<div class="plate deh" style="height:274px">
+      return `<div class="plate deh" style="height:286px">
           <i class="lip top"></i>
           <i class="deh-cas" style="left:20px;top:14px;width:220px"></i>
           <i class="deh-cas" style="left:700px;top:14px;width:270px"></i>
@@ -89,12 +89,12 @@
           ${btn('disp', 214, 92, 70, 28, 'gkey', '<em>TRACK ▶</em>', 'Display mode')}
           ${btn('mode', 140, 124, 144, 24, 'gkey', '<em>DECK / FUNC</em>', 'Next deck')}
           ${cv('main', 368, 48, 596, 150)}
-          ${btn('play', 888, 206, 80, 32, 'gkey lit', `<span class="ico">${ICON.play}${ICON.pause}</span>`, 'Play / pause')}
-          ${btn('mode', 800, 206, 80, 32, 'gkey', '<em>OPEN</em>', 'Next deck')}
-          ${vizRow(20, 196, 72, 22, 3, 'compact')}${vizRow(20, 222, 72, 22, 3, 'compact', 1)}
-          <div class="silk tiny" style="left:368px;top:206px">MULTI-CD CONTROL · SUPER TUNER · GREEN VFD</div>
+          <div class="silk tiny" style="left:368px;top:202px;width:420px">MULTI-CD CONTROL · SUPER TUNER · GREEN VFD</div>
+          ${btn('mode', 800, 218, 80, 32, 'gkey', '<em>OPEN</em>', 'Next deck')}
+          ${btn('play', 888, 218, 80, 32, 'gkey lit', `<span class="ico">${ICON.play}${ICON.pause}</span>`, 'Play / pause')}
+          ${(() => { const n = 5, bw = 74, bh = 22, gap = 10, areaL = 368, areaR = 792, rowW = n * bw + (n - 1) * gap, x0 = areaL + Math.round((areaR - areaL - rowW) / 2); return vizRow(x0, 218, bw, bh, gap, 'compact') + vizRow(x0, 250, bw, bh, gap, 'compact', 1); })()}
         </div>
-        <div class="plate deheq" style="top:296px;height:284px">
+        <div class="plate deheq" style="top:308px;height:284px">
           <i class="lip top"></i>
           <div class="silk tiny" style="left:150px;top:8px">JET LIFE  ·  EXTRA CAR COMPONENT  ·  ET-990EQ</div>
           ${btn('eq:FLAT', 16, 28, 52, 28, 'gkey', '<em>EQ</em>', 'EQ FLAT')}
@@ -102,14 +102,14 @@
           ${btn('eq:JETLIFE', 16, 96, 52, 28, 'gkey', '<em>REL</em>', 'EQ Jet Life')}
           ${btn('illum', 16, 130, 52, 28, 'gkey', '<em>IL</em>', 'Illumination')}
           ${btn('play', 16, 168, 52, 36, 'gkey lit', '<em>PWR</em>', 'Play / pause')}
-          ${eqKeys.map((k, i) => btn('eq:' + k, 74 + (i % 3) * 70, 214 + Math.floor(i / 3) * 26, 66, 22, 'gkey', `<em>${k === 'HIP HOP' ? 'HIPHOP' : k}</em>`, 'EQ ' + k)).join('')}
           ${cv('eq', 140, 28, 700, 200)}
           ${btn('disp', 854, 28, 124, 28, 'gkey', '<em>P.SCAN</em>', 'Display mode')}
           ${btn('preset5', 854, 64, 124, 28, 'gkey', '<em>SURROUND</em>', 'Listener map')}
           ${btn('volup', 854, 100, 124, 36, 'gkey gvol', '<em>LEVEL +</em>', 'Volume up')}
           ${btn('voldn', 854, 144, 124, 36, 'gkey gvol', '<em>LEVEL −</em>', 'Volume down')}
-          ${brand(780, 236, 'ET-990EQ', 'sm')}
-          <div class="silk tiny" style="left:140px;top:234px">COMPUTER CONTROL GRAPHIC EQUALIZER</div>
+          <div class="silk tiny" style="left:140px;top:232px;width:700px">COMPUTER CONTROL GRAPHIC EQUALIZER</div>
+          ${(() => { const n = eqKeys.length, bw = 88, bh = 24, gap = 14, areaL = 140, areaW = 700, rowW = n * bw + (n - 1) * gap, x0 = areaL + Math.round((areaW - rowW) / 2); return eqKeys.map((k, i) => btn('eq:' + k, x0 + i * (bw + gap), 252, bw, bh, 'gkey', `<em>${k === 'HIP HOP' ? 'HIPHOP' : k}</em>`, 'EQ ' + k)).join(''); })()}
+          ${brand(854, 252, 'ET-990EQ', 'sm')}
         </div>`;
     },
     draw(V, st, root) {

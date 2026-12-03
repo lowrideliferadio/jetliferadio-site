@@ -286,7 +286,7 @@
     }
   };
 
-  window.ETB_DECKS = [nightrider, multicd, stack, touch];
+  window.ETB_DECKS = [touch, nightrider, multicd, stack];
   window.ETB_PRESETS = PRESETS;
   window.ETB_EQP = EQP;
   // Toolkit so extra skins (js/decks-extra.js, loaded next) can register without editing this file.

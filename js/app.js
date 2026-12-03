@@ -40,15 +40,29 @@
     return new Ctx();   // bare context, like the original player. No sampleRate option and no latency hint, so iOS can keep the phone's Bluetooth route.
   }
   function graph() {
-    if (ac) return; ac = makeAC();
-    mediaSrc = ac.createMediaElementSource(au);
-    gain = ac.createGain();
-    an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
-    anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
-    meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;
-    mediaSrc.connect(gain); gain.connect(anv); anv.connect(an); an.connect(meter); meter.connect(ac.destination);
-    freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
-    st.sr = ac.sampleRate; applyVol();
+    if (mediaSrc) return;
+    // createMediaElementSource can be called only once and mutes element output.
+    // If setup fails after the source is created, keep a dry path to the speakers so audio still plays.
+    try {
+      if (!ac) ac = makeAC();
+      mediaSrc = ac.createMediaElementSource(au);
+    } catch (_) {
+      mediaSrc = null;
+      return;
+    }
+    try {
+      gain = ac.createGain();
+      an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
+      anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
+      meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;
+      mediaSrc.connect(gain); gain.connect(anv); anv.connect(an); an.connect(meter); meter.connect(ac.destination);
+      freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
+      st.sr = ac.sampleRate; applyVol();
+    } catch (_) {
+      an = anv = meter = gain = null; freq = wave = vfreq = vwave = null;
+      try { mediaSrc.connect(ac.destination); } catch (e2) {}
+      try { applyVol(); } catch (e2) {}
+    }
   }
   function applyEQ() { /* Stack EQ is display-only. It never enters the audible path. */ }
   function paintVol() {
@@ -94,7 +108,7 @@
   const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []).filter(Boolean);
   const P = {want: false, src: 0, tries: 0, lastT: 0, lastProg: 0, lastBuf: 0, timer: 0, reconnects: 0, starting: false, inflight: null};
   au.preload = 'none';
-  function resumeAC() { if (ac && P.want && ac.state !== 'running') ac.resume().catch(() => {}); }
+  function resumeAC() { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); }
   function bufEnd() { try { const n = au.buffered.length; return n ? au.buffered.end(n - 1) : 0; } catch (_) { return 0; } }
   function markProgress() { P.lastProg = performance.now(); const b = bufEnd(); if (b >= P.lastBuf) P.lastBuf = b; }
   function hasOpenSession() { return !!(au.src && !au.error); }
@@ -209,12 +223,13 @@
   ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { resumeAC(); }, {passive: true}));   // iOS can suspend/interrupt the context
   function sync() { document.documentElement.classList.toggle('playing', st.playing); document.documentElement.classList.toggle('test-track', !!(PRE && st.playing)); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
 
-  // log-spaced 64-band spectrum from the analyser (or the deck's own DEMO pattern when idle, like a real head unit)
+  // log-spaced 64-band spectrum from the AnalyserNode on the live stream.
+  // Idle/fallback motion only when there is no analyser signal. YouTube iframe audio cannot be tapped (cross-origin).
   const bins = Array.from({length: 65}, (_, i) => Math.round(2 * Math.pow(900 / 2, i / 64)));
   function analyse(dt) {
     const s = st.spec;
-    // visualizers (js/viz.js) only move on real analyser data: st.real needs non-zero bins in the last 0.6 s, not just "playing"
     st.vfreq = vfreq; st.vwave = vwave; st.rawMax = 0;
+    st.beat = Math.max(0, (st.beat || 0) - dt * 3.5);
     if (st.playing && anv) { anv.getByteFrequencyData(vfreq); anv.getByteTimeDomainData(vwave); let mx = 0; for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i]; st.rawMax = mx;
       const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; } else st.silentFor = (st.silentFor || 0) + dt;
       if (ac && ac.state !== 'running' && !st._resumeTry) { st._resumeTry = 1; ac.resume().catch(() => {}).finally(() => { st._resumeTry = 0; }); } }
@@ -224,35 +239,66 @@
       for (let i = 0; i < 64; i++) { let m = 0; for (let k = bins[i]; k <= Math.max(bins[i], bins[i + 1] - 1); k++) m = Math.max(m, freq[k]); s[i] = Math.pow(m / 255, 1.35); }
       let l = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; l += v * v; } l = Math.sqrt(l / wave.length) * 3.2;
       st.levelL += (Math.min(1, l) - st.levelL) * 0.35; st.levelR += (Math.min(1, l * (0.92 + 0.08 * Math.sin(st.t * 5))) - st.levelR) * 0.35;
+      // Onset / beat: bass-band energy vs a running average, then pulse peaks and VU lights.
+      let bass = 0; for (let i = 0; i < 5; i++) bass += s[i]; bass /= 5;
+      st.bass = bass;
+      st._bassAvg = st._bassAvg == null ? bass : (st._bassAvg * 0.88 + bass * 0.12);
+      if (bass > st._bassAvg * 1.35 && bass > 0.12 && (st.t - (st._lastBeat || 0) > 0.22)) {
+        st._lastBeat = st.t; st.beat = 1;
+        st.levelL = Math.min(1, st.levelL + 0.22); st.levelR = Math.min(1, st.levelR + 0.18);
+      }
     } else if (PRE && st.playing) {
       // Prelaunch test (YouTube audio can't feed Web Audio): livelier stand-in meters on the normal display only. Spectrum Analyzer viz stays on real data.
       const t = st.t; for (let i = 0; i < 64; i++) { const f = i / 64;
         s[i] = Math.max(0, Math.min(1, 0.88 * Math.exp(-f * 1.15) * (0.5 + 0.5 * Math.sin(t * 11 + i * 0.34)) + 0.42 * Math.abs(Math.sin(t * 5.6 + f * 9)) * (1 - f * 0.45))); }
       const b = 0.64 + 0.36 * Math.abs(Math.sin(t * 8.1)); st.levelL += (Math.min(1, b) - st.levelL) * 0.45; st.levelR += (Math.min(1, b * (0.88 + 0.12 * Math.sin(t * 6))) - st.levelR) * 0.45;
     } else {
+      // Fallback idle animation only when there is no analyser signal (stopped, or graph setup failed).
       const t = st.t; for (let i = 0; i < 64; i++) { const f = i / 64;
-        s[i] = Math.max(0, 0.55 * Math.exp(-f * 1.6) * (0.6 + 0.4 * Math.sin(t * 7.1 + i * 0.5)) + 0.22 * Math.abs(Math.sin(t * 3.3 + f * 11)) * (1 - f * 0.6) - 0.05); }
-      const b = 0.45 + 0.35 * Math.abs(Math.sin(t * 2.2)); st.levelL += (b - st.levelL) * 0.2; st.levelR += (b * 0.9 - st.levelR) * 0.2;
+        s[i] = Math.max(0, 0.28 * Math.exp(-f * 1.8) * (0.7 + 0.3 * Math.sin(t * 1.6 + i * 0.35)) + 0.08 * Math.abs(Math.sin(t * 0.9 + f * 7)) * (1 - f * 0.6)); }
+      const b = 0.18 + 0.1 * Math.abs(Math.sin(t * 0.85)); st.levelL += (b - st.levelL) * 0.12; st.levelR += (b * 0.9 - st.levelR) * 0.12;
     }
-    for (let i = 0; i < 64; i++) st.peaks[i] = Math.max(s[i], st.peaks[i] - dt * 0.55);   // peak hold + fall
-    st.loud = st.eqPreset !== 'FLAT';
+    const pulse = (st.beat || 0) * 0.28;
+    for (let i = 0; i < 64; i++) st.peaks[i] = Math.max(s[i] + pulse, st.peaks[i] - dt * 0.55);   // peak hold + fall, hop on beats
+    st.loud = st.eqPreset !== 'FLAT' || (st.beat || 0) > 0.55;
+  }
+
+  /* ---------------- scroll pin: brief deck-switch window only; cancel on any user scroll ----------------
+     Clicking a CSS-scaled faceplate key can make Chrome scroll that key into view (often onto the video deck).
+     Pin only long enough to absorb that jump. Wheel, touch, or keyboard scroll cancels immediately so PLAY
+     and everyday scrolling are never fought. Do not re-arm on play, video load, or fit()/resize. */
+  const DECK_UI = '#deck, .switcher.hu, .bar, .pgrid, .mini, #vdeck, .vdin, #videos, .vdeck-bar';
+  let pinGen = 0, pinTimer = 0, pinOnScroll = null, pinXY = null, clickLock = null, userScrollAt = 0;
+  function releasePin() {
+    pinGen++;
+    if (pinOnScroll) { removeEventListener('scroll', pinOnScroll); pinOnScroll = null; }
+    if (pinTimer) { clearTimeout(pinTimer); pinTimer = 0; }
+    pinXY = null; clickLock = null;
+  }
+  function markUserScroll() { userScrollAt = performance.now(); releasePin(); }
+  addEventListener('wheel', markUserScroll, {passive: true, capture: true});
+  addEventListener('touchmove', markUserScroll, {passive: true, capture: true});
+  addEventListener('keydown', e => { if (e.key === 'PageUp' || e.key === 'PageDown' || e.key === 'Home' || e.key === 'End') markUserScroll(); }, {capture: true});
+  function holdPin() {
+    const x = scrollX, y = scrollY, gen = ++pinGen;
+    if (pinOnScroll) { removeEventListener('scroll', pinOnScroll); pinOnScroll = null; }
+    if (pinTimer) { clearTimeout(pinTimer); pinTimer = 0; }
+    pinXY = [x, y];
+    const apply = () => { if (pinGen !== gen || !pinXY) return; if (scrollX !== pinXY[0] || scrollY !== pinXY[1]) scrollTo(pinXY[0], pinXY[1]); };
+    pinOnScroll = apply;
+    addEventListener('scroll', pinOnScroll, {passive: true});
+    let n = 0;
+    const tick = () => { if (pinGen !== gen || !pinXY) return; apply(); if (++n < 16) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    pinTimer = setTimeout(() => { if (pinGen === gen) { apply(); releasePin(); } }, 280);
   }
 
   /* ---------------- decks: mount, switch (arrows, dots, swipe, keyboard), remember ---------------- */
-  let cur = Math.max(0, DECKS.findIndex(d => d.id === (Q.get('deck') || localStorage.getItem('etb.deck'))));
+  let cur = DECKS.findIndex(d => d.id === (Q.get('deck') || localStorage.getItem('etb.deck')));
+  if (cur < 0) cur = Math.max(0, DECKS.findIndex(d => d.id === 'touch'));
   const stage = $('#deck'), V = {};
   function mount(i, animate = true) {
-    const sx = scrollX, sy = scrollY;
-    const pin = () => { if (scrollX !== sx || scrollY !== sy) scrollTo(sx, sy); };
-    const holdPin = () => {
-      pin();
-      const onScroll = () => pin();
-      addEventListener('scroll', onScroll, {passive: true});
-      let n = 0;
-      const tick = () => { pin(); if (++n < 48) requestAnimationFrame(tick); };
-      requestAnimationFrame(tick);
-      setTimeout(() => { pin(); removeEventListener('scroll', onScroll); }, 800);
-    };
+    /* scroll pin is the shared holdPin() below; called after fit() */
     cur = (i + DECKS.length) % DECKS.length; const d = DECKS[cur]; localStorage.setItem('etb.deck', d.id);
     stage.className = 'deck ' + d.cls; stage.style.setProperty('--dw', d.w); stage.style.setProperty('--dh', d.h);
     stage.innerHTML = `<div class="face" style="width:${d.w}px;height:${d.h}px">${d.html()}</div>`;
@@ -340,13 +386,11 @@
       return; }   // never scroll — only the selector's SHOP/SCHED keys jump to sections
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); act(b.dataset.act); });
-  // Keep the page still: faceplate/selector buttons must not scroll into view, and # links inside the decks must not jump.
-  // Clicks use overflow-anchor:none + mount() scroll pin so focus does not jump the page.
+  // Keep the page still on a faceplate/selector click. Cancel immediately if the user scrolls.
   // Buttons live inside a CSS-scaled faceplate; Chrome will otherwise scroll a focused key into view (often onto the video deck).
-  let clickLock = null;
   document.addEventListener('pointerdown', e => {
     if (e.target.closest('.hu-jump')) { clickLock = null; return; }
-    if (e.target.closest('#deck, .switcher.hu, .bar, .pgrid, .mini')) {
+    if (e.target.closest(DECK_UI)) {
       clickLock = [scrollX, scrollY];
       const f = e.target.closest('button, a, [tabindex], .k');
       if (f && typeof f.focus === 'function') { try { f.focus({preventScroll: true}); } catch (_) {} }
@@ -354,16 +398,21 @@
   }, true);
   const relock = () => { if (clickLock) scrollTo(clickLock[0], clickLock[1]); };
   document.addEventListener('focusin', e => {
+    if (performance.now() - userScrollAt < 500) return;
     if (e.target.closest('.hu-jump')) return;
-    if (e.target.closest('#deck, .switcher.hu, .bar, .pgrid, .mini')) relock();
+    if (e.target.closest(DECK_UI)) {
+      const f = e.target;
+      if (f && typeof f.focus === 'function') { try { f.focus({preventScroll: true}); } catch (_) {} }
+      relock();
+    }
   }, true);
   document.addEventListener('click', e => {
     if (e.target.closest('.hu-jump')) { clickLock = null; return; }
-    if (!clickLock && e.target.closest('#deck, .switcher.hu, .bar, .pgrid, .mini')) clickLock = [scrollX, scrollY];
+    if (!clickLock && e.target.closest(DECK_UI)) clickLock = [scrollX, scrollY];
     if (!clickLock) return;
     relock();
     requestAnimationFrame(() => { relock(); requestAnimationFrame(relock); });
-    setTimeout(() => { relock(); clickLock = null; }, 400);
+    setTimeout(() => { if (clickLock) { relock(); clickLock = null; } }, 250);
   }, true);
   document.addEventListener('click', e => {
     const a = e.target.closest('#deck a[href^="#"], .switcher.hu a[href^="#"]');
@@ -384,20 +433,16 @@
 
   /* ---------------- data: now playing, listeners, schedule, history, map ---------------- */
   const PRE_DATA = p => p.startsWith('/api/nowplaying') ? {on_air: false, live: false, listeners: 0, show: '', now: {title: 'Stream launching soon', artist: C.station}}
-    : p.startsWith('/api/schedule') ? {current: null, shows: [
-        {id: 1, name: 'Overnight Flight', days: 'mon,tue,wed,thu,fri,sat,sun', start_min: 0, end_min: 360, color: '#3A3A3A', host: 'AutoDJ'},
-        {id: 2, name: 'Morning Departure', days: 'mon,tue,wed,thu,fri', start_min: 360, end_min: 600, color: '#C9A24A', host: 'AutoDJ'},
-        {id: 3, name: 'Cabin Pressure', days: 'mon,tue,wed,thu,fri', start_min: 600, end_min: 960, color: '#8A8A8A', host: 'AutoDJ'},
-        {id: 4, name: 'Andretti Afternoon', days: 'mon,tue,wed,thu,fri', start_min: 960, end_min: 1140, color: '#C9A24A', host: 'AutoDJ'},
-        {id: 5, name: 'Pilot Talk', days: 'mon,tue,wed,thu,fri', start_min: 1140, end_min: 1320, color: '#B8B8B8', host: 'AutoDJ'},
-        {id: 6, name: 'After Hours', days: 'mon,tue,wed,thu,fri,sat,sun', start_min: 1320, end_min: 1440, color: '#2A2A2A', host: 'AutoDJ'},
-        {id: 7, name: 'Weekend Jet Life', days: 'sat,sun', start_min: 600, end_min: 1320, color: '#C9A24A', host: 'Guest DJs'}]}
+    : p.startsWith('/api/schedule') ? {current: null, tz: 'America/Chicago', shows: [
+        {id: 1, name: 'Jet Life Top 5 Countdown', days: 'mon,tue,wed,thu,fri', start_min: 480, end_min: 540, color: '#C9A24A', host: 'Mimi', description: 'Five library tracks counted down from 5 to 1, hosted by Mimi. Light imaging only — a drop between numbers, no ads mid-countdown.'},
+        {id: 2, name: 'Lunch Hour Mix', days: 'mon,tue,wed,thu,fri', start_min: 720, end_min: 780, color: '#8A6A2F', host: 'Mimi', description: 'A one-hour midday mix from the Jet Life library, hosted by Mimi, with light imaging.'},
+        {id: 3, name: 'Night Mix Top 10', days: 'mon,tue,wed,thu,fri', start_min: 1320, end_min: 1380, color: '#3A2A1A', host: 'Mimi', description: 'Ten library tracks counted down from 10 to 1, hosted by Mimi. Drops between numbers, no ads mid-countdown.'}]}
     : p.startsWith('/api/history') ? []
     : p.startsWith('/api/public/map') ? {points: [], listeners: 0, countries: 0, regions: []}
     : p.startsWith('/api/public/site') ? {station: C.station, tagline: C.tagline, hero_text: '',
         banner: {enabled: true, text: 'The 24/7 stream launches once the Jet Life Recordings catalog is loaded.'},
         theme: {scheme: 'jet-black', accent: '#c9a24a', accent2: '#d4c4a0', bg: '#050505'},
-        decks: {enabled: ['nightrider', 'multicd', 'stack', 'touch'], default: 'nightrider'},
+        decks: {enabled: ['nightrider', 'multicd', 'stack', 'touch'], default: 'touch'},
         background: {type: 'preset', preset: 'night-sky'},
         video: {enabled: true, loop: true, shuffle: false}}
     : p.startsWith('/api/public/videos') ? [] : null;
@@ -498,17 +543,55 @@
     el.innerHTML = songs.map(r => `<li><time>${songTime(r.ts)}</time><b>${esc(r.title)}</b><span>${esc(r.artist || '')}</span></li>`).join('');
   }
   const hhmm = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  const SCHED_DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  function centralClock() {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date());
+    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+    const map = { Sun: 'sun', Mon: 'mon', Tue: 'tue', Wed: 'wed', Thu: 'thu', Fri: 'fri', Sat: 'sat' };
+    const day = map[p.weekday] || String(p.weekday || '').slice(0, 3).toLowerCase();
+    return { day, min: (+p.hour) * 60 + (+p.minute), tz: 'America/Chicago' };
+  }
+  function showIsOn(s, clock) {
+    const days = String(s.days || '').split(',').map(x => x.trim());
+    if (!days.includes(clock.day)) return false;
+    const a = +s.start_min, b = +s.end_min;
+    return b > a ? (clock.min >= a && clock.min < b) : (clock.min >= a || clock.min < b);
+  }
+  function pickShow(d) {
+    const list = (d && d.shows) || [], clock = centralClock();
+    const current = list.find(s => d.current && s.id === d.current.id && showIsOn(s, clock)) || list.find(s => showIsOn(s, clock)) || null;
+    let next = null, best = 1e9;
+    if (!current) {
+      const di = SCHED_DAYS.indexOf(clock.day);
+      list.forEach(s => String(s.days || '').split(',').forEach(raw => {
+        const j = SCHED_DAYS.indexOf(raw.trim()); if (j < 0) return;
+        let wait = ((j - di + 7) % 7) * 1440 + (+s.start_min) - clock.min;
+        if (wait <= 0) wait += 7 * 1440;
+        if (wait < best) { best = wait; next = s; }
+      }));
+    }
+    return { list, current, next, clock };
+  }
   function renderSchedule(d) { const days = {mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'};
-    const list = (d && d.shows) || [], el = $('#shows'); el.className = 'shows';
-    el.innerHTML = list.length ? list.map(s => `<li class="show${d.current && d.current.id === s.id ? ' now' : ''}" style="--c:${esc(s.color || '#C9A24A')}"><b>${esc(s.name)}</b><span>${String(s.days).split(',').length === 7 ? 'Daily' : String(s.days).split(',').map(x => days[x] || x).join(' · ')} · ${hhmm(s.start_min)}–${hhmm(s.end_min)}</span><small>${esc(s.host || 'Auto DJ')}</small>${s.description ? `<em class="show-desc">${esc(s.description)}</em>` : ''}</li>`).join('') : '<li>Schedule coming soon.</li>'; }
+    const {list, current, next} = pickShow(d), el = $('#shows'); el.className = 'shows';
+    el.innerHTML = list.length ? list.map(s => {
+      const on = current && current.id === s.id, up = !on && next && next.id === s.id;
+      return `<li class="show${on ? ' now' : ''}${up ? ' next' : ''}" style="--c:${esc(s.color || '#C9A24A')}"><b>${esc(s.name)}</b><span>${String(s.days).split(',').length === 7 ? 'Daily' : String(s.days).split(',').map(x => days[x] || x).join(' · ')} · ${hhmm(s.start_min)}–${hhmm(s.end_min)} CT</span><small>${esc(s.host || 'Auto DJ')}</small>${s.description ? `<em class="show-desc">${esc(s.description)}</em>` : ''}</li>`;
+    }).join('') : '<li>Schedule coming soon.</li>';
+    let tz = document.getElementById('schedTz');
+    if (!tz) { tz = document.createElement('p'); tz.id = 'schedTz'; tz.className = 'muted sched-tz'; el.after(tz); }
+    tz.textContent = 'Times in Central Time, Monday through Friday.';
+    tz.hidden = !list.length;
+  }
   function scheduleFallback() { return fetch('assets/schedule/latest.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject('no fallback')); }
   function loadShows() {   // station API schedule (names from the control room), committed JSON as the fallback
     const fail = () => { $('#shows').innerHTML = '<li>Schedule coming soon.</li>'; };
     if (PRE) return scheduleFallback().then(renderSchedule).catch(() => get('/api/schedule').then(renderSchedule).catch(fail));
     get('/api/schedule').then(renderSchedule).catch(() => scheduleFallback().then(renderSchedule).catch(fail));
   }
-  function loadSchedule() {   // F2: last 5 songs once the stream has history; until then the Jet Life schedule
-    get('/api/history?limit=40').then(h => { if (lastSongs(h, 5).length) { $('#shows').className = 'recent'; renderSongs($('#shows'), h); } else loadShows(); }).catch(loadShows); }
+  function loadSchedule() {   // Always the real show schedule. Recently played lives in #recent, never replaces this list.
+    loadShows();
+  }
   function loadRecent() { get('/api/history?limit=40').then(h => renderSongs($('#recentList'), h)).catch(() => {}); }
   /* Listener atlas: Winkel Tripel main map + Lambert azimuthal polar insets. Constants match tools/render_world_atlas.py output. */
   const WT_P1 = Math.acos(2 / Math.PI), WT_SX = 18.67126, WT_SY = 29.8025, POLE = {r: 2 * Math.sin(20 * Math.PI / 180), rx: 7.25, ry: 11.57, cy: 13.487};
@@ -629,8 +712,13 @@
     ENABLED = enableDecks(c.decks && c.decks.enabled);
     $$('.dots button').forEach((b, k) => b.hidden = !ENABLED.includes(DECKS[k].id));
     VCFG = c.video || VCFG;   // Jet Life: the YouTube catalog lives in the in-dash video unit under the radio; keep it visible
-    const want = Q.get('deck') || localStorage.getItem('etb.deck'); const def = DECKS.findIndex(d => d.id === (c.decks && c.decks.default));
-    if (!ENABLED.includes(DECKS[cur].id) || (!want && def >= 0)) mount(def >= 0 ? def : nextEnabled(1), false); else mount(cur, false);
+    const want = Q.get('deck') || localStorage.getItem('etb.deck');
+    // Touch is the homepage default. A saved choice or ?deck= still wins. Ignore a stale API default of nightrider.
+    const cfgDef = c.decks && c.decks.default;
+    const defId = want || (cfgDef && cfgDef !== 'nightrider' ? cfgDef : 'touch');
+    const def = DECKS.findIndex(d => d.id === defId);
+    if (want && ENABLED.includes(DECKS[cur].id)) mount(cur, false);
+    else mount(def >= 0 && ENABLED.includes(DECKS[def].id) ? def : (ENABLED.includes(DECKS[0].id) ? 0 : nextEnabled(1)), false);
     loadVideos();
   }
   function loadVideos() {

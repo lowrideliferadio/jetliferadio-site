@@ -71,13 +71,23 @@
     });
   }
 
+  // Keep the current thumb in the strip only. Never scrollIntoView on the page — YouTube
+  // timeupdates fire etb:yt-sync continuously, and block:'nearest' was snapping the window back.
+  let lastSync = -1;
   window.addEventListener('etb:yt-sync', e => {
     const i = e.detail && e.detail.index;
-    if (typeof i === 'number') {
-      markCurrent(i);
-      const t = strip && strip.querySelector(`.yt-thumb[data-i="${i}"]`);
-      if (t) t.scrollIntoView({ inline: 'center', block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    }
+    if (typeof i !== 'number') return;
+    markCurrent(i);
+    if (i === lastSync) return;
+    lastSync = i;
+    const t = strip && strip.querySelector(`.yt-thumb[data-i="${i}"]`);
+    if (!t || !strip) return;
+    const sRect = strip.getBoundingClientRect(), tRect = t.getBoundingClientRect();
+    const delta = (tRect.left + tRect.width / 2) - (sRect.left + sRect.width / 2);
+    if (Math.abs(delta) < 4) return;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof strip.scrollBy === 'function') strip.scrollBy({ left: delta, behavior: reduce ? 'auto' : 'smooth' });
+    else strip.scrollLeft += delta;
   });
 
   async function boot() {

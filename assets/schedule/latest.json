@@ -4,82 +4,36 @@
   "shows": [
     {
       "id": 1,
-      "name": "Overnight Flight",
-      "days": "mon,tue,wed,thu,fri,sat,sun",
-      "start_min": 0,
-      "end_min": 360,
-      "color": "#3A3A3A",
-      "host": "AutoDJ",
-      "description": "Late-night rotation from the Jet Life Recordings catalog.",
-      "playblock": "Standard Rotation"
+      "name": "Jet Life Top 5 Countdown",
+      "days": "mon,tue,wed,thu,fri",
+      "start_min": 480,
+      "end_min": 540,
+      "color": "#C9A24A",
+      "host": "Mimi",
+      "description": "Five library tracks counted down from 5 to 1, hosted by Mimi. Light imaging only \u2014 a drop between numbers, no ads mid-countdown.",
+      "playblock": "Countdown Light Clock"
     },
     {
       "id": 2,
-      "name": "Morning Departure",
+      "name": "Lunch Hour Mix",
       "days": "mon,tue,wed,thu,fri",
-      "start_min": 360,
-      "end_min": 600,
-      "color": "#C9A24A",
-      "host": "AutoDJ",
-      "description": "Wake-up cuts to start the day.",
-      "playblock": "Standard Rotation"
+      "start_min": 720,
+      "end_min": 780,
+      "color": "#8A6A2F",
+      "host": "Mimi",
+      "description": "A one-hour midday mix from the Jet Life library, hosted by Mimi, with light imaging.",
+      "playblock": "Lunch Hour Mix Clock"
     },
     {
       "id": 3,
-      "name": "Cabin Pressure",
+      "name": "Night Mix Top 10",
       "days": "mon,tue,wed,thu,fri",
-      "start_min": 600,
-      "end_min": 960,
-      "color": "#8A8A8A",
-      "host": "DJ E.T.",
-      "description": "Midday albums and features.",
-      "playblock": "Standard Rotation"
-    },
-    {
-      "id": 4,
-      "name": "Andretti Afternoon",
-      "days": "mon,tue,wed,thu,fri",
-      "start_min": 960,
-      "end_min": 1140,
-      "color": "#C9A24A",
-      "host": "AutoDJ",
-      "description": null,
-      "playblock": "Afternoon Drive"
-    },
-    {
-      "id": 5,
-      "name": "Pilot Talk",
-      "days": "mon,tue,wed,thu,fri",
-      "start_min": 1140,
-      "end_min": 1320,
-      "color": "#B8B8B8",
-      "host": "AutoDJ",
-      "description": null,
-      "playblock": "Standard Rotation"
-    },
-    {
-      "id": 6,
-      "name": "After Hours",
-      "days": "mon,tue,wed,thu,fri,sat,sun",
       "start_min": 1320,
-      "end_min": 1440,
-      "color": "#2A2A2A",
-      "host": "AutoDJ",
-      "description": null,
-      "playblock": "Standard Rotation"
-    },
-    {
-      "id": 7,
-      "name": "Weekend Jet Life",
-      "days": "sat,sun",
-      "start_min": 600,
-      "end_min": 1320,
-      "color": "#C9A24A",
-      "host": "Guest DJs",
-      "description": "Weekend rotation and guest sets.",
-      "playblock": "Afternoon Drive"
+      "end_min": 1380,
+      "color": "#3A2A1A",
+      "host": "Mimi",
+      "description": "Ten library tracks counted down from 10 to 1, hosted by Mimi. Drops between numbers, no ads mid-countdown.",
+      "playblock": "Countdown Light Clock"
     }
-  ],
-  "source": "fallback",
-  "note": "Used while prelaunch is on, or if stream.jetliferadio.com is unreachable. The control room schedule editor writes to GET /api/schedule on that host once the station is live."
+  ]
 }

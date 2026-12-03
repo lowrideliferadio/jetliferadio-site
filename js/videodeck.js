@@ -22,6 +22,8 @@
   frame.setAttribute('allowfullscreen', '');
   frame.setAttribute('playsinline', '1');
   frame.setAttribute('webkit-playsinline', '1');
+  frame.tabIndex = -1;
+  frame.setAttribute('tabindex', '-1');
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
   const S = {list: [], i: 0, loop: true, shuffle: false, overlay: true, wanted: false, enabled: true, playing: false, muted: false, vol: 100, t: 0, dur: 0, playerState: -1, radioHold: false};
   const stateCbs = [];

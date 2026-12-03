@@ -1,8 +1,7 @@
-/* Deck selector head unit: labels the preset keys (app.js builds them), mirrors the current deck
-   into the LCD index + knob angle, and plays a quiet tactile click that never touches the stream graph.
-   SHOP and SCHED are the only keys that scroll the page. Extra skins register via ETB_REGISTER_DECK. */
+/* Compact deck selector: amber LCD + knob + prev/next. No preset keys, no page jumps.
+   Mirrors the current deck into the LCD index and knob angle, and plays a quiet tactile click
+   that never touches the stream graph. */
 (function () {
-  /* ---------- quiet UI beep (own AudioContext, never the stream) ---------- */
   let ac, unlocked = false;
   const unlock = () => {
     try {
@@ -33,40 +32,67 @@
 
   const root = document.querySelector('.switcher.hu'); if (!root) return;
   const dots = root.querySelector('.dots'), name = document.getElementById('deckName'), idx = document.getElementById('huIdx');
-  const SHORT = {nightrider: 'NIGHT', multicd: 'MULTI-CD', stack: 'STACK', touch: 'TOUCH', pioneer: 'PIONEER', deh990: 'DEH-990', alpine: 'ALPINE', fxm88: 'FX-M88'};
+  const knob = document.getElementById('huKnob') || root.querySelector('.hu-knob');
+
   function label() {
-    const D = window.ETB_DECKS || [];
-    const n = D.length, count = document.getElementById('huDeckCount');
+    const n = (window.ETB_DECKS || []).length;
+    const count = document.getElementById('huDeckCount');
     if (count) count.textContent = n + '-DECK SELECTOR';
-    root.style.setProperty('--hu-n', String(2 + n));   // SHOP + SCHED + decks
-    dots.querySelectorAll('button').forEach((b, i) => {
-      if (b.dataset.hu) return; b.dataset.hu = '1'; b.classList.add('hu-k', 'hu-pre');
-      const d = D[i] || {}; b.innerHTML = `<i class="led"></i><b>${i + 3}</b><small class="silk">${SHORT[d.id] || (d.name || '').toUpperCase()}</small>`;
-    });
   }
   function sync() {
     label();
-    const all = [...dots.querySelectorAll('button')], vis = all.filter(b => !b.hidden);
+    const all = dots ? [...dots.querySelectorAll('button')] : [];
+    const vis = all.filter(b => !b.hidden);
     const cur = all.findIndex(b => b.getAttribute('aria-current') === 'true');
     const n = Math.max(0, vis.indexOf(all[cur]));
-    if (idx) idx.textContent = `${n + 1}/${vis.length || all.length}`;
-    root.style.setProperty('--hu-rot', (-120 + (vis.length > 1 ? n * 240 / (vis.length - 1) : 0)) + 'deg');
-    const t = (name.textContent || '').replace(/\s*·\s*/, '  ');
-    name.dataset.t = t;
+    const total = vis.length || all.length || 1;
+    if (idx) idx.textContent = `${n + 1}/${total}`;
+    const ghost = root.querySelector('.hu-seg .ghost');
+    if (ghost) ghost.textContent = total + '/' + total;
+    root.style.setProperty('--hu-rot', (-120 + (total > 1 ? n * 240 / (total - 1) : 0)) + 'deg');
+    const t = (name && name.textContent || '').replace(/\s*·\s*/, '  ');
+    if (name) name.dataset.t = t;
     requestAnimationFrame(marq);
   }
   function marq() {
+    if (!name) return;
     name.style.setProperty('--hu-dur', '0s'); const over = name.scrollWidth - name.clientWidth;
     if (over > 2) { name.style.setProperty('--hu-over', over + 8 + 'px'); name.style.setProperty('--hu-dur', Math.max(4, over / 14) + 's'); }
   }
+  function go(dir) {
+    const b = document.getElementById(dir > 0 ? 'nextDeck' : 'prevDeck');
+    if (b) b.click();
+  }
   addEventListener('resize', () => requestAnimationFrame(marq));
-  new MutationObserver(sync).observe(name, {childList: true, characterData: true, subtree: true});
-  new MutationObserver(sync).observe(dots, {attributes: true, subtree: true, childList: true, attributeFilter: ['aria-current', 'hidden']});
-  root.querySelectorAll('.hu-jump[data-jump]').forEach(b => {
-    b.addEventListener('click', () => {
-      const t = document.querySelector(b.getAttribute('data-jump')); if (!t) return;
-      t.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+  if (name) new MutationObserver(sync).observe(name, {childList: true, characterData: true, subtree: true});
+  if (dots) new MutationObserver(sync).observe(dots, {attributes: true, subtree: true, childList: true, attributeFilter: ['aria-current', 'hidden']});
+
+  if (knob) {
+    let dragging = false, moved = 0, lastX = 0, acc = 0;
+    const step = () => { beep(); };
+    knob.addEventListener('pointerdown', e => {
+      dragging = true; moved = 0; acc = 0; lastX = e.clientX;
+      try { knob.setPointerCapture(e.pointerId); } catch (_) {}
+      unlock();
     });
-  });
+    knob.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX; lastX = e.clientX; acc += dx; moved += Math.abs(dx);
+      while (acc > 22) { acc -= 22; go(1); step(); }
+      while (acc < -22) { acc += 22; go(-1); step(); }
+    });
+    const endDrag = () => { dragging = false; };
+    knob.addEventListener('pointerup', endDrag);
+    knob.addEventListener('pointercancel', endDrag);
+    knob.addEventListener('click', e => {
+      if (moved > 6) { e.preventDefault(); e.stopPropagation(); return; }
+      go(1);
+    });
+    knob.addEventListener('wheel', e => {
+      e.preventDefault();
+      go((e.deltaY + e.deltaX) > 0 ? 1 : -1);
+      beep();
+    }, {passive: false});
+  }
   sync();
 })();
