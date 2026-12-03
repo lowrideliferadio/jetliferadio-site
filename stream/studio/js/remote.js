@@ -374,6 +374,29 @@
   const LABEL_DEF = {skip:'Skip to content',nav_schedule:'Schedule',nav_recent:'Recent',nav_map:'Map',nav_follow:'Follow',onair:'ON AIR',listening:'LISTENING',reconnect:'RECONNECT',mute:'MUTE',disp:'DISP',heading_schedule:'Schedule',heading_recent:'Recently played',heading_map:'Listening worldwide',heading_follow:'Follow',atlas_kicker:'Jet Life Radio · Live Listener Globe',atlas_title:'The Lowride World',atlas_sub:'Every dot is somebody riding with us right now',map_now:'listening now',map_key:'Listeners per city',globe_hint:'Drag to spin',footer:'© Jet Life Radio · Player by JET LIFE RADIO',back_to_top:'Back to top'};
   const BORDER_DEF = {width:1,radius_card:14,radius_button:12,radius_pill:24};
   const CHROME_DEF = {ink:'#eef1f7',mute:'#9aa3b5',link:'#8fc3ff',foot:'#6f7789',line:'#ffffff',line_op:8};
+  const TICKER_DEF = (window.ETB_TICKER && ETB_TICKER.DEF) ? JSON.parse(JSON.stringify(ETB_TICKER.DEF)) : {enabled:true,items:['JET LIFE RADIO','{nowplaying}'],speed:64,direction:'left',font:'LED Dot Matrix',weight:'700',color:'#f0c987',background:'#0a0a0a',bg_op:88,height:32,separator:'•',placement:'top'};
+  const TICK_STORE = 'jlr.ticker';
+  function ensureTicker(d){
+    const src = (d && d.ticker) || {};
+    d.ticker = (window.ETB_TICKER && ETB_TICKER.merge) ? ETB_TICKER.merge(src) : Object.assign(JSON.parse(JSON.stringify(TICKER_DEF)), src);
+    return d;
+  }
+  function readTickLocal(){
+    try { const v = JSON.parse(localStorage.getItem(TICK_STORE) || 'null'); return v && typeof v === 'object' ? v : null; } catch (_) { return null; }
+  }
+  function writeTickLocal(cfg){
+    try { localStorage.setItem(TICK_STORE, JSON.stringify(cfg)); } catch (_) {}
+  }
+  function renderTickItems(){
+    const box = $('#tickItems'); if (!box || !S.draft) return;
+    const items = (S.draft.ticker && S.draft.ticker.items) || [];
+    box.innerHTML = items.map((s, i) => `<div class="pre"><input data-ti="${i}" maxlength="160" value="${esc(s)}" placeholder="JET LIFE RADIO or {nowplaying}"><button type="button" class="ic" data-tdel="${i}" aria-label="Remove line">✕</button></div>`).join('');
+  }
+  function renderTickPreview(){
+    if (!S.draft || !window.ETB_TICKER || !ETB_TICKER.mount) return;
+    const box = $('#tickPvBox'); if (box) box.dataset.place = (S.draft.ticker && S.draft.ticker.placement) || 'top';
+    ETB_TICKER.mount($('#tickPv'), S.draft.ticker);
+  }
   function deep(o){return JSON.parse(JSON.stringify(o))}
   function ensureEditor(d, defs){
     const fsrc = (defs && defs.fonts) || FONT_DEF, lsrc = (defs && defs.labels) || LABEL_DEF, bsrc = (defs && defs.borders) || BORDER_DEF;
@@ -381,10 +404,21 @@
     d.labels = Object.assign({}, LABEL_DEF, lsrc, d.labels||{});
     d.borders = Object.assign({}, BORDER_DEF, bsrc, d.borders||{});
     d.theme = d.theme || {}; Object.keys(CHROME_DEF).forEach(k => { if (d.theme[k] == null || d.theme[k] === '') d.theme[k] = (defs && defs.theme && defs.theme[k] != null) ? defs.theme[k] : CHROME_DEF[k]; });
+    if (!(d.ticker && typeof d.ticker === 'object')) {
+      const loc = readTickLocal();
+      d.ticker = loc || ((defs && defs.ticker) ? defs.ticker : TICKER_DEF);
+    }
+    ensureTicker(d);
     return d;
   }
+  function seedTickerDraft() {
+    const presets = [{label:'LIVE',target:'live'},{label:'SCHED',target:'schedule'},{label:'REQ',target:'requests'},{label:'RECENT',target:'recent'},{label:'MAP',target:'map'},{label:'SOCIAL',target:'socials'}];
+    S.draft = ensureEditor({presets, socials: [], decks: {enabled: [], default: 'deh990'}, theme: {}, ticker: readTickLocal() || TICKER_DEF}, null);
+  }
   async function loadSettings() {
-    const r = await api('/api/site'); S.site = r.config; S.defaults = r.defaults; S.draft = ensureEditor(JSON.parse(JSON.stringify(r.config)), r.defaults);
+    try {
+
+    const r = await api('/api/site'); S.site = r.config; S.defaults = r.defaults; S.draft = ensureEditor(JSON.parse(JSON.stringify(r.config)), r.defaults); if (!(r.config && r.config.ticker)) { const loc = readTickLocal(); if (loc) S.draft.ticker = (window.ETB_TICKER && ETB_TICKER.merge) ? ETB_TICKER.merge(loc) : Object.assign(JSON.parse(JSON.stringify(TICKER_DEF)), loc); }
     $('#hist').innerHTML = '<option value="">History…</option>' + r.history.map(h => `<option value="${h.id}">${new Date(h.ts * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})} · ${esc(h.actor)}</option>`).join('');
     $('#schemes').innerHTML = Object.entries(SCHEMES).map(([k, v]) => `<button class="scheme" data-sc="${k}" style="--a:${v[0]};--b:${v[1]};--c:${v[2]}"><i></i><span>${k.replace('lowrider', 'ember').replace('-', ' ')}</span></button>`).join('') + `<button class="scheme" data-sc="custom" style="--a:#888;--b:#444;--c:#111"><i></i><span>custom</span></button>`;
     $('#deckChecks').innerHTML = Object.entries(DECKN).map(([k, n]) => `<label class="chip"><input type="checkbox" value="${k}">${n}</label>`).join('');
@@ -392,6 +426,12 @@
     $('#presetEd').innerHTML = S.draft.presets.map((p, i) => `<div class="pre"><b>${i + 1}</b><input data-pi="${i}" data-pf="label" maxlength="8"><select data-pi="${i}" data-pf="target">${TARGETS.map(t => `<option>${t}</option>`).join('')}</select></div>`).join('');
     fillForm(); const pv = $('#pv'); if (!pv.src) pv.src = SITE_URL.replace(/\/$/, '') + '/?preview=1&demo=1'; pv.onload = pushPreview;
     api('/api/auth/me').then(me => { $('#secInfo').innerHTML = `<b>${esc(me.user)}</b> · ${me.role}<br>Authenticator (TOTP): <b>${me.totp ? 'ON' : 'off'}</b><br>Passkeys: <b>${me.passkeys.length}</b> ${me.passkeys.map(p => esc(p.name)).join(', ')}`; });
+  
+    } catch (e) {
+      if (!S.draft) seedTickerDraft();
+      try { fillForm(); } catch (e2) {}
+      const pv = $('#pv'); if (pv && !pv.src) { pv.src = SITE_URL.replace(/\/$/, '') + '/?preview=1'; pv.onload = pushPreview; }
+    }
   }
   function renderSocialEd() { $('#socialEd').innerHTML = (S.draft.socials || []).map((s, i) => String(s.label || '').startsWith('_') ? '' : `<div class="pre"><input data-si="${i}" data-sf="label" value="${esc(s.label)}" placeholder="Label"><input data-si="${i}" data-sf="url" value="${esc(s.url)}" placeholder="https://…"><button type="button" class="ic" data-sdel="${i}">✕</button></div>`).join(''); }
   /* ---- background picker: presets / colour / gradient / own image or video, dim-blur-tint, desktop vs phone ---- */
@@ -501,8 +541,15 @@
   $('#playerReset').onclick = () => { setPlayer(''); toast('Original skull back — tap SAVE & PUBLISH'); };
   function fillForm() {
     renderBg(); renderQuickBg(); renderHero(); renderPlayer();
+    if (S.draft) ensureTicker(S.draft);
+    const tf = $('#tickFont');
+    if (tf && !tf.options.length) {
+      const fonts = (window.ETB_TICKER && ETB_TICKER.fonts) || ['LED Dot Matrix','VT323','Share Tech Mono','Press Start 2P','Silkscreen','Orbitron','Rajdhani','Audiowide','Michroma','Bebas Neue','Russo One','Inter'];
+      tf.innerHTML = fonts.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    }
+    renderTickItems(); renderTickPreview();
     const d = S.draft; $$('[data-k]').forEach(el => { const v = getK(d, el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else if (el.dataset.k === 'theme.onair') el.value = v || '#FFD400'; else el.value = v ?? ''; });
-    $$('[data-fo]').forEach(o => { const v = getK(d, o.dataset.fo); o.textContent = v ?? ''; });
+    $$('[data-fo]').forEach(o => { const v = getK(d, o.dataset.fo); o.textContent = o.dataset.fo === 'ticker.speed' ? (v ?? '') + ' px/s' : o.dataset.fo === 'ticker.height' ? (v ?? '') + ' px' : o.dataset.fo === 'ticker.bg_op' ? (v ?? '') + ' %' : (v ?? ''); });
     $$('#deckChecks input').forEach(c => c.checked = d.decks.enabled.includes(c.value));
     $$('[data-pi]').forEach(el => el.value = d.presets[+el.dataset.pi][el.dataset.pf]); renderSocialEd();
     $$('.scheme').forEach(b => b.classList.toggle('on', b.dataset.sc === d.theme.scheme));
@@ -512,7 +559,8 @@
   let pvT = 0; function pushPreview() { clearTimeout(pvT); pvT = setTimeout(() => { try { $('#pv').contentWindow.postMessage({type: 'etb-preview', site: S.draft, device: S.bgTab ? S.bgDev : null}, new URL(SITE_URL).origin); } catch (e) {} }, 120); }
   function changed() { pushPreview(); $('#save').classList.add('dirty'); }
   $('.settings').addEventListener('input', e => { const el = e.target, d = S.draft;
-    if (el.dataset.k) { setK(d, el.dataset.k, el.type === 'checkbox' ? el.checked : el.value); $$('[data-fo]').forEach(o => { if (o.dataset.fo === el.dataset.k) o.textContent = el.value; }); if (el.dataset.k.startsWith('theme.')) { d.theme.scheme = 'custom'; $$('.scheme').forEach(b => b.classList.toggle('on', b.dataset.sc === 'custom')); } }
+    if (el.dataset.k) { let val = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.k.startsWith('ticker.') && el.type === 'range') val = +el.value; setK(d, el.dataset.k, val); $$('[data-fo]').forEach(o => { if (o.dataset.fo === el.dataset.k) o.textContent = el.dataset.k === 'ticker.speed' ? el.value + ' px/s' : el.dataset.k === 'ticker.height' ? el.value + ' px' : el.dataset.k === 'ticker.bg_op' ? el.value + ' %' : el.value; }); if (el.dataset.k.startsWith('theme.')) { d.theme.scheme = 'custom'; $$('.scheme').forEach(b => b.classList.toggle('on', b.dataset.sc === 'custom')); } if (el.dataset.k.startsWith('ticker.')) renderTickPreview(); }
+    else if (el.dataset.ti != null) { d.ticker = d.ticker || JSON.parse(JSON.stringify(TICKER_DEF)); d.ticker.items[+el.dataset.ti] = el.value; renderTickPreview(); }
     else if (el.dataset.pi) d.presets[+el.dataset.pi][el.dataset.pf] = el.dataset.pf === 'label' ? el.value.toUpperCase() : el.value;
     else if (el.dataset.si) d.socials[+el.dataset.si][el.dataset.sf] = el.value;
     else if (el.closest('#deckChecks')) d.decks.enabled = $$('#deckChecks input').filter(c => c.checked).map(c => c.value);
@@ -525,7 +573,10 @@
   $('#socialEd').onclick = e => { const b = e.target.closest('[data-sdel]'); if (b) { S.draft.socials.splice(+b.dataset.sdel, 1); renderSocialEd(); changed(); } };
   $$('[data-st]').forEach(b => b.onclick = () => { $$('[data-st]').forEach(x => x.classList.toggle('on', x === b)); $$('[data-st-view]').forEach(v => v.hidden = v.dataset.stView !== b.dataset.st);
     S.bgTab = b.dataset.st === 'bg'; bgPreviewShape(); pushPreview(); });
-  $('#save').onclick = async () => { try { S.draft.socials = S.draft.socials.filter(s => s.label); const extras = {fonts: deep(S.draft.fonts), labels: deep(S.draft.labels), borders: deep(S.draft.borders), chrome: {ink:S.draft.theme.ink,mute:S.draft.theme.mute,link:S.draft.theme.link,foot:S.draft.theme.foot,line:S.draft.theme.line,line_op:S.draft.theme.line_op}}; const saved = await api('/api/site', {method: 'PUT', json: S.draft}); $('#save').classList.remove('dirty'); if (!saved.fonts) { ensureEditor(S.draft, S.defaults); S.draft.fonts = extras.fonts; S.draft.labels = extras.labels; S.draft.borders = extras.borders; Object.assign(S.draft.theme, extras.chrome); fillForm(); pushPreview(); toast('Homepage colours and text saved. Fonts, wording and borders show in preview — publishing those needs a one-time studio engine refresh. Tell me when to restart etb-api.'); } else { toast(window.DW_LR.demo ? 'DEMO: saved in this browser only, nothing was published' : 'Published — the homepage updates instantly'); loadSettings(); } } catch (e) { toast(e.message, true); } };
+  $('#tickAdd') && ($('#tickAdd').onclick = () => { if (!S.draft) return; ensureTicker(S.draft); S.draft.ticker.items.push(''); renderTickItems(); changed(); });
+  $('#tickItems') && ($('#tickItems').onclick = e => { const b = e.target.closest('[data-tdel]'); if (!b || !S.draft || !S.draft.ticker) return; S.draft.ticker.items.splice(+b.dataset.tdel, 1); if (!S.draft.ticker.items.length) S.draft.ticker.items = ['JET LIFE RADIO']; renderTickItems(); renderTickPreview(); changed(); });
+  $('#tickReset') && ($('#tickReset').onclick = () => { if (!S.draft) return; S.draft.ticker = JSON.parse(JSON.stringify(TICKER_DEF)); fillForm(); changed(); toast('Ticker reset to JET LIFE RADIO + now playing — SAVE to keep it'); });
+  $('#save').onclick = async () => { try { S.draft.socials = S.draft.socials.filter(s => s.label); ensureTicker(S.draft); if (S.draft.ticker && Array.isArray(S.draft.ticker.items)) S.draft.ticker.items = S.draft.ticker.items.map(s => String(s || '').trim()).filter(Boolean); const extras = {fonts: deep(S.draft.fonts), labels: deep(S.draft.labels), borders: deep(S.draft.borders), chrome: {ink:S.draft.theme.ink,mute:S.draft.theme.mute,link:S.draft.theme.link,foot:S.draft.theme.foot,line:S.draft.theme.line,line_op:S.draft.theme.line_op}, ticker: deep(S.draft.ticker)}; const saved = await api('/api/site', {method: 'PUT', json: S.draft}); $('#save').classList.remove('dirty'); const keepFonts = !saved.fonts; const keepTicker = !saved.ticker; writeTickLocal(extras.ticker); if (keepFonts || keepTicker) { if (keepFonts) { ensureEditor(S.draft, S.defaults); S.draft.fonts = extras.fonts; S.draft.labels = extras.labels; S.draft.borders = extras.borders; Object.assign(S.draft.theme, extras.chrome); } S.draft.ticker = extras.ticker; fillForm(); pushPreview(); const bits = []; if (keepFonts) bits.push('Fonts, wording and borders show in preview — publishing those needs a one-time studio engine refresh.'); if (keepTicker) bits.push('Ticker is saved on this device. Publishing it to every visitor needs etb-api to keep a ticker object on GET/PUT /api/site and GET /api/public/site.'); toast(bits.join(' ') + ' Tell me when to update the studio engine.'); } else { toast(window.DW_LR.demo ? 'DEMO: saved in this browser only, nothing was published' : 'Published — the homepage updates instantly'); loadSettings(); } } catch (e) { toast(e.message, true); } };
   const resetType = () => { S.draft.fonts = deep((S.defaults && S.defaults.fonts) || FONT_DEF); fillForm(); changed(); toast('Fonts reset to today’s look — SAVE to publish'); };
   const resetWords = () => { S.draft.labels = deep((S.defaults && S.defaults.labels) || LABEL_DEF); fillForm(); changed(); toast('Wording reset to today’s look — SAVE to publish'); };
   const resetChrome = () => { Object.assign(S.draft.theme, deep(CHROME_DEF)); S.draft.borders = deep((S.defaults && S.defaults.borders) || BORDER_DEF); fillForm(); changed(); toast('Text colours and borders reset to today’s look — SAVE to publish'); };

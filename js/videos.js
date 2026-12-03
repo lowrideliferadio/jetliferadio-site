@@ -19,6 +19,20 @@
 
   let channel = FALLBACK.channel;
   let videos = [];
+  const PIN = (window.ETB_SITE && ETB_SITE.videoFirst) || { id: 'aA3C8HzuXzA', title: 'Raps and Low-riders S4 EP4' };
+  function pinFirst(list) {
+    const id = PIN.id;
+    const rest = (list || []).filter(v => v && v.id && v.id !== id);
+    const found = (list || []).find(v => v && v.id === id);
+    const head = Object.assign({
+      id,
+      title: PIN.title || id,
+      published: '',
+      url: 'https://www.youtube.com/watch?v=' + id,
+      thumb: 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'
+    }, found || {});
+    return [head].concat(rest);
+  }
 
   function fmtDate(iso) {
     if (!iso) return '';
@@ -99,6 +113,7 @@
         if (Array.isArray(data.videos)) videos = data.videos.filter(v => v && v.id);
       }
     } catch (_) {}
+    videos = pinFirst(videos);
     if (window.ETB_VIDEO) ETB_VIDEO.setList(videos, { loop: true, shuffle: false });
     renderStrip();
     wireNav();

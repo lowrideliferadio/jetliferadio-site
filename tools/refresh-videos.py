@@ -23,6 +23,24 @@ HANDLE = "@jetliferecordings"
 CHANNEL_URL = f"https://www.youtube.com/{HANDLE}"
 CHANNEL_NAME = "Jet Life Recordings"
 UPLOADS = "UU" + CHANNEL_ID[2:]
+# Always first on the homepage video deck; the rest of the RSS catalog keeps its order after this clip.
+PIN_ID = "aA3C8HzuXzA"
+PIN = {
+    "id": PIN_ID,
+    "title": "Raps and Low-riders S4 EP4",
+    "published": "",
+    "url": f"https://www.youtube.com/watch?v={PIN_ID}",
+    "thumb": f"https://i.ytimg.com/vi/{PIN_ID}/hqdefault.jpg",
+}
+
+def pin_first(videos: list[dict]) -> list[dict]:
+    rest = [v for v in videos if v.get("id") != PIN_ID]
+    found = next((v for v in videos if v.get("id") == PIN_ID), None)
+    head = dict(PIN)
+    if found:
+        head.update(found)
+    return [head] + rest
+
 RSS = f"https://www.youtube.com/feeds/videos.xml?channel_id={CHANNEL_ID}"
 
 ATOM = "http://www.w3.org/2005/Atom"
@@ -100,7 +118,7 @@ def strip_updated(s: str) -> str:
 
 
 def main() -> None:
-    videos = parse(fetch(RSS))
+    videos = pin_first(parse(fetch(RSS)))
     if not videos:
         raise SystemExit("YouTube RSS returned no videos; leaving the committed fallback in place")
     payload = {

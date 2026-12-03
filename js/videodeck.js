@@ -25,7 +25,8 @@
   frame.tabIndex = -1;
   frame.setAttribute('tabindex', '-1');
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
-  const S = {list: [], i: 0, loop: true, shuffle: false, overlay: true, wanted: false, enabled: true, playing: false, muted: false, vol: 100, t: 0, dur: 0, playerState: -1, radioHold: false};
+  const PIN = (window.ETB_SITE && ETB_SITE.videoFirst) || { id: 'aA3C8HzuXzA', title: 'Raps and Low-riders S4 EP4' };
+  const S = {list: [{ id: PIN.id, title: PIN.title || PIN.id, thumb: 'https://i.ytimg.com/vi/' + PIN.id + '/hqdefault.jpg' }], i: 0, loop: true, shuffle: false, overlay: true, wanted: false, enabled: true, playing: false, muted: false, vol: 100, t: 0, dur: 0, playerState: -1, radioHold: false};
   const stateCbs = [];
   let stage = null, root = null, listening = false, lastSrc = '';
 

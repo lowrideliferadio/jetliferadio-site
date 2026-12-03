@@ -199,6 +199,7 @@
     $('#npShow').textContent = 'TEST · PRELAUNCH'; $('#npLis').textContent = '—';
     const pl = $('.onair-pill>span'); if (pl) pl.textContent = 'SOON';
     setStatus('Test track — the live stream launches soon');
+    if (window.ETB_TICKER) ETB_TICKER.refresh();
   }
   function play() {
     if (PRE) {
@@ -584,6 +585,7 @@
     $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
     $('#npShow').textContent = d.live ? 'LIVE ON AIR' : (d.show ? 'NOW · ' + d.show : 'AUTO DJ'); $('#npLis').textContent = (d.listeners || 0).toLocaleString('en-US');
     document.documentElement.classList.toggle('onair', d.on_air !== false);
+    if (window.ETB_TICKER) ETB_TICKER.refresh();
     if (PRE && window.ETB_TEST && (ETB_TEST.isPlaying() || P.want)) { applyTestNP(); return; }
     if (PRE) { $('#npShow').textContent = 'COMING SOON'; $('#npLis').textContent = '—'; const pl = $('.onair-pill>span'); if (pl) pl.textContent = 'SOON'; }
   }
@@ -822,6 +824,7 @@
     const ban = $('#banner'); ban.hidden = !(c.banner && c.banner.enabled && c.banner.text);
     if (!ban.hidden) ban.innerHTML = c.banner.link ? `<a href="${esc(c.banner.link)}">${esc(c.banner.text)}</a>` : esc(c.banner.text);
     const ht = $('#heroText'); ht.textContent = c.hero_text || ''; ht.hidden = !c.hero_text;
+    if (window.ETB_TICKER) ETB_TICKER.apply(c.ticker);
     LASTBG = c.background; ETB_BG.apply($('#bgl'), c.background, PV_DEVICE);
     if (c.presets) { const next = c.presets.filter(p => p && p.target !== 'requests' && p.target !== 'djs').map(p => [p.label, p.target === 'live' ? 'live' : p.target]); window.ETB_PRESETS.splice(0, window.ETB_PRESETS.length, ...next); }
     if (c.socials) renderSocials(c.socials); renderPgrid();
@@ -845,7 +848,7 @@
   var LASTBG = null, PV_DEVICE = null; ETB_BG.apply($('#bgl'), null);   // background: re-pick when the page crosses the phone/desktop breakpoint
   addEventListener('resize', () => { clearTimeout(window._bgT); window._bgT = setTimeout(() => ETB_BG.apply($('#bgl'), LASTBG, PV_DEVICE), 200); });
   if (Q.has('preview')) {   // owner studio live preview (draft settings via postMessage from the studio origin only)
-    const ok = [C.studioOrigin, C.api].filter(Boolean).concat(/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? ['http://127.0.0.1:8080', 'http://localhost:8080'] : []);
+    const ok = [C.studioOrigin, C.api].filter(Boolean).concat(/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? [location.origin, 'http://127.0.0.1:8080', 'http://localhost:8080'] : []);
     addEventListener('message', e => { if (ok.includes(e.origin) && e.data && e.data.type === 'etb-preview') { PV_DEVICE = e.data.device || null; applySite(e.data.site); } });
   }
   get('/api/public/site').then(applySite).catch(() => loadVideos());

@@ -11,6 +11,8 @@ window.ETB_SITE = {
   studioOrigin: 'https://studio.jetliferadio.com',   // the owner studio may live-preview settings in an iframe
   apparel: 'https://jetlifeapparel.com',             // official shop (clean URL, no ad/UTM parameters)
   youtube: 'https://www.youtube.com/@jetliferecordings', // official Jet Life Recordings channel
+  // Homepage video deck: this official clip is always the first item; the rest of the catalog keeps feed order after it.
+  videoFirst: { id: 'aA3C8HzuXzA', title: 'Raps and Low-riders S4 EP4' },
   // Prelaunch only: official Curren$y uploads from that channel, played via youtube-nocookie. No audio files in this repo. Ignored once prelaunch is false.
   testTracks: [
     { id: 'oyYh6NWMdKk', title: 'Kamikaze Drive', artist: 'Curren$y & Harry Fraud' },
