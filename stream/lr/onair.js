@@ -51,6 +51,7 @@
   async function build() {
     if (A) { if (A.ctx.state !== 'running') await Promise.race([A.ctx.resume(), new Promise(r => setTimeout(r, 2500))]); return A; }
     const ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'});
+    try { if (ctx.state !== 'running') ctx.resume(); } catch (e) {}
     const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
     const bq = (type, f, q = .7, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.gain.value = gain; return n; };
     const a = {ctx, g, bq};
@@ -309,8 +310,123 @@
   // renamed built-ins keep their new name
   const _rd = renderDefaults; renderDefaults = async function () { await _rd(); for (let i = 0; i < PADS.length; i++) { const u = await idb('get', 'pad' + i); if (u && u.renamedBuiltin && PADS[i].builtin && !PADS[i].user) PADS[i].name = u.name; } };
 
+  /* ---------- GO LIVE: encoders ----------
+     Safari 18.4+ / iOS 18.4+ say yes to MediaRecorder 'audio/webm;codecs=opus' but its WebM recorder can deliver no data
+     (4:32 PM CT iPhone attempt: relay accepted the line, 0 bytes arrived in 10 s). So Apple WebKit uses WebCodecs
+     AudioEncoder (Opus, Safari 26+) packed into Ogg pages here in the browser; the relay's ffmpeg reads Ogg from the pipe
+     with no -f flag. Chrome/Firefox keep MediaRecorder WebM. If nothing is sent within 6 s, fall back to the other encoder. */
+  const OGG_MIME = 'audio/ogg;codecs=opus';
+  const UA = navigator.userAgent;
+  const APPLE_WK = (/iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    || (/AppleWebKit/i.test(UA) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/i.test(UA)));   // every iPhone/iPad browser is WebKit
+  const OGG_CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let r = i << 24; for (let k = 0; k < 8; k++) r = (r & 0x80000000) ? (((r << 1) ^ 0x04c11db7) >>> 0) : ((r << 1) >>> 0); t[i] = r >>> 0; } return t; })();
+  function oggCrc(b) { let c = 0; for (let i = 0; i < b.length; i++) c = (((c << 8) >>> 0) ^ OGG_CRC[((c >>> 24) ^ b[i]) & 0xff]) >>> 0; return c >>> 0; }
+  class OggMux {
+    constructor(channels = 2, preSkip = 312) {
+      this.serial = (Math.random() * 0xffffffff) >>> 0; this.seq = 2; this.preSkip = preSkip; this.ch = channels;   // pages 0 and 1 are the OpusHead/OpusTags headers
+      this.pend = []; this.pendBytes = 0; this.pendGranule = preSkip;
+    }
+    page(packets, granule, flags) {
+      const segs = [];
+      for (const p of packets) { let n = p.length; while (n >= 255) { segs.push(255); n -= 255; } segs.push(n); }
+      if (segs.length > 255) throw new Error('ogg page overflow');
+      const size = 27 + segs.length + packets.reduce((s, p) => s + p.length, 0);
+      const pg = new Uint8Array(size), dv = new DataView(pg.buffer);
+      pg.set([0x4f, 0x67, 0x67, 0x53, 0, flags], 0);
+      dv.setUint32(6, granule >>> 0, true); dv.setUint32(10, Math.floor(granule / 4294967296), true);
+      dv.setUint32(14, this.serial, true); dv.setUint32(18, this.seq++, true); dv.setUint32(22, 0, true);
+      pg[26] = segs.length; pg.set(segs, 27);
+      let o = 27 + segs.length; for (const p of packets) { pg.set(p, o); o += p.length; }
+      dv.setUint32(22, oggCrc(pg), true);
+      return pg;
+    }
+    headers() {
+      const h = new Uint8Array(19), dv = new DataView(h.buffer);
+      h.set([0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64, 1, this.ch], 0); dv.setUint16(10, this.preSkip, true); dv.setUint32(12, 48000, true); dv.setInt16(16, 0, true); h[18] = 0;
+      const vendor = new TextEncoder().encode('JLR'), t = new Uint8Array(8 + 4 + vendor.length + 4), tv = new DataView(t.buffer);
+      t.set([0x4f, 0x70, 0x75, 0x73, 0x54, 0x61, 0x67, 0x73], 0); tv.setUint32(8, vendor.length, true); t.set(vendor, 12); tv.setUint32(12 + vendor.length, 0, true);
+      const keep = this.seq; this.seq = 0; const pages = [this.page([h], 0, 0x02), this.page([t], 0, 0)]; this.seq = keep; return pages;
+    }
+    push(packet, samples48k) {
+      this.pend.push(packet); this.pendBytes += packet.length; this.pendGranule += samples48k;
+      if (this.pend.length >= 5 || this.pendBytes > 16000) return this.flush();   // ~0.5 s per WebSocket frame
+      return null;
+    }
+    flush(last = false) {
+      if (!this.pend.length && !last) return null;
+      const pg = this.page(this.pend, this.pendGranule, last ? 0x04 : 0); this.pend = []; this.pendBytes = 0; return pg;
+    }
+  }
+  const TAP = `class JlrTap extends AudioWorkletProcessor{constructor(){super();this.b=[[],[]];this.n=0}
+  process(I){const x=I[0];if(x&&x.length){for(let c=0;c<2;c++)this.b[c].push(new Float32Array(x[Math.min(c,x.length-1)]));this.n+=x[0].length;
+  if(this.n>=4800){const o=[];for(let c=0;c<2;c++){const a=new Float32Array(this.n);let k=0;for(const q of this.b[c]){a.set(q,k);k+=q.length}o.push(a)}this.b=[[],[]];this.n=0;this.port.postMessage(o,[o[0].buffer,o[1].buffer])}}return true}}
+  registerProcessor('jlr-live-tap',JlrTap)`;
+  async function oggSupported() {
+    if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined' || typeof AudioWorkletNode === 'undefined') return false;
+    try { const r = await AudioEncoder.isConfigSupported({codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000}); return !!r.supported; } catch (e) { return false; }
+  }
+  function recorderMime(preferMp4) {
+    if (!window.MediaRecorder) return '';
+    const webm = ['audio/webm;codecs=opus', 'audio/webm'], mp4 = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4'];
+    return (preferMp4 ? [...mp4, ...webm] : [...webm, ...mp4]).find(t => MediaRecorder.isTypeSupported(t)) || '';
+  }
+  /* WebCodecs Opus → Ogg. Runs in its own 48 kHz context fed by the studio's AIR stream (the browser resamples if the studio runs at 44.1). */
+  async function startOgg(ws) {
+    const E = {kind: 'ogg', ctx: null, tap: null, enc: null, src: null};
+    L.enc = E;
+    E.ctx = new (window.AudioContext || window.webkitAudioContext)({sampleRate: 48000});
+    if (E.ctx.state !== 'running') E.ctx.resume().catch(() => {});
+    if (Math.abs(E.ctx.sampleRate - 48000) > 1) throw new Error('encoder context is ' + E.ctx.sampleRate + ' Hz');
+    const mux = new OggMux(2, 312); E.mux = mux; E.sentHeaders = false;
+    E.enc = new AudioEncoder({
+      output: chunk => {
+        const p = new Uint8Array(chunk.byteLength); chunk.copyTo(p);
+        const samples = chunk.duration ? Math.round(chunk.duration * 48000 / 1e6) : 960;
+        let pg = mux.push(p, samples);
+        if (pg && !E.sentHeaders) { const hs = mux.headers(); const all = new Uint8Array(hs[0].length + hs[1].length + pg.length); all.set(hs[0], 0); all.set(hs[1], hs[0].length); all.set(pg, hs[0].length + hs[1].length); pg = all; E.sentHeaders = true; }
+        if (pg && ws.readyState === 1) { ws.send(pg); L.bytes += pg.length; L.audioBytes = (L.audioBytes || 0) + p.length; L.lastData = Date.now(); noteSent(); }
+      },
+      error: e => { if (S.mode === 'live' || S.mode === 'connecting') setMode('error', 'Encoder stopped: ' + (e && e.message || e)); } });
+    E.enc.configure({codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000});
+    await E.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP], {type: 'application/javascript'})));
+    E.src = E.ctx.createMediaStreamSource(A.dest.stream);
+    E.tap = new AudioWorkletNode(E.ctx, 'jlr-live-tap', {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2]});
+    const sink = E.ctx.createGain(); sink.gain.value = 0;            // worklets only run when pulled to a destination
+    E.src.connect(E.tap); E.tap.connect(sink).connect(E.ctx.destination);
+    let frames = 0;
+    E.tap.port.onmessage = e => {
+      const [l, r] = e.data, n = l.length, data = new Float32Array(n * 2); data.set(l, 0); data.set(r, n);
+      try {
+        const ad = new AudioData({format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(frames * 1e6 / 48000), data});
+        frames += n; if (E.enc && E.enc.state === 'configured') E.enc.encode(ad); ad.close();
+      } catch (er) {}
+    };
+  }
+  function startRecorder(ws, mime) {
+    const rec = new MediaRecorder(A.dest.stream, mime ? {mimeType: mime, audioBitsPerSecond: 192000} : undefined); L.rec = rec; L.enc = {kind: 'recorder'};
+    rec.ondataavailable = async e => { if (e.data.size && ws.readyState === 1) { ws.send(await e.data.arrayBuffer()); L.bytes += e.data.size; L.audioBytes = (L.audioBytes || 0) + e.data.size; L.lastData = Date.now(); noteSent(); } };
+    rec.onerror = e => { if (S.mode === 'connecting') fallbackEncoder('recorder error ' + ((e.error && e.error.name) || '')); };
+    rec.start(250);
+  }
+  function stopEnc() {
+    stopRec();
+    const E = L.enc; L.enc = null; if (!E || E.kind !== 'ogg') return;
+    try { E.tap && E.tap.disconnect(); E.src && E.src.disconnect(); } catch (e) {}
+    try { if (E.enc && E.enc.state === 'configured') { const pg = E.mux.flush(true); if (pg && L.ws && L.ws.readyState === 1) L.ws.send(pg); E.enc.close(); } } catch (e) {}
+    try { E.ctx && E.ctx.close(); } catch (e) {}
+  }
+  function noteSent() { if (S.mode === 'connecting') $('#oaStateSub').textContent = `Line open — ${(L.bytes / 1024).toFixed(0)} KB sent, waiting for the station…`; }
+  async function signedIn() {
+    if (window.DW_LR.demo) return true;
+    try { const r = await fetch('/api/auth/me', {credentials: 'same-origin', headers: {'X-ETB': '1'}}); return r.status !== 401; } catch (e) { return true; }
+  }
+  function askSignIn(why) {
+    setMode('error', why || 'You are signed out. Sign in as the broadcaster, then press GO LIVE again.');
+    try { document.body.classList.add('need-login'); const u = $('#user'); if (u) setTimeout(() => u.focus(), 50); } catch (e) {}
+  }
+
   /* ---------- GO LIVE ---------- */
-  const L = {ws: null, rec: null, t0: 0, bytes: 0, macState: null, timer: 0};
+  const L = {ws: null, rec: null, enc: null, t0: 0, bytes: 0, macState: null, timer: 0, tried: [], plan: []};
   function setSrc(v) { S.src = v; save(); $$('#oaSrc [data-src]').forEach(b => b.classList.toggle('lit', b.dataset.src === v));
     $('#oaSrcNote').innerHTML = v === 'browser' ? 'Mic, voice changer, drops and the music bed below go out from <b>this browser</b>. AutoDJ steps aside while you are on, and comes back when you end.'
       : 'Tells the <b>Mac studio app</b> to go live with its own decks and input (it must be open and linked). The voice changer and pads here then only play in your headphones.';
@@ -328,37 +444,65 @@
     warn.hidden = !(np.mode === 'safe' || np.mode === 'off');
     warn.innerHTML = np.mode === 'off' ? '■ Station is OFF AIR — press RESTORE before going live.' : '▲ KILL (SAFE) is on: the live input is gated, so listeners won’t hear you until you press RESTORE.';
   }
+  /* encoder order for this browser */
+  async function encoderPlan() {
+    const ogg = await oggSupported(); const plan = [];
+    if (APPLE_WK) { if (ogg) plan.push({kind: 'ogg', mime: OGG_MIME}); const m = recorderMime(true); if (m) plan.push({kind: 'recorder', mime: m}); if (!ogg && !m && window.MediaRecorder) plan.push({kind: 'recorder', mime: ''}); }
+    else { const w = recorderMime(false); if (w && /webm/.test(w)) plan.push({kind: 'recorder', mime: w}); if (ogg) plan.push({kind: 'ogg', mime: OGG_MIME}); if (w && !/webm/.test(w)) plan.push({kind: 'recorder', mime: w}); }
+    return plan;
+  }
   async function goLive() {
     if (S.mode === 'live' || S.mode === 'connecting') return endLive();
     if (S.src === 'mac') return macCmd('golive.start');
+    // unlock audio inside this tap (iPhone keeps a new/suspended AudioContext asleep unless resume() starts in the gesture)
+    try { if (A && A.ctx.state !== 'running') A.ctx.resume(); } catch (e) {}
     await build();
     if (!confirm(window.DW_LR.demo ? 'DEMO GO LIVE: nothing is sent anywhere. This only runs your mic, voice FX, pads and bed in this browser so you can try them. Continue?' : 'GO LIVE from this browser? AutoDJ steps aside and listeners hear your mic, drops and music bed.')) return;
-    const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4'];
-    const mime = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)); if (!mime) return setMode('error', 'This browser cannot record audio for streaming (MediaRecorder missing).');
+    L.plan = await encoderPlan(); L.tried = [];
+    if (!L.plan.length) return setMode('error', 'This browser cannot encode audio for streaming. Update iOS/Safari, or use Chrome.');
+    if (!(await signedIn())) return askSignIn();
     if (A && A.ctx.state !== 'running') { try { await Promise.race([A.ctx.resume(), new Promise(r => setTimeout(r, 2500))]); } catch (e) {} }
     if (A && A.ctx.state !== 'running') return setMode('error', 'Audio is asleep on this device (' + A.ctx.state + '). Tap ARM AUDIO / the screen, then press GO LIVE again.');
+    connectLive(L.plan[0]);
+  }
+  function connectLive(choice) {
+    L.tried.push(choice.kind + ':' + choice.mime);
     setMode('connecting', 'Opening the live line…');
-    const ws = window.DW_LR.socket('/ws/live-source?mime=' + encodeURIComponent(mime)); ws.binaryType = 'arraybuffer'; L.ws = ws; L.bytes = 0;
-    let opened = false; clearTimeout(L.wd); clearInterval(L.wd2);
-    L.wd = setTimeout(() => { if (S.mode === 'connecting') { setMode('error', opened ? `Connected but the station never confirmed (${(L.bytes / 1024).toFixed(0)} KB sent). Check the mic / audio permission and try again.` : 'Could not reach the live line in 12 s. Check your connection and sign-in, then try again.'); stopRec(); try { ws.close(); } catch (e) {} } }, 12000);
-    ws.onopen = () => { opened = true; L.sentAt = Date.now(); $('#oaStateSub').textContent = 'Line open — starting the encoder…';
-      L.wd2 = setInterval(() => { if (S.mode === 'live' && Date.now() - L.lastData > 6000) { setMode('error', 'Audio stopped flowing from this browser (screen locked or audio asleep?). Press GO LIVE again.'); stopRec(); try { ws.close(); } catch (e) {} } }, 2000);
-      const rec = new MediaRecorder(A.dest.stream, {mimeType: mime, audioBitsPerSecond: 192000}); L.rec = rec;
-      L.lastData = Date.now(); rec.ondataavailable = async e => { if (e.data.size && ws.readyState === 1) { ws.send(await e.data.arrayBuffer()); L.bytes += e.data.size; L.lastData = Date.now(); if (S.mode === 'connecting') $('#oaStateSub').textContent = `Line open — ${(L.bytes / 1024).toFixed(0)} KB sent, waiting for the station…`; } };
-      rec.start(250); L.t0 = Date.now(); };
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-      if (m.type === 'status' && m.state === 'live') { clearTimeout(L.wd); setMode('live', window.DW_LR.demo ? 'SIM LIVE — nothing is broadcasting' : 'Live from this browser'); clearInterval(L.timer); L.timer = setInterval(tick, 500); toast(window.DW_LR.demo ? 'SIM LIVE (demo) — nothing is sent' : 'You are LIVE'); }
-      else if (m.type === 'error') { setMode('error', 'Server said: ' + m.detail); stopRec(); } };
-    ws.onclose = ev => { stopRec(); clearInterval(L.timer); clearTimeout(L.wd); clearInterval(L.wd2); L.ws = null;
+    const ws = window.DW_LR.socket('/ws/live-source?mime=' + encodeURIComponent(choice.mime || 'audio/webm')); ws.binaryType = 'arraybuffer';
+    L.ws = ws; L.bytes = 0; L.audioBytes = 0; L.choice = choice; L.lastData = Date.now(); L.t0 = Date.now();
+    let opened = false; clearTimeout(L.wd); clearInterval(L.wd2); clearTimeout(L.fb);
+    L.wd = setTimeout(() => { if (S.mode === 'connecting') { setMode('error', opened ? `Connected but the station never confirmed (${(L.bytes / 1024).toFixed(0)} KB sent). Try again.` : 'Could not reach the live line in 12 s. Check your connection and sign-in, then try again.'); stopEnc(); try { ws.close(); } catch (e) {} } }, 12000);
+    ws.onopen = async () => {
+      opened = true; L.sentAt = Date.now(); $('#oaStateSub').textContent = 'Line open — starting the encoder…';
+      L.wd2 = setInterval(() => { if (S.mode === 'live' && Date.now() - L.lastData > 6000) { setMode('error', 'Audio stopped flowing from this browser (screen locked or audio asleep?). Press GO LIVE again.'); stopEnc(); try { ws.close(); } catch (e) {} } }, 2000);
+      try { if (choice.kind === 'ogg') await startOgg(ws); else startRecorder(ws, choice.mime); }
+      catch (e) { return fallbackEncoder('encoder failed: ' + (e && e.message || e)); }
+      // nothing encoded in 6 s → this encoder is broken here; try the next one
+      L.fb = setTimeout(() => { if (L.ws === ws && S.mode === 'connecting' && !L.audioBytes) fallbackEncoder('no audio from ' + choice.kind); }, 6000);
+    };
+    ws.onmessage = e => { let m; try { m = JSON.parse(typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data)); } catch (x) { return; }
+      if (m.type === 'status' && m.state === 'live') { clearTimeout(L.wd); clearTimeout(L.fb); setMode('live', window.DW_LR.demo ? 'SIM LIVE — nothing is broadcasting' : 'Live from this browser'); clearInterval(L.timer); L.timer = setInterval(tick, 500); toast(window.DW_LR.demo ? 'SIM LIVE (demo) — nothing is sent' : 'You are LIVE'); }
+      else if (m.type === 'error') { setMode('error', 'Server said: ' + m.detail); stopEnc(); } };
+    ws.onclose = ev => { const wasCurrent = L.ws === ws; stopEnc(); clearInterval(L.timer); clearTimeout(L.wd); clearInterval(L.wd2); clearTimeout(L.fb); if (wasCurrent) L.ws = null;
+      if (!wasCurrent) return;                                   // closed on purpose to retry with another encoder
+      if (L.switching) return;
       if (S.mode === 'live') setMode('idle', 'Live ended — AutoDJ is back');
-      else if (!opened) setMode('error', 'Browser GO LIVE is not switched on at the station yet (live relay missing). Use “Mac app” (see SERVER-PACKAGE.md: live relay).');
+      else if (!opened) signedIn().then(ok => ok ? setMode('error', 'Could not open the live line (connection blocked or dropped). Check your connection and try again.') : askSignIn());
       else if (S.mode !== 'error') setMode('idle', 'Live line closed'); };
+  }
+  function fallbackEncoder(why) {
+    const next = L.plan.find(c => !L.tried.includes(c.kind + ':' + c.mime));
+    console.warn('GO LIVE:', why, next ? '→ trying ' + next.kind : '→ no other encoder');
+    stopEnc(); const old = L.ws; L.ws = null; clearTimeout(L.fb); clearTimeout(L.wd); clearInterval(L.wd2);
+    if (!next) { try { old && old.close(); } catch (e) {} return setMode('error', 'This browser opened the line but sent no audio (' + why + '). Try again, or use Chrome.'); }
+    L.switching = true; try { old && old.close(); } catch (e) {}
+    setTimeout(() => { L.switching = false; connectLive(next); }, 400);
   }
   function tick() { const s = (Date.now() - L.t0) / 1000; $('#oaTimer').textContent = mmss(s); $('#oaStateSub').textContent = (window.DW_LR.demo ? `SIM LIVE · ${(L.bytes / 1024 / 1024).toFixed(1)} MB encoded locally, nothing sent` : `Live from this browser · ${(L.bytes / 1024 / 1024).toFixed(1)} MB sent`); }
   function stopRec() { try { L.rec && L.rec.state !== 'inactive' && L.rec.stop(); } catch (e) {} L.rec = null; }
   async function endLive() {
     if (S.src === 'mac') return macCmd('golive.stop');
-    stopRec(); setTimeout(() => { try { L.ws && L.ws.close(1000, 'end'); } catch (e) {} }, 300); setMode('idle', 'Live ended — AutoDJ is back'); $('#oaTimer').textContent = '0:00';
+    stopEnc(); setTimeout(() => { try { L.ws && L.ws.close(1000, 'end'); } catch (e) {} }, 300); setMode('idle', 'Live ended — AutoDJ is back'); $('#oaTimer').textContent = '0:00';
   }
   $('#oaGo').onclick = goLive;
   // Mac app remote (existing server endpoints: /api/remote/state, /api/studio/cmd)
