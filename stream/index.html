@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <script>try{var u=localStorage.getItem("jlr.ui.size");if(u==="compact"||(!u&&innerWidth>900&&innerWidth<1900&&/Macintosh|Windows|Linux/.test(navigator.userAgent)&&!/Mobile/.test(navigator.userAgent)))document.documentElement.classList.add("ui-compact")}catch(e){}</script>
 <link rel="stylesheet" href="css/lrl-core.css?v=lrl3">
+<link rel="stylesheet" href="css/podcast.css?v=20261203-pod1">
 <style id="bx-css">
 .bx-panel{display:flex;flex-direction:column;gap:.5rem;margin:.75rem 0}
 .bx-panel[hidden]{display:none}
@@ -57,6 +58,7 @@
     <button type="button" class="nav-close" id="navClose" aria-label="Close menu">✕ Close</button>
     <div class="grp silk">STATION</div>
     <a href="#onair" data-p="onair" class="nav-onair"><i class="led"></i>On Air Studio</a>
+    <a href="#onair" class="subnav" data-podgo="1"><i class="led"></i>↳ Podcast Mode</a>
     <a href="#library" data-p="library"><i class="led"></i>Library</a>
     <a href="#live" data-p="live"><i class="led"></i>Live Control</a>
     <a href="#schedule" data-p="schedule"><i class="led"></i>Schedule</a>
@@ -87,7 +89,7 @@
 
     <!-- ON AIR STUDIO: Go Live + Voice FX + Sound FX -->
     <section class="page" id="p-onair">
-      <div class="ph"><h1>ON AIR STUDIO</h1><span class="simtag" data-lr-demo>DEMO · SIMULATED</span><span class="sp"></span><button class="cap amber lit" id="oaArm" title="Browsers need one tap before audio can start">🔊 Arm audio</button></div>
+      <div class="ph"><h1>ON AIR STUDIO</h1><span class="simtag" data-lr-demo>DEMO · SIMULATED</span><div class="seg oa-tabs" id="oaTabs" role="tablist" aria-label="On Air Studio tabs"><button type="button" class="cap lit" role="tab" data-oatab="studio" aria-selected="true">Studio</button><button type="button" class="cap" role="tab" data-oatab="podcast" aria-selected="false">Podcast Mode</button></div><span class="sp"></span><button class="cap amber lit" id="oaArm" title="Browsers need one tap before audio can start">🔊 Arm audio</button></div>
       <div class="oa-grid">
         <div class="box plate oa-golive"><h3><i class="led" id="oaLiveLed"></i>GO LIVE<span style="flex:1"></span><span class="seg" id="oaSrc"><button class="cap" data-src="browser">This browser</button><button class="cap" data-src="mac">Mac app</button></span></h3>
           <div class="oa-go-row">
@@ -324,6 +326,99 @@
             <button class="cap" id="oaPrev" aria-label="Previous page">◀</button><span class="digits glow-a" id="oaPage" style="font-size:12px">PAGE 1/3</span><button class="cap" id="oaNext" aria-label="Next page">▶</button></h3>
           <div class="oa-sfx-body"><div class="oa-pads" id="oaPads"></div>
             <div class="oa-strip"><div class="oa-fader" id="oaFSfx" tabindex="0" role="slider" aria-label="FX VOL" aria-valuemin="0" aria-valuemax="100"><div class="silk">FX VOL</div><div class="slot"><i class="scale"></i><div class="cap-k"></div></div><div class="fv digits">0.0</div></div><div class="oa-ac"><button class="cap red" id="oaSfxAir">Air</button><button class="cap" id="oaSfxCue">Cue</button></div><button class="cap red lit oa-stop" id="oaStop">■ STOP</button></div></div>
+        </div>
+      </div>
+      <!-- PODCAST MODE tab (stream/lr/podcast.js + stream/css/podcast.css) -->
+      <div class="pod-pane" id="podPane" role="tabpanel" aria-label="Podcast Mode">
+        <div class="pod-top">
+          <div class="box plate pod-rec"><h3><i class="led red" id="podRecLed"></i>SESSION RECORDER<span style="flex:1"></span><span class="digits glow-r" id="podRecState">STANDBY</span></h3>
+            <div class="lcd pod-lcd"><canvas id="podWave"></canvas>
+              <div class="pod-lcd-top"><span class="silk glow-c">PODCAST MIX</span><span class="digits glow-c" id="podMixV">-∞</span></div>
+              <div class="pod-lcd-time digits" id="podRecT">00:00:00</div></div>
+            <div class="pod-rec-row">
+              <label class="pod-sess"><span class="silk">SESSION NAME</span><input class="input" id="podSess" maxlength="60" placeholder="Jet Life Podcast" autocomplete="off"></label>
+              <button type="button" class="pod-recbtn" id="podRec"><span class="dot"></span><span class="t">● RECORD</span></button>
+            </div>
+            <div class="pod-rec-row pod-dl-row"><audio id="podPlay" controls preload="none" hidden></audio>
+              <button type="button" class="cap cyan lit" id="podDl" hidden>⤓ WEBM</button><button type="button" class="cap" id="podWav" hidden>⤓ WAV</button>
+              <span style="flex:1"></span><span class="silk">FORMAT</span><span class="sub2" id="podRecFmt">auto</span></div>
+          </div>
+
+          <div class="box plate pod-fix"><h3><i class="led" id="podFixLed"></i>AUTO-FIX<span style="flex:1"></span><span class="silk">FIXES <b class="digits glow-a" id="podFixN">0</b></span></h3>
+            <div class="pod-fix-row">
+              <button class="sn-switch" id="podAuto" type="button" role="switch" aria-checked="true" aria-label="Auto-fix on or off">
+                <span class="sn-plate"><span class="sn-lbl on">ON</span><span class="sn-lbl off">OFF</span><span class="sn-rocker"><i></i></span></span>
+                <span class="sn-cap">AUTO-FIX</span></button>
+              <div class="lcd pod-log" id="podLog" role="log" aria-live="polite"></div>
+            </div>
+            <div class="sub2 pod-fix-note">Watches for audio engine asleep, stalled audio, mic unplugged, silence, clipping (backs the gain off) and the stream connection lagging or dropping.</div>
+          </div>
+        </div>
+
+        <div class="box plate pod-setup"><h3><i class="led on blue"></i>MIC SETUP<span style="flex:1"></span><span class="silk">STANDARD → PRO</span></h3>
+          <div class="pod-presets" id="podPresets"></div>
+          <div class="pod-chain" id="podChain"></div>
+          <div class="sub2 pod-note" id="podNote"></div>
+          <div class="pod-dev-row">
+            <label class="pod-dev"><span class="silk">MAIN INPUT</span><select class="input" id="podDev" aria-label="Main input device"></select></label>
+            <button type="button" class="cap" id="podRefresh" title="Re-scan inputs">⟳</button>
+            <button type="button" class="cap cyan lit" id="podPermit">Allow mic access</button>
+            <span class="sub2" id="podPerm">Tap to let the browser show your mic names.</span>
+            <span style="flex:1"></span>
+            <span class="silk">HOSTS</span><span class="seg" id="podHosts"><button type="button" class="cap" data-hosts="1">1</button><button type="button" class="cap lit" data-hosts="2">2</button><button type="button" class="cap" data-hosts="3">3</button><button type="button" class="cap" data-hosts="4">4</button></span>
+          </div>
+          <div class="pod-info lcd">
+            <div><span class="silk">ENGINE RATE</span><b class="digits glow-c" id="podSr">—</b></div>
+            <div><span class="silk">INPUT RATE</span><b class="digits glow-c" id="podInSr">—</b></div>
+            <div><span class="silk">INPUT CH</span><b class="digits glow-c" id="podInCh">—</b></div>
+            <div><span class="silk">LATENCY</span><b class="digits glow-c" id="podLat">—</b></div>
+            <div><span class="silk">TO STREAM</span><b class="digits glow-g" id="podAir">READY · via GO LIVE</b></div>
+          </div>
+          <div class="pod-ios sub2" id="podIos" hidden>iPhone / iPad: the browser usually offers one input at a time, gives stereo at most from an interface, and records as M4A. Keep the screen on while recording or live.</div>
+        </div>
+
+        <div class="box plate pod-chans"><h3><i class="led on"></i>HOST CHANNELS<span style="flex:1"></span>
+            <button type="button" class="cap" id="podMon" aria-pressed="false" title="Hear the podcast mix in your headphones">🎧 Monitor</button>
+            <button type="button" class="cap red lit" id="podToAir" aria-pressed="true" title="Send the podcast mix to the studio AIR bus (goes out with GO LIVE)">To stream</button>
+            <button type="button" class="cap red" id="podGoLive" title="Same GO LIVE as the Studio tab">● GO LIVE</button></h3>
+          <div class="pod-strips">
+            <div class="pod-strip" id="podCh0"><div class="pod-strip-h"><span class="engr">HOST 1</span><button type="button" class="cap" data-chon>Mic off</button></div>
+              <div class="pod-strip-b"><div class="pod-meter"><canvas id="podM0"></canvas><span class="digits" id="podMv0">-∞</span></div>
+                <div class="pod-ctl">
+                  <label class="silk">INPUT<select class="input" id="podChDev0" aria-label="Host 1 input device"></select></label>
+                  <label class="silk">CHANNEL<select class="input" data-input aria-label="Host 1 input channel"><option value="0">IN 1</option><option value="1">IN 2</option><option value="2">IN 3</option><option value="3">IN 4</option></select></label>
+                  <label class="silk">MIC TYPE<select class="input" data-preset aria-label="Host 1 mic preset"><option value="builtin">Built-in mic</option><option value="usb">USB mic</option><option value="dynamic">Dynamic XLR</option><option value="condenser">Condenser</option><option value="interface">Multi-mic interface</option></select></label>
+                  <label class="silk pod-trim">GAIN TRIM <b class="digits glow-a" data-trimv>0 dB</b><input type="range" data-trim min="-18" max="18" step="1" value="0" aria-label="Host 1 gain trim"></label>
+                  <div class="pod-ms"><button type="button" class="cap red" data-mute>Mute</button><button type="button" class="cap amber" data-solo title="Solo: hear only this host in the headphones">Solo</button><span class="silk pod-grc">GR <b class="digits" id="podGr0">0</b></span></div>
+                </div></div></div>
+            <div class="pod-strip" id="podCh1"><div class="pod-strip-h"><span class="engr">HOST 2</span><button type="button" class="cap" data-chon>Mic off</button></div>
+              <div class="pod-strip-b"><div class="pod-meter"><canvas id="podM1"></canvas><span class="digits" id="podMv1">-∞</span></div>
+                <div class="pod-ctl">
+                  <label class="silk">INPUT<select class="input" id="podChDev1" aria-label="Host 2 input device"></select></label>
+                  <label class="silk">CHANNEL<select class="input" data-input aria-label="Host 2 input channel"><option value="0">IN 1</option><option value="1">IN 2</option><option value="2">IN 3</option><option value="3">IN 4</option></select></label>
+                  <label class="silk">MIC TYPE<select class="input" data-preset aria-label="Host 2 mic preset"><option value="builtin">Built-in mic</option><option value="usb">USB mic</option><option value="dynamic">Dynamic XLR</option><option value="condenser">Condenser</option><option value="interface">Multi-mic interface</option></select></label>
+                  <label class="silk pod-trim">GAIN TRIM <b class="digits glow-a" data-trimv>0 dB</b><input type="range" data-trim min="-18" max="18" step="1" value="0" aria-label="Host 2 gain trim"></label>
+                  <div class="pod-ms"><button type="button" class="cap red" data-mute>Mute</button><button type="button" class="cap amber" data-solo title="Solo: hear only this host in the headphones">Solo</button><span class="silk pod-grc">GR <b class="digits" id="podGr1">0</b></span></div>
+                </div></div></div>
+            <div class="pod-strip" id="podCh2"><div class="pod-strip-h"><span class="engr">HOST 3</span><button type="button" class="cap" data-chon>Mic off</button></div>
+              <div class="pod-strip-b"><div class="pod-meter"><canvas id="podM2"></canvas><span class="digits" id="podMv2">-∞</span></div>
+                <div class="pod-ctl">
+                  <label class="silk">INPUT<select class="input" id="podChDev2" aria-label="Host 3 input device"></select></label>
+                  <label class="silk">CHANNEL<select class="input" data-input aria-label="Host 3 input channel"><option value="0">IN 1</option><option value="1">IN 2</option><option value="2">IN 3</option><option value="3">IN 4</option></select></label>
+                  <label class="silk">MIC TYPE<select class="input" data-preset aria-label="Host 3 mic preset"><option value="builtin">Built-in mic</option><option value="usb">USB mic</option><option value="dynamic">Dynamic XLR</option><option value="condenser">Condenser</option><option value="interface">Multi-mic interface</option></select></label>
+                  <label class="silk pod-trim">GAIN TRIM <b class="digits glow-a" data-trimv>0 dB</b><input type="range" data-trim min="-18" max="18" step="1" value="0" aria-label="Host 3 gain trim"></label>
+                  <div class="pod-ms"><button type="button" class="cap red" data-mute>Mute</button><button type="button" class="cap amber" data-solo title="Solo: hear only this host in the headphones">Solo</button><span class="silk pod-grc">GR <b class="digits" id="podGr2">0</b></span></div>
+                </div></div></div>
+            <div class="pod-strip" id="podCh3"><div class="pod-strip-h"><span class="engr">HOST 4</span><button type="button" class="cap" data-chon>Mic off</button></div>
+              <div class="pod-strip-b"><div class="pod-meter"><canvas id="podM3"></canvas><span class="digits" id="podMv3">-∞</span></div>
+                <div class="pod-ctl">
+                  <label class="silk">INPUT<select class="input" id="podChDev3" aria-label="Host 4 input device"></select></label>
+                  <label class="silk">CHANNEL<select class="input" data-input aria-label="Host 4 input channel"><option value="0">IN 1</option><option value="1">IN 2</option><option value="2">IN 3</option><option value="3">IN 4</option></select></label>
+                  <label class="silk">MIC TYPE<select class="input" data-preset aria-label="Host 4 mic preset"><option value="builtin">Built-in mic</option><option value="usb">USB mic</option><option value="dynamic">Dynamic XLR</option><option value="condenser">Condenser</option><option value="interface">Multi-mic interface</option></select></label>
+                  <label class="silk pod-trim">GAIN TRIM <b class="digits glow-a" data-trimv>0 dB</b><input type="range" data-trim min="-18" max="18" step="1" value="0" aria-label="Host 4 gain trim"></label>
+                  <div class="pod-ms"><button type="button" class="cap red" data-mute>Mute</button><button type="button" class="cap amber" data-solo title="Solo: hear only this host in the headphones">Solo</button><span class="silk pod-grc">GR <b class="digits" id="podGr3">0</b></span></div>
+                </div></div></div>
+          </div>
         </div>
       </div>
     </section>
@@ -605,6 +700,7 @@
 <script src="lr/bridge.js?v=lrl4"></script>
 <script src="lr/app.js?v=lrl4"></script>
 <script src="lr/onair.js?v=lrl3"></script>
+<script src="lr/podcast.js?v=20261203-pod1"></script>
 <script src="lr/schedule-edit.js?v=lrl3"></script>
 <script src="lr/videos.js?v=lrl3"></script>
 <script src="lr/boss-room.js?v=lrl3"></script>
