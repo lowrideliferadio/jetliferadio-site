@@ -121,7 +121,7 @@
   function render() {
     const st = S.state, n = st.now.now || {};
     $('#npTitle').textContent = n.title || '—'; $('#npArtist').textContent = n.artist || ''; $('#npSrc').textContent = st.now.live ? 'LIVE' : (st.show ? 'SHOW · ' + st.show.name : 'AUTO DJ');
-    $('#npArt').style.backgroundImage = n.art ? `url(${n.art})` : ''; renderLis();
+    $('#npArt').style.backgroundImage = n.art ? `url(${window.DW_LR.abs(n.art)})` : ''; renderLis();
     $('#sAir').className = 'pill ' + (st.air.mode === 'off' ? 'bad' : st.air.mode === 'safe' ? 'warn' : 'ok'); $('#sAir').textContent = 'AIR · ' + st.air.mode.toUpperCase();
     $('#sLive').className = 'pill ' + (st.air.live_connected ? 'ok' : ''); $('#restoreBtn').hidden = st.air.mode === 'normal';
     renderStudio(); renderSet(); renderRot();

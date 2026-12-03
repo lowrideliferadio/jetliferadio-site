@@ -29,7 +29,7 @@ let LIVE_ART_KEY = '';
 function trackArtUrl(d) {
   const n = d?.now || {};
   if (n.art) {
-    const b = n.art;
+    const b = window.DW_LR ? window.DW_LR.abs(n.art) : n.art;
     return b + (b.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent([n.title || '', n.artist || '', String(n.duration || '')].join('|'));
   }
   return STATION_ART;
@@ -216,7 +216,7 @@ async function loadLib(opts) {
         : 'No tracks in this view.'}</td></tr>`
     : '';
   $('#tracks').innerHTML = `<tr><th><input type="checkbox" id="tagChkAll" title="Select all"></th><th></th><th>Title / Artist</th>${hostTh}<th class="lib-qacts">Queue</th><th>Type</th><th>Length</th><th>Loudness</th><th>BPM</th><th>Plays</th><th>Added</th></tr>` +
-    rows.map((r, i) => `<tr data-id="${r.id}" class="${SEL === r.id ? 'sel' : ''}"><td><input type="checkbox" class="tag-chk" data-id="${r.id}" aria-label="Select ${esc(r.title)}"></td><td><img class="art" src="${r.art || window.DW_LR.art(r.id)}" alt="${esc(r.title || 'Album art')}" loading="lazy"></td><td><div class="ttl">${esc(r.title)}</div><div class="sub2">${esc(r.artist)}</div></td>${LIBF.hosts ? `<td><span class="tag" style="background:#0B1220;color:#7EC8E3;border:1px solid #7EC8E3">${esc(r.host || 'Host')}</span></td>` : ''}
+    rows.map((r, i) => `<tr data-id="${r.id}" class="${SEL === r.id ? 'sel' : ''}"><td><input type="checkbox" class="tag-chk" data-id="${r.id}" aria-label="Select ${esc(r.title)}"></td><td><img class="art" src="${r.art ? window.DW_LR.abs(r.art) : window.DW_LR.art(r.id)}" alt="${esc(r.title || 'Album art')}" loading="lazy"></td><td><div class="ttl">${esc(r.title)}</div><div class="sub2">${esc(r.artist)}</div></td>${LIBF.hosts ? `<td><span class="tag" style="background:#0B1220;color:#7EC8E3;border:1px solid #7EC8E3">${esc(r.host || 'Host')}</span></td>` : ''}
       <td class="lib-qacts"><button type="button" class="lib-qbtn" data-act="next" data-id="${r.id}" title="Play next" aria-label="Play next: ${esc(r.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 5.5v13l9.5-6.5L5 5.5zm11 0h3v13h-3z"/></svg></button><button type="button" class="lib-qbtn" data-act="end" data-id="${r.id}" title="Add to queue" aria-label="Add to queue: ${esc(r.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6h10v2H4V6zm0 5h10v2H4v-2zm0 5h7v2H4v-2zm11-1h3v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg></button></td>
       <td><span class="tag t-${r.type}">${TYPES[r.type] || r.type || ''}</span></td><td class="num">${fmt(r.duration)}</td><td class="sub2">${r.lufs != null ? r.lufs.toFixed(1) + ' LUFS · ' + (r.gain_db >= 0 ? '+' : '') + r.gain_db.toFixed(1) + ' dB' : '—'}</td>
       <td class="sub2">${r.bpm ? r.bpm.toFixed(0) : '—'}</td><td class="sub2">${r.plays || 0}</td><td class="sub2">${new Date(r.added_at * 1000).toLocaleDateString()}</td></tr>`).join('') + emptyRow;

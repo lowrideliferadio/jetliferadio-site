@@ -94,7 +94,9 @@
   window.ETB_API = api;
   /* track art: the station serves /api/art/:id; the demo has one placeholder cover */
   const art = (id) => demo ? 'assets/art-station.jpg' : BASE + '/art/' + id;
-  window.DW_LR = { demo, base: BASE, socket, remote, api, art };
+  /* server-relative asset paths (/api/art/12, /media/...) -> the station origin; anything else unchanged */
+  const abs = (u) => (!demo && typeof u === 'string' && /^\/(api|media)\//.test(u)) ? remote(u) : u;
+  window.DW_LR = { demo, base: BASE, socket, remote, api, art, abs };
   if (demo) document.documentElement.classList.add('lr-demo');
 
 })();
