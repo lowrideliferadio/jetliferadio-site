@@ -33,105 +33,88 @@
      tap: mediaSrc → gain → analysers → destination. Zero EQ, compressor, or waveshaper.
      At 100% and below, gain is just volume. Boost past 100% is the same gain node, up to 5×.
 
-     iOS Safari / WebKit: analyser bins stay at 0 (decks show WAITING FOR SIGNAL, flat EQ)
-     while audio still plays through the element / MediaSession when any of these happen:
-       • crossOrigin is set after src (the first fetch is not a CORS request, graph is tainted)
-       • the element is a detached new Audio() never inserted in the document
-       • createMediaElementSource runs while AudioContext is still suspended, or after play()
-       • the context is suspended after a tab hide / BFCache restore
-     Hook the graph only after resume(), keep the element in the DOM, set CORS before src,
-     and retap onto a fresh element if bins stay silent while playback is alive. */
-  let au = new Audio();
+     iOS Safari: au.play() MUST be called synchronously in the user tap (deck, mini-player,
+     or lock-screen MediaSession). Do not await AudioContext.resume() (or anything else)
+     before play() — that drops the gesture and play() is rejected, so nothing is audible.
+     resume() still runs in the same tick, but is not awaited. createMediaElementSource is
+     created once only, and only after the context is running; if it is not running within
+     ~1s, leave the element un-routed so speakers still work and use the fallback meter.
+     Never swap the element while playing. crossOrigin is set once, before any src. */
+  const au = new Audio();
+  au.crossOrigin = 'anonymous';
+  au.preload = 'none';
+  au.playsInline = true;
+  au.setAttribute('playsinline', '');
+  au.setAttribute('webkit-playsinline', '');
+  au.setAttribute('crossorigin', 'anonymous');
   window.ETB_AUDIO = au;
-  let ac = null, mediaSrc = null, an = null, anv = null, gain = null, meter = null, freq = null, wave = null, vfreq = null, vwave = null, hookedEl = null;
-  const AUDIBLE_PATH = 'mediaSrc→gain→anv→an→meter→destination';
-  function mountEl(el) {
-    el.crossOrigin = 'anonymous';
-    el.preload = 'none';
-    el.playsInline = true;
-    el.setAttribute('playsinline', '');
-    el.setAttribute('webkit-playsinline', '');
-    el.setAttribute('crossorigin', 'anonymous');
-    if (!el.isConnected) {
-      el.setAttribute('aria-hidden', 'true');
-      el.controls = false;
-      el.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0;overflow:hidden;';
-      (document.body || document.documentElement).appendChild(el);
-    }
+  if (!au.isConnected) {
+    au.setAttribute('aria-hidden', 'true');
+    au.controls = false;
+    au.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0;overflow:hidden;';
+    (document.body || document.documentElement).appendChild(au);
   }
-  mountEl(au);
+  let ac = null, mediaSrc = null, an = null, anv = null, gain = null, meter = null, freq = null, wave = null, vfreq = null, vwave = null;
+  let routed = false, nativeOnly = false, hookTimer = 0;
+  const PATH_GRAPH = 'mediaSrc→gain→anv→an→meter→destination';
+  const PATH_ELEM = 'element';
+  let AUDIBLE_PATH = PATH_ELEM;
   function makeAC() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     return new Ctx();   // bare context, like the original player. No sampleRate option and no latency hint, so iOS can keep the phone's Bluetooth route.
   }
-  function watchAC() {
-    if (!ac || ac._etbWatch) return;
-    ac._etbWatch = true;
-    ac.addEventListener('statechange', () => { if (P.want && ac.state !== 'running') resumeAC(); });
-  }
   function resumeAC() {
-    if (!ac) return Promise.resolve();
-    if (ac.state === 'running') return Promise.resolve();
-    return ac.resume().catch(() => {});
+    if (!ac) return;
+    if (ac.state !== 'running') ac.resume().catch(() => {});
   }
-  // Resume first (same user-gesture as play), then createMediaElementSource, then set src.
-  async function graph() {
-    mountEl(au);
-    if (au.crossOrigin !== 'anonymous') au.crossOrigin = 'anonymous';
-    if (!ac) { ac = makeAC(); watchAC(); }
-    await resumeAC();
-    if (mediaSrc && hookedEl === au) return;
-    // createMediaElementSource can be called only once per element and mutes element output.
-    // If setup fails after the source is created, keep a dry path to the speakers so audio still plays.
+  function hookGraph() {
+    if (routed || mediaSrc || nativeOnly) return;
+    if (!ac || ac.state !== 'running') return;
     try {
       mediaSrc = ac.createMediaElementSource(au);
-      hookedEl = au;
+      routed = true;
     } catch (_) {
       mediaSrc = null;
-      hookedEl = null;
       return;
     }
     try {
       gain = ac.createGain();
-      // Fast attack / short release so spectrum, VU and EQ bars sit on the kick, not behind it.
       an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.32;
       anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.16; anv.minDecibels = -85; anv.maxDecibels = -18;
       meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;
       mediaSrc.connect(gain); gain.connect(anv); anv.connect(an); an.connect(meter); meter.connect(ac.destination);
       freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
+      AUDIBLE_PATH = PATH_GRAPH;
       st.sr = ac.sampleRate; applyVol();
     } catch (_) {
       an = anv = meter = gain = null; freq = wave = vfreq = vwave = null;
       try { mediaSrc.connect(ac.destination); } catch (e2) {}
+      AUDIBLE_PATH = PATH_GRAPH;
       try { applyVol(); } catch (e2) {}
     }
   }
-  async function retapGraph() {
-    if (st._retapping) return;
-    st._retapping = true;
-    const keep = P.want;
-    try {
-      try { au.pause(); } catch (_) {}
-      try { if (mediaSrc) mediaSrc.disconnect(); } catch (_) {}
-      mediaSrc = an = anv = meter = gain = null;
-      freq = wave = vfreq = vwave = null;
-      hookedEl = null;
-      const next = new Audio();
-      mountEl(next);
-      au = next;
-      window.ETB_AUDIO = au;
-      bindAu();
-      await graph();
-      applyVol();
-      if (keep) {
-        P.starting = false;
-        P.inflight = null;
-        await startSrc(true);
-      }
-    } catch (_) {
-    } finally {
-      st._retapping = false;
-    }
+  function armHook() {
+    if (routed || nativeOnly) return;
+    if (!ac) ac = makeAC();
+    resumeAC();
+    hookGraph();
+    if (routed || hookTimer) return;
+    const t0 = performance.now();
+    const tick = () => {
+      hookTimer = 0;
+      if (routed || nativeOnly) return;
+      if (ac && ac.state === 'running') { hookGraph(); return; }
+      if (performance.now() - t0 >= 1000) { nativeOnly = true; AUDIBLE_PATH = PATH_ELEM; return; }
+      resumeAC();
+      hookTimer = setTimeout(tick, 50);
+    };
+    hookTimer = setTimeout(tick, 50);
+  }
+  function tryHookFromGesture() {
+    if (!P.want) return;
+    if (!ac && !nativeOnly) ac = makeAC();
+    resumeAC();
+    if (ac && ac.state === 'running') { nativeOnly = false; hookGraph(); }
   }
   function applyEQ() { /* Stack EQ is display-only. It never enters the audible path. */ }
   function paintVol() {
@@ -155,7 +138,7 @@
   };
   window.ETB_METER = {
     snapshot() {
-      const out = {vol: st.vol, muted: !!st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st), peak: 0, rms: 0, hasGraph: !!ac, sampleRate: ac ? ac.sampleRate : 0, eqPreset: st.eqPreset || 'FLAT', eqInPath: false, limInPath: false, clipInPath: false, path: AUDIBLE_PATH, acState: ac ? ac.state : 'none', inDom: !!(au && au.isConnected), crossOrigin: au ? au.crossOrigin : '', silentFor: st.silentFor || 0, hooked: !!mediaSrc};
+      const out = {vol: st.vol, muted: !!st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st), peak: 0, rms: 0, hasGraph: !!ac, sampleRate: ac ? ac.sampleRate : 0, eqPreset: st.eqPreset || 'FLAT', eqInPath: false, limInPath: false, clipInPath: false, path: AUDIBLE_PATH, acState: ac ? ac.state : 'none', inDom: !!(au && au.isConnected), crossOrigin: au ? au.crossOrigin : '', silentFor: st.silentFor || 0, hooked: !!mediaSrc, routed: !!routed, nativeOnly: !!nativeOnly};
       const node = meter || an; if (!node) return out;
       let buf;
       if (node.getFloatTimeDomainData) { buf = new Float32Array(node.fftSize); node.getFloatTimeDomainData(buf); }
@@ -171,11 +154,10 @@
       return {sr: ac.sampleRate, bass: band(60, 200), mid: band(500, 2000), high: band(8000, 16000), air: band(12000, 18000)};
     },
     diag() {
-      return {ac: ac ? ac.state : 'none', hooked: !!mediaSrc, inDom: !!(au && au.isConnected), crossOrigin: au && au.crossOrigin, src: (au && (au.currentSrc || au.src) || '').slice(0, 160), paused: !!(au && au.paused), playing: !!st.playing, muted: !!st.muted, real: !!st.real, rawMax: st.rawMax || 0, silentFor: +(st.silentFor || 0).toFixed(2), beat: +(st.beat || 0).toFixed(3), path: AUDIBLE_PATH};
+      return {ac: ac ? ac.state : 'none', hooked: !!mediaSrc, routed: !!routed, nativeOnly: !!nativeOnly, inDom: !!(au && au.isConnected), crossOrigin: au && au.crossOrigin, src: (au && (au.currentSrc || au.src) || '').slice(0, 160), paused: !!(au && au.paused), currentTime: au ? au.currentTime : 0, playing: !!st.playing, muted: !!st.muted, real: !!st.real, rawMax: st.rawMax || 0, silentFor: +(st.silentFor || 0).toFixed(2), beat: +(st.beat || 0).toFixed(3), path: AUDIBLE_PATH};
     }
   };
-  /* One persistent <audio> element (replaced only if the analyser stays silent while audio plays).
-     Never replace src while a session is alive.
+  /* One persistent <audio> element. Never replace it, and never replace src while a session is alive.
      Reconnect only on a real au.error, or if we want to play and the element is paused after play() failed.
      Do not flip MP3/AAC. Do not treat a frozen currentTime as a stall (iOS live Icecast often does not advance it). */
   const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []).filter(Boolean);
@@ -197,8 +179,7 @@
       return Promise.resolve(au.play()).catch(e => { if (e && e.name === 'AbortError') return; throw e; });
     }
     P.starting = true; markProgress();
-    au.crossOrigin = 'anonymous';                                    // must be set BEFORE src on iOS Safari
-    au.src = srcUrl(0);                                              // always MP3; never flip to AAC
+    au.src = srcUrl(0);                                              // always MP3; never flip to AAC. crossOrigin was set before any src.
     P.src = 0;
     const done = () => { P.starting = false; P.inflight = null; };
     P.inflight = Promise.resolve(au.play()).then(r => { markProgress(); done(); return r; }, e => { done(); throw e; });
@@ -219,7 +200,7 @@
     const pl = $('.onair-pill>span'); if (pl) pl.textContent = 'SOON';
     setStatus('Test track — the live stream launches soon');
   }
-  async function play() {
+  function play() {
     if (PRE) {
       if (!window.ETB_TEST) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
       // The test track plays through the visible video deck. Do not mark playing until YouTube reports PLAYING.
@@ -229,19 +210,19 @@
       return;
     }
     P.want = true;
-    await graph();                                                   // resume + hook BEFORE src/play, in this tap
+    if (!ac && !nativeOnly) ac = makeAC();
+    resumeAC();                                                      // same tick as play(); do not await
     window.dispatchEvent(new Event('etb:radio-play'));
-    if (P.starting) { sync(); return; }
-    try {
-      if (hasOpenSession() && !au.error) await startSrc(false);
-      else await startSrc(true);
-    } catch (e) {
+    if (P.starting) { armHook(); sync(); return; }
+    const starting = startSrc(hasOpenSession() && !au.error ? false : true);  // au.play() in this tap, no awaits before it
+    armHook();
+    Promise.resolve(starting).catch(e => {
       if (e && e.name === 'AbortError') return;
       if (au.paused) scheduleReconnect('start failed');
-    }
+    });
     sync();
   }
-  function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); if (PRE && window.ETB_TEST) ETB_TEST.pause(); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync(); }
+  function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); clearTimeout(hookTimer); hookTimer = 0; if (PRE && window.ETB_TEST) ETB_TEST.pause(); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync(); }
   function scheduleReconnect(why) {
     if (!P.want || P.starting) return;
     if (why !== 'error' && why !== 'ended' && (isHolding() || (hasOpenSession() && !au.paused))) return;
@@ -260,18 +241,20 @@
     if (PRE && window.ETB_TEST) { if (st.playing) ETB_TEST.next(); else play(); return; }
     if (P.starting) return;
     P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer);
-    graph().then(() => { setStatus('Reconnecting…'); startSrc(true).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); }); sync(); });
+    if (!ac && !nativeOnly) ac = makeAC();
+    resumeAC();
+    setStatus('Reconnecting…');
+    startSrc(true).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); });
+    armHook();
+    sync();
   }
-  function bindAu() {
-    au.addEventListener('playing', () => { st.playing = true; P.tries = 0; markProgress(); setStatus(''); sync(); window.dispatchEvent(new Event('etb:radio-play')); });
-    au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; markProgress(); } });
-    au.addEventListener('progress', () => { if (bufEnd() > P.lastBuf + 0.01 || au.readyState >= 2) markProgress(); });
-    au.addEventListener('loadeddata', markProgress);
-    au.addEventListener('canplay', markProgress);
-    au.addEventListener('error', () => { if (P.want && !P.starting) scheduleReconnect('error'); });
-    au.addEventListener('ended', () => { if (P.want && !P.starting) scheduleReconnect('ended'); });
-  }
-  bindAu();
+  au.addEventListener('playing', () => { st.playing = true; P.tries = 0; markProgress(); setStatus(''); sync(); window.dispatchEvent(new Event('etb:radio-play')); });
+  au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; markProgress(); } });
+  au.addEventListener('progress', () => { if (bufEnd() > P.lastBuf + 0.01 || au.readyState >= 2) markProgress(); });
+  au.addEventListener('loadeddata', markProgress);
+  au.addEventListener('canplay', markProgress);
+  au.addEventListener('error', () => { if (P.want && !P.starting) scheduleReconnect('error'); });
+  au.addEventListener('ended', () => { if (P.want && !P.starting) scheduleReconnect('ended'); });
   addEventListener('etb:video-play', () => { if (PRE && window.ETB_TEST && ETB_TEST.radioHold && ETB_TEST.radioHold()) return; if (P.want || st.playing) stop(); });   // one audio source at a time
   // If we still want playback and the element paused without an error (iOS interrupt), resume play() on the SAME src.
   setInterval(() => {
@@ -288,7 +271,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) onForeground(); });
   addEventListener('pageshow', ev => { onForeground(); if (ev.persisted && P.want) play(); });
   addEventListener('focus', onForeground);
-  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play5' };
+  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play6' };
 
   function setStatus(t) { const e = $('#npStatus'); if (e) { e.textContent = t; e.hidden = !t; } }
   if ('mediaSession' in navigator) {   // lock screen / car head unit / headset buttons
@@ -304,7 +287,7 @@
     ETB_TEST.on('playing', () => { st.playing = true; P.want = true; applyTestNP(); sync(); });
     ETB_TEST.on('stopped', () => { if (!P.want) { st.playing = false; setStatus(''); sync(); } });
   }
-  ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { resumeAC(); }, {passive: true}));   // iOS can suspend/interrupt the context
+  ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { tryHookFromGesture(); }, {passive: true}));   // iOS can suspend/interrupt the context
   function sync() { document.documentElement.classList.toggle('playing', st.playing); document.documentElement.classList.toggle('test-track', !!(PRE && st.playing)); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
 
   // log-spaced 64-band spectrum from the AnalyserNode on the live stream.
@@ -316,8 +299,7 @@
     st.beat = Math.max(0, (st.beat || 0) - dt * 5.5);   // short beat release so the kick pulse does not smear
     if (st.playing && anv) { anv.getByteFrequencyData(vfreq); anv.getByteTimeDomainData(vwave); let mx = 0; for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i]; st.rawMax = mx;
       const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; } else st.silentFor = (st.silentFor || 0) + dt;
-      if (ac && ac.state !== 'running' && !st._resumeTry) { st._resumeTry = 1; ac.resume().catch(() => {}).finally(() => { st._resumeTry = 0; }); }
-      if (ac && ac.state === 'running' && (st.silentFor || 0) > 2.2 && !st._retapTried && !st._retapping) { st._retapTried = 1; retapGraph(); } }
+      if (ac && ac.state !== 'running' && !st._resumeTry) { st._resumeTry = 1; ac.resume().catch(() => {}).finally(() => { st._resumeTry = 0; }); } }
     st.real = !!(st.playing && anv && st.sigAt && performance.now() - st.sigAt < 600);
     if (st.playing && an) {
       an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave);
