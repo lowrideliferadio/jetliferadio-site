@@ -46,6 +46,7 @@
     v.box(14, 104, 600, 6, '#2f9bff', 0.18, true); if (d) v.box(14, 104, 600 * Math.min(1, el / d), 6, '#2f9bff', 1, true);
     v.label(d ? `${mmss(el)} / ${mmss(d)}` : 'LIVE', 746, 108, 14, '#ffb84a', 'right'); v.end(0.85);
     const pb = $('#npBar'); if (pb && d) pb.style.width = Math.min(100, el / d * 100) + '%';
+    const sb = $('#stdeckBar'); if (sb) sb.style.width = d ? (Math.min(100, el / d * 100) + '%') : '0';
     const tm = $('#npTime'); if (tm) tm.textContent = d ? `${mmss(el)} / ${mmss(d)} · ${mmss(Math.max(0, d - el))} left` : '';
   }
 
@@ -117,6 +118,7 @@
   }
   setInterval(() => !$('#app').hidden && !document.hidden && refresh().catch(() => {}), 20000);
 
+  let paintStudioDeck = () => {};
   function renderLis() { const l = S.state.listeners; $('#lisNow').textContent = l.current; $('#lisPeak').textContent = l.peak_today; $('#lisAll').textContent = l.peak_all_time; }
   function render() {
     const st = S.state, n = st.now.now || {};
@@ -124,7 +126,7 @@
     $('#npArt').style.backgroundImage = n.art ? `url(${window.DW_LR.abs(n.art)})` : ''; renderLis();
     $('#sAir').className = 'pill ' + (st.air.mode === 'off' ? 'bad' : st.air.mode === 'safe' ? 'warn' : 'ok'); $('#sAir').textContent = 'AIR · ' + st.air.mode.toUpperCase();
     $('#sLive').className = 'pill ' + (st.air.live_connected ? 'ok' : ''); $('#restoreBtn').hidden = st.air.mode === 'normal';
-    renderStudio(); renderSet(); renderRot();
+    renderStudio(); renderSet(); renderRot(); paintStudioDeck();
   }
   function renderStudio() {
     const s = S.state.studio, box = $('#studioCard'); $('#sStudio').className = 'pill ' + (s.connected ? 'ok' : '');
@@ -522,6 +524,100 @@
       toast('Passkey added'); loadSettings(); } catch (e) { toast('Passkey: ' + e.message, true); } };
   $('#logout').onclick = async () => { await api('/api/auth/logout', {method: 'POST', json: {}}); location.reload(); };
   $('#menuUser').onclick = () => go('set2');
+
+
+  /* ---------------- studio deck size + load MP4 (local only) ---------------- */
+  (function () {
+    const root = $('#studioDeck'), unit = $('#stdeckUnit'), vid = $('#studioDeckVid'), fileIn = $('#deckMp4In');
+    if (!root || !unit || !vid || !fileIn) return;
+    const SIZE_KEY = 'jlr.deck.size', SIZES = ['normal', 'wide', 'big', 'full'];
+    const DB = 'jlr-studio-deck', STORE = 'media', DBKEY = 'mp4';
+    let objUrl = '';
+    function setAR(w, h) {
+      if (!w || !h) { w = 2; h = 1; }
+      unit.style.setProperty('--stdeck-ar', w + ' / ' + h);
+      unit.style.setProperty('--stdeck-ar-w', w);
+      unit.style.setProperty('--stdeck-ar-h', h);
+    }
+    function paintSize(sz) {
+      if (!SIZES.includes(sz)) sz = 'normal';
+      root.dataset.size = sz;
+      document.body.classList.toggle('stdeck-full', sz === 'full');
+      $$('.stdeck-size .seg').forEach(b => b.classList.toggle('on', b.dataset.dsize === sz));
+      $$('.stdeck-exit').forEach(b => { b.hidden = sz !== 'full'; });
+      try { localStorage.setItem(SIZE_KEY, sz); } catch (e) {}
+    }
+    function paintMp4(on, name) {
+      root.classList.toggle('has-mp4', on);
+      vid.hidden = !on;
+      $$('.stdeck-clear').forEach(b => { b.hidden = !on; });
+      const note = on
+        ? 'Using ' + (name || 'your MP4') + ' as the deck on this device. It is not uploaded.'
+        : 'Load a video from this phone or computer to use as the deck. It stays on this device only.';
+      $$('.stdeck-note').forEach(n => { n.textContent = note; });
+    }
+    function dropUrl() { if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = ''; } }
+    function openDb() {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open(DB, 1);
+        r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    }
+    async function saveIdb(blob) {
+      const db = await openDb();
+      await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(blob, DBKEY); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    }
+    async function loadIdb() {
+      const db = await openDb();
+      return new Promise((res, rej) => { const q = db.transaction(STORE, 'readonly').objectStore(STORE).get(DBKEY); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); });
+    }
+    async function delIdb() {
+      const db = await openDb();
+      await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(DBKEY); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    }
+    function useFile(file, persist) {
+      if (!file) return;
+      const ok = /video\/mp4/i.test(file.type) || /\.mp4$/i.test(file.name || '');
+      if (!ok) { toast('Use an MP4 file', true); return; }
+      dropUrl();
+      objUrl = URL.createObjectURL(file);
+      vid.src = objUrl;
+      vid.muted = true; vid.loop = true;
+      vid.setAttribute('playsinline', ''); vid.setAttribute('webkit-playsinline', '');
+      vid.onloadedmetadata = () => { if (vid.videoWidth && vid.videoHeight) setAR(vid.videoWidth, vid.videoHeight); };
+      const play = () => vid.play().catch(() => {});
+      vid.oncanplay = play; play();
+      paintMp4(true, file.name);
+      if (persist !== false) saveIdb(file).catch(() => toast('Loaded for this visit — this browser would not keep it after refresh', true));
+    }
+    function clearMp4() {
+      vid.pause(); vid.removeAttribute('src'); vid.load();
+      dropUrl(); setAR(2, 1); paintMp4(false);
+      delIdb().catch(() => {});
+    }
+    paintStudioDeck = () => {
+      const st = S.state, n = (st && st.now && st.now.now) || {};
+      const art = $('#stdeckArt'), src = $('#stdeckSrc'), title = $('#stdeckTitle'), artist = $('#stdeckArtist');
+      if (title) title.textContent = n.title || '—';
+      if (artist) artist.textContent = n.artist || '';
+      if (src) src.textContent = st && st.now && st.now.live ? 'LIVE' : (st && st.show ? 'SHOW · ' + st.show.name : 'AUTO DJ');
+      if (art) art.style.backgroundImage = n.art ? `url(${window.DW_LR.abs(n.art)})` : '';
+    };
+    let startSize = 'normal';
+    try { startSize = localStorage.getItem(SIZE_KEY) || 'normal'; } catch (e) {}
+    setAR(2, 1); paintSize(startSize);
+    loadIdb().then(blob => { if (blob) useFile(new File([blob], 'deck.mp4', {type: blob.type || 'video/mp4'}), false); }).catch(() => {});
+    document.addEventListener('click', e => {
+      const sz = e.target.closest('[data-dsize]');
+      if (sz && sz.closest('.stdeck-size')) { paintSize(sz.dataset.dsize); return; }
+      if (e.target.closest('.stdeck-exit')) { paintSize('normal'); return; }
+      if (e.target.closest('.stdeck-load')) { fileIn.click(); return; }
+      if (e.target.closest('.stdeck-clear')) { clearMp4(); }
+    });
+    fileIn.onchange = () => { const f = fileIn.files && fileIn.files[0]; fileIn.value = ''; if (f) useFile(f, true); };
+  })();
 
   requestAnimationFrame(drawHead); start();
 })();
