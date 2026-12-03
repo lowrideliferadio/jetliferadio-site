@@ -736,7 +736,7 @@ $('#loginF').onsubmit = async e => { e.preventDefault();
       else $('#loginErr').innerHTML = 'This account uses a passkey — sign in at <a href="studio/">/studio</a>, then come back.';
       return; }
     document.body.classList.remove('need-login'); $('#totp').hidden = true; show(location.hash.slice(1) || 'library'); if (window.mgrAfterLogin) window.mgrAfterLogin();
-  } catch (x) { $('#loginErr').textContent = /429|locked/i.test(x.message) ? 'Too many attempts — wait and try again' : 'Wrong account, password or code'; } };
+  } catch (x) { $('#loginErr').textContent = /429|locked/i.test(x.message) ? 'Too many attempts — wait and try again' : 'Wrong PIN or code'; } };
 
 /* ---------------- STREAM FIX (Live Control) ---------------- */
 const OPN = {rebuffer:'Rebuffer', reconnect:'Reconnect source', restart_autodj:'Restart AutoDJ', restart_icecast:'Restart Icecast', skip:'Skip bad track', safety_on:'Safety loop ON', safety_off:'Safety loop OFF'};

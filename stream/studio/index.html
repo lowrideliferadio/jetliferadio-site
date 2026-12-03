@@ -21,7 +21,7 @@
     <div class="vfd-win"><canvas id="loginVfd" data-w="600" data-h="120"></canvas><i class="glass"></i></div>
     <form id="pwForm" class="lform" autocomplete="on">
       <label>Account<input id="lUser" name="username" autocomplete="username" value="owner" autocapitalize="off" spellcheck="false"></label>
-      <label>Password<input id="lPass" name="password" type="password" autocomplete="current-password" required minlength="8"></label>
+      <label>PIN<input id="lPass" name="password" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" required minlength="6" maxlength="8" placeholder="6–8 digits" enterkeyhint="go"></label>
       <button class="key big blue" type="submit">SIGN IN</button>
       <button class="key ghost" type="button" id="pkBtn">⌁ SIGN IN WITH PASSKEY</button>
     </form>
@@ -31,7 +31,7 @@
       <button class="key ghost" type="button" id="pk2Btn" hidden>⌁ USE PASSKEY INSTEAD</button>
     </form>
     <p id="lMsg" class="lmsg" role="alert"></p>
-    <p class="fine">HTTPS only · sessions are httpOnly + Secure · too many attempts lock the account</p>
+    <p class="fine">HTTPS only · sessions are httpOnly + Secure · 5 wrong PINs lock the account for a while</p>
   </div>
 </section>
 
@@ -339,7 +339,7 @@
 </div>
 <div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast" role="status"></div>
-<script src="../config.js"></script><script src="../lr/demo-core.js?v=lrl3"></script><script src="../lr/mock.js?v=lrl3"></script><script src="../lr/bridge.js?v=lrl3"></script>
-<script src="js/identity.js?v=std2"></script><script src="js/vfd.js?v=std2"></script><script src="js/remote.js?v=std2"></script>
+<script src="../config.js?v=live2"></script><script src="../lr/demo-core.js?v=lrl3"></script><script src="../lr/mock.js?v=lrl3"></script><script src="../lr/bridge.js?v=lrl3"></script>
+<script src="js/identity.js?v=std2"></script><script src="js/vfd.js?v=std2"></script><script src="js/remote.js?v=std3"></script>
 </body>
 </html>

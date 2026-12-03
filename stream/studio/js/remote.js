@@ -70,7 +70,7 @@
       if (r.next === '2fa') { $('#pwForm').hidden = true; $('#totpForm').hidden = !r.methods.includes('totp') && false; $('#lCode').hidden = !r.methods.includes('totp');
         $('#pk2Btn').hidden = !r.methods.includes('passkey'); $('#totpForm').hidden = false; (r.methods.includes('totp') ? $('#lCode') : $('#pk2Btn')).focus(); }
       else start();
-    } catch (err) { $('#lMsg').textContent = err.message === 'sign-in failed' ? 'Wrong account or password.' : err.message; } };
+    } catch (err) { $('#lMsg').textContent = err.message === 'sign-in failed' ? 'Wrong PIN (or locked after 5 misses — wait and retry).' : err.message; } };
   $('#totpForm').onsubmit = async e => { e.preventDefault();
     try { await api('/api/auth/totp', {method: 'POST', json: {code: $('#lCode').value}}); start(); } catch (err) { $('#lMsg').textContent = 'Code not accepted — try the next one.'; $('#lCode').value = ''; } };
 
