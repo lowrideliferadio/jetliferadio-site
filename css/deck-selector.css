@@ -1,13 +1,13 @@
-/* ===== Compact half-size deck selector (Pioneer amber / Carrozzeria style) =====
-   About half the previous height and footprint. Knob, arrows and amber LCD only — no preset keys. */
+/* ===== Slim deck selector (Pioneer amber / Carrozzeria style) =====
+   Same outer width and left/right edges as the deck bay (.din). Slim height. Knob, arrows, LCD only. */
 .switcher.hu{--amb:#ffb238;--amb2:#ff8a1c;--ambg:#ffb23899;--gold:#c9a24a;--ink-silk:#b9bcc4;
-  display:block;max-width:560px;margin:6px auto 8px;padding:0 8px;gap:0}
+  display:block;width:100%;max-width:none;box-sizing:border-box;margin:6px 0 8px;padding:0;gap:0}
 html,body,#deck,.din,.vdin,.vdeck,#videos,#ytFrame,.yt-strip,.yt-thumb,.switcher,.hero,.rig,.face,.plate{overflow-anchor:none}
 .hu .hu-sleeve{position:relative;padding:2px;border-radius:5px;
   background:linear-gradient(#3a3c42,#16171a 45%,#0b0b0d);box-shadow:0 1px 0 #ffffff1f inset,0 -1px 0 #000 inset,0 6px 14px #000b,0 1px 3px #0008}
 .hu .hu-ear{position:absolute;top:50%;width:10px;height:18px;margin-top:-9px;border-radius:2px;
   background:linear-gradient(90deg,#2a2b30,#4a4c52 50%,#232428);box-shadow:0 0 0 1px #000,0 1px 2px #000a}
-.hu .hu-ear.l{left:-8px}.hu .hu-ear.r{right:-8px}
+.hu .hu-ear.l{left:0}.hu .hu-ear.r{right:0}
 .hu .hu-hex{position:absolute;left:1px;top:5px;width:8px;height:8px;border-radius:50%;
   background:radial-gradient(circle at 40% 35%,#9a9ca3,#4b4d53 60%,#1c1d20);box-shadow:0 0 0 1px #000c,inset 0 1px 0 #fff3}
 .hu .hu-hex::after{content:"";position:absolute;inset:1.5px;background:#17181b;clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%)}
@@ -73,7 +73,7 @@ html,body,#deck,.din,.vdin,.vdeck,#videos,#ytFrame,.yt-strip,.yt-thumb,.switcher
 .hu .hu-badge span{font:800 6px/1 Orbitron,sans-serif;letter-spacing:.1em;color:#e6e7ea}
 .hu .hu-badge small{font:700 5px/1.15 Orbitron,sans-serif;letter-spacing:.12em;color:var(--ink-silk);opacity:.7}
 @media (max-width:600px){
-  .switcher.hu{padding:0 10px;margin:6px auto 8px;max-width:340px}
+  .switcher.hu{padding:0;margin:6px 0 8px;max-width:none;width:100%}
   .hu .hu-ear{display:none}
   .hu .hu-badge{display:none}
   .hu .hu-plate{grid-template-columns:32px 28px minmax(0,1fr) 28px;gap:4px;padding:3px 5px}
