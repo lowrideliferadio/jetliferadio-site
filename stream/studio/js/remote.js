@@ -526,34 +526,50 @@
   $('#menuUser').onclick = () => go('set2');
 
 
-  /* ---------------- studio deck size + load MP4 (local only) ---------------- */
+  /* ---------------- studio deck media: fit/zoom/position of a loaded pic or MP4 (local only) ---------------- */
   (function () {
-    const root = $('#studioDeck'), unit = $('#stdeckUnit'), vid = $('#studioDeckVid'), fileIn = $('#deckMp4In');
+    const root = $('#studioDeck'), unit = $('#stdeckUnit'), vid = $('#studioDeckVid'), pic = $('#studioDeckPic'), fileIn = $('#deckMp4In');
     if (!root || !unit || !vid || !fileIn) return;
-    const SIZE_KEY = 'jlr.deck.size', SIZES = ['normal', 'wide', 'big', 'full'];
+    const FIT_KEY = 'jlr.deck.fit', ZOOM_KEY = 'jlr.deck.zoom', PX_KEY = 'jlr.deck.px', PY_KEY = 'jlr.deck.py';
+    const FITS = ['fit', 'fill', 'stretch'];
     const DB = 'jlr-studio-deck', STORE = 'media', DBKEY = 'mp4';
-    let objUrl = '';
-    function setAR(w, h) {
-      if (!w || !h) { w = 2; h = 1; }
-      unit.style.setProperty('--stdeck-ar', w + ' / ' + h);
-      unit.style.setProperty('--stdeck-ar-w', w);
-      unit.style.setProperty('--stdeck-ar-h', h);
+    let objUrl = '', adj = {fit: 'fit', zoom: 100, px: 50, py: 50};
+    try {
+      adj.fit = localStorage.getItem(FIT_KEY) || 'fit';
+      adj.zoom = +localStorage.getItem(ZOOM_KEY) || 100;
+      adj.px = localStorage.getItem(PX_KEY); adj.px = adj.px == null ? 50 : +adj.px;
+      adj.py = localStorage.getItem(PY_KEY); adj.py = adj.py == null ? 50 : +adj.py;
+    } catch (e) {}
+    function posLabel(v) { return v === 50 ? 'C' : String(v); }
+    function paintAdj() {
+      if (!FITS.includes(adj.fit)) adj.fit = 'fit';
+      adj.zoom = Math.max(50, Math.min(250, +adj.zoom || 100));
+      adj.px = Math.max(0, Math.min(100, +adj.px || 0));
+      adj.py = Math.max(0, Math.min(100, +adj.py || 0));
+      root.dataset.fit = adj.fit;
+      root.style.setProperty('--media-zoom', (adj.zoom / 100).toFixed(3));
+      root.style.setProperty('--media-x', adj.px + '%');
+      root.style.setProperty('--media-y', adj.py + '%');
+      $$('.stdeck-fit .seg').forEach(b => b.classList.toggle('on', b.dataset.dfit === adj.fit));
+      $$('[data-dadj=zoom]').forEach(el => { if (el.tagName === 'OUTPUT') el.textContent = adj.zoom + '%'; else el.value = adj.zoom; });
+      $$('[data-dadj=px]').forEach(el => { if (el.tagName === 'OUTPUT') el.textContent = posLabel(adj.px); else el.value = adj.px; });
+      $$('[data-dadj=py]').forEach(el => { if (el.tagName === 'OUTPUT') el.textContent = posLabel(adj.py); else el.value = adj.py; });
+      try {
+        localStorage.setItem(FIT_KEY, adj.fit);
+        localStorage.setItem(ZOOM_KEY, String(adj.zoom));
+        localStorage.setItem(PX_KEY, String(adj.px));
+        localStorage.setItem(PY_KEY, String(adj.py));
+      } catch (e) {}
     }
-    function paintSize(sz) {
-      if (!SIZES.includes(sz)) sz = 'normal';
-      root.dataset.size = sz;
-      document.body.classList.toggle('stdeck-full', sz === 'full');
-      $$('.stdeck-size .seg').forEach(b => b.classList.toggle('on', b.dataset.dsize === sz));
-      $$('.stdeck-exit').forEach(b => { b.hidden = sz !== 'full'; });
-      try { localStorage.setItem(SIZE_KEY, sz); } catch (e) {}
-    }
-    function paintMp4(on, name) {
-      root.classList.toggle('has-mp4', on);
-      vid.hidden = !on;
+    function paintMedia(on, name, kind) {
+      root.classList.toggle('has-media', on);
+      root.classList.toggle('has-mp4', on && kind === 'video');
+      vid.hidden = !(on && kind === 'video');
+      if (pic) pic.hidden = !(on && kind === 'image');
       $$('.stdeck-clear').forEach(b => { b.hidden = !on; });
       const note = on
-        ? 'Using ' + (name || 'your MP4') + ' as the deck on this device. It is not uploaded.'
-        : 'Load a video from this phone or computer to use as the deck. It stays on this device only.';
+        ? 'Using ' + (name || (kind === 'image' ? 'your picture' : 'your MP4')) + ' on the deck. Fit, zoom and position change the image only — the deck stays this size. It is not uploaded.'
+        : 'Load a picture or MP4 onto the deck. These controls zoom, stretch and move the image — the deck stays the same size. It stays on this device only.';
       $$('.stdeck-note').forEach(n => { n.textContent = note; });
     }
     function dropUrl() { if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = ''; } }
@@ -577,24 +593,36 @@
       const db = await openDb();
       await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(DBKEY); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
     }
+    function kindOf(file) {
+      if (!file) return '';
+      if (/^image\//i.test(file.type) || /\.(png|jpe?g|webp|gif)$/i.test(file.name || '')) return 'image';
+      if (/video\/mp4/i.test(file.type) || /\.mp4$/i.test(file.name || '')) return 'video';
+      return '';
+    }
     function useFile(file, persist) {
       if (!file) return;
-      const ok = /video\/mp4/i.test(file.type) || /\.mp4$/i.test(file.name || '');
-      if (!ok) { toast('Use an MP4 file', true); return; }
+      const kind = kindOf(file);
+      if (!kind) { toast('Use a picture (JPG, PNG, WebP) or an MP4', true); return; }
       dropUrl();
       objUrl = URL.createObjectURL(file);
-      vid.src = objUrl;
-      vid.muted = true; vid.loop = true;
-      vid.setAttribute('playsinline', ''); vid.setAttribute('webkit-playsinline', '');
-      vid.onloadedmetadata = () => { if (vid.videoWidth && vid.videoHeight) setAR(vid.videoWidth, vid.videoHeight); };
-      const play = () => vid.play().catch(() => {});
-      vid.oncanplay = play; play();
-      paintMp4(true, file.name);
+      vid.pause(); vid.removeAttribute('src'); vid.load();
+      if (pic) { pic.removeAttribute('src'); pic.hidden = true; }
+      if (kind === 'video') {
+        vid.src = objUrl;
+        vid.muted = true; vid.loop = true;
+        vid.setAttribute('playsinline', ''); vid.setAttribute('webkit-playsinline', '');
+        const play = () => vid.play().catch(() => {});
+        vid.oncanplay = play; play();
+      } else if (pic) {
+        pic.src = objUrl; pic.hidden = false;
+      }
+      paintMedia(true, file.name, kind);
       if (persist !== false) saveIdb(file).catch(() => toast('Loaded for this visit — this browser would not keep it after refresh', true));
     }
-    function clearMp4() {
+    function clearMedia() {
       vid.pause(); vid.removeAttribute('src'); vid.load();
-      dropUrl(); setAR(2, 1); paintMp4(false);
+      if (pic) { pic.removeAttribute('src'); pic.hidden = true; }
+      dropUrl(); paintMedia(false);
       delIdb().catch(() => {});
     }
     paintStudioDeck = () => {
@@ -605,16 +633,24 @@
       if (src) src.textContent = st && st.now && st.now.live ? 'LIVE' : (st && st.show ? 'SHOW · ' + st.show.name : 'AUTO DJ');
       if (art) art.style.backgroundImage = n.art ? `url(${window.DW_LR.abs(n.art)})` : '';
     };
-    let startSize = 'normal';
-    try { startSize = localStorage.getItem(SIZE_KEY) || 'normal'; } catch (e) {}
-    setAR(2, 1); paintSize(startSize);
-    loadIdb().then(blob => { if (blob) useFile(new File([blob], 'deck.mp4', {type: blob.type || 'video/mp4'}), false); }).catch(() => {});
+    paintAdj();
+    loadIdb().then(blob => {
+      if (!blob) return;
+      const type = blob.type || 'video/mp4';
+      const name = /^image\//i.test(type) ? 'deck-pic' : 'deck.mp4';
+      useFile(new File([blob], name, {type}), false);
+    }).catch(() => {});
     document.addEventListener('click', e => {
-      const sz = e.target.closest('[data-dsize]');
-      if (sz && sz.closest('.stdeck-size')) { paintSize(sz.dataset.dsize); return; }
-      if (e.target.closest('.stdeck-exit')) { paintSize('normal'); return; }
+      const ft = e.target.closest('[data-dfit]');
+      if (ft && ft.closest('.stdeck-fit')) { adj.fit = ft.dataset.dfit; paintAdj(); return; }
       if (e.target.closest('.stdeck-load')) { fileIn.click(); return; }
-      if (e.target.closest('.stdeck-clear')) { clearMp4(); }
+      if (e.target.closest('.stdeck-clear')) { clearMedia(); }
+    });
+    document.addEventListener('input', e => {
+      const el = e.target.closest && e.target.closest('[data-dadj]');
+      if (!el || el.tagName !== 'INPUT') return;
+      adj[el.dataset.dadj] = +el.value;
+      paintAdj();
     });
     fileIn.onchange = () => { const f = fileIn.files && fileIn.files[0]; fileIn.value = ''; if (f) useFile(f, true); };
   })();

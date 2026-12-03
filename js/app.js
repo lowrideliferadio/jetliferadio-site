@@ -249,7 +249,7 @@
       const onScroll = () => pin();
       addEventListener('scroll', onScroll, {passive: true});
       let n = 0;
-      const tick = () => { pin(); if (++n < 12) requestAnimationFrame(tick); else removeEventListener('scroll', onScroll); };
+      const tick = () => { pin(); if (++n < 48) requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
       setTimeout(() => { pin(); removeEventListener('scroll', onScroll); }, 800);
     };
@@ -278,6 +278,14 @@
   }
   function fit() {
     const d = DECKS[cur], w = Math.floor(stage.clientWidth), k = w / d.w; if (window.ETB_VIDEO) ETB_VIDEO.fit(); stage.style.height = (d.h * k) + 'px';
+    const host = stage.parentElement;
+    if (host && w) {
+      const cs = getComputedStyle(host);
+      const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+        + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+      const maxH = Math.max(...DECKS.filter(x => ENABLED.includes(x.id)).map(x => x.h * (w / x.w)));
+      host.style.minHeight = Math.ceil(maxH + pad) + 'px';
+    }
     stage.querySelector('.face').style.transform = `scale(${k})`;
     stage.querySelectorAll('.vwin').forEach(h => { const r = h._r, x = Math.round(r.x * k), y = Math.round(r.y * k);
       Object.assign(h.style, {left: x + 'px', top: y + 'px', width: Math.round((r.x + r.w) * k) - x + 'px', height: Math.round((r.y + r.h) * k) - y + 'px', borderRadius: Math.max(3, 8 * k) + 'px'}); });
@@ -287,6 +295,15 @@
   $('.dots').innerHTML = DECKS.map((d, i) => `<button aria-label="${d.name} deck"></button>`).join('');
   $$('.dots button').forEach((b, i) => b.onclick = () => mount(i));
   let ENABLED = DECKS.map(d => d.id);
+  // Published site config still lists only the original four. Auto-enable any skin
+  // registered later (ETB_REGISTER_DECK) until the owner explicitly curates those ids.
+  function enableDecks(fromCfg) {
+    const ids = DECKS.map(d => d.id), stock = ['nightrider', 'multicd', 'stack', 'touch'];
+    if (!fromCfg || !fromCfg.length) return ids;
+    const extra = ids.filter(id => !stock.includes(id));
+    if (extra.some(id => fromCfg.includes(id))) return fromCfg.filter(id => ids.includes(id));
+    return fromCfg.concat(extra.filter(id => !fromCfg.includes(id)));
+  }
   function nextEnabled(dir) { for (let k = 1; k <= DECKS.length; k++) { const j = (cur + dir * k + DECKS.length * 4) % DECKS.length; if (ENABLED.includes(DECKS[j].id)) return j; } return cur; }
   $('#prevDeck').onclick = () => mount(nextEnabled(-1)); $('#nextDeck').onclick = () => mount(nextEnabled(1));
   let sx = null, sy = null;   // swipe to switch decks (mobile)
@@ -329,9 +346,17 @@
   let clickLock = null;
   document.addEventListener('pointerdown', e => {
     if (e.target.closest('.hu-jump')) { clickLock = null; return; }
-    if (e.target.closest('#deck, .switcher.hu, .bar, .pgrid, .mini')) clickLock = [scrollX, scrollY];
+    if (e.target.closest('#deck, .switcher.hu, .bar, .pgrid, .mini')) {
+      clickLock = [scrollX, scrollY];
+      const f = e.target.closest('button, a, [tabindex], .k');
+      if (f && typeof f.focus === 'function') { try { f.focus({preventScroll: true}); } catch (_) {} }
+    }
   }, true);
   const relock = () => { if (clickLock) scrollTo(clickLock[0], clickLock[1]); };
+  document.addEventListener('focusin', e => {
+    if (e.target.closest('.hu-jump')) return;
+    if (e.target.closest('#deck, .switcher.hu, .bar, .pgrid, .mini')) relock();
+  }, true);
   document.addEventListener('click', e => {
     if (e.target.closest('.hu-jump')) { clickLock = null; return; }
     if (!clickLock && e.target.closest('#deck, .switcher.hu, .bar, .pgrid, .mini')) clickLock = [scrollX, scrollY];
@@ -601,7 +626,7 @@
     LASTBG = c.background; ETB_BG.apply($('#bgl'), c.background, PV_DEVICE);
     if (c.presets) { const next = c.presets.filter(p => p && p.target !== 'requests' && p.target !== 'djs').map(p => [p.label, p.target === 'live' ? 'live' : p.target]); window.ETB_PRESETS.splice(0, window.ETB_PRESETS.length, ...next); }
     if (c.socials) renderSocials(c.socials); renderPgrid();
-    ENABLED = (c.decks && c.decks.enabled) || ENABLED;
+    ENABLED = enableDecks(c.decks && c.decks.enabled);
     $$('.dots button').forEach((b, k) => b.hidden = !ENABLED.includes(DECKS[k].id));
     VCFG = c.video || VCFG;   // Jet Life: the YouTube catalog lives in the in-dash video unit under the radio; keep it visible
     const want = Q.get('deck') || localStorage.getItem('etb.deck'); const def = DECKS.findIndex(d => d.id === (c.decks && c.decks.default));

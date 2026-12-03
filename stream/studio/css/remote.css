@@ -233,18 +233,18 @@ code{display:block;word-break:break-all;font:700 15px ui-monospace,monospace;bac
 #resetType,#resetWords,#resetChrome{width:100%;margin:12px 0 4px}
 .sttabs .seg{flex:1 0 22%}
 
-/* ---- studio deck size + load MP4 (ON AIR + Deck Pic) ---- */
+/* ---- studio deck media (fit/zoom/position of a loaded picture or MP4; deck size stays put) ---- */
 .stdeck{padding:12px 14px 16px}
 .stdeck-tools h3{margin:0 0 8px}
-.stdeck-tools .stdeck-size{margin:8px 0}
-.stdeck-tools .stdeck-size .seg{flex:1 1 22%;min-width:0;padding:0 6px;letter-spacing:.06em}
+.stdeck-tools .stdeck-fit{margin:8px 0}
+.stdeck-tools .stdeck-fit .seg{flex:1 1 28%;min-width:0;padding:0 6px;letter-spacing:.06em}
+.stdeck-adjust{display:grid;gap:2px 0;margin:4px 0 8px}
+.stdeck-adjust .rng{margin:4px 0}
 .stdeck-note{margin:8px 0 0}
 .stdeck-port{width:100%;display:flex;justify-content:center;align-items:center}
-.stdeck-unit{position:relative;width:100%;max-width:560px;aspect-ratio:var(--stdeck-ar,2/1);border-radius:16px;overflow:hidden;
+.stdeck-unit{position:relative;width:100%;max-width:560px;aspect-ratio:2 / 1;border-radius:16px;overflow:hidden;
   background:var(--grain),var(--plate);background-blend-mode:overlay,normal;border:1px solid #000;
   box-shadow:inset 0 1px 0 #ffffff26,inset 0 -1px 0 #ffffff0d,0 18px 36px #000a,0 0 0 1px #ffffff0a}
-.stdeck[data-size=wide] .stdeck-unit{max-width:840px}
-.stdeck[data-size=big] .stdeck-unit{max-width:1180px}
 .stdeck-face{position:absolute;inset:0;display:grid;grid-template-columns:minmax(72px,34%) 1fr;gap:12px;align-items:center;padding:18px 20px 18px 18px;z-index:1}
 .stdeck-art{width:100%;aspect-ratio:1;max-height:100%;border-radius:10px;background:#0b0b10 center/cover no-repeat;border:1px solid #ffffff22;box-shadow:inset 0 0 0 1px #0008,0 4px 14px #0008}
 .stdeck-meta{min-width:0}
@@ -252,23 +252,16 @@ code{display:block;word-break:break-all;font:700 15px ui-monospace,monospace;bac
 .stdeck-meta b{display:block;font-size:clamp(16px,3.2vw,26px);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .stdeck-meta span{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stdeck-meta .prog{margin:10px 0 0}
-.stdeck-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:2}
-.stdeck.has-mp4 .stdeck-face,.stdeck.has-mp4 .stdeck-unit>.screw{visibility:hidden}
-.stdeck-exit{margin-left:auto}
+.stdeck-media{position:absolute;inset:0;overflow:hidden;z-index:2;pointer-events:none;background:#000;display:none}
+.stdeck.has-media .stdeck-media{display:block;pointer-events:auto}
+.stdeck.has-media .stdeck-face,.stdeck.has-media .stdeck-unit>.screw{visibility:hidden}
+.stdeck-vid,.stdeck-pic{position:absolute;inset:0;width:100%;height:100%;background:#000;
+  object-fit:var(--media-fit,contain);object-position:var(--media-x,50%) var(--media-y,50%);
+  transform:scale(var(--media-zoom,1));transform-origin:var(--media-x,50%) var(--media-y,50%)}
+.stdeck[data-fit=fit]{--media-fit:contain}
+.stdeck[data-fit=fill]{--media-fit:cover}
+.stdeck[data-fit=stretch]{--media-fit:fill}
 @media (max-width:899px){
-  .stdeck[data-size=big] .stdeck-port{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}
-  .stdeck[data-size=big] .stdeck-unit{max-width:100vw;border-radius:0}
-  .stdeck-tools .stdeck-size{flex-wrap:wrap}
-  .stdeck-tools .stdeck-size .seg{flex:1 1 40%;font-size:10px;letter-spacing:.06em;padding:0 4px}
-}
-body.stdeck-full{overflow:hidden}
-body.stdeck-full #studioDeck{position:fixed;inset:0;bottom:calc(68px + env(safe-area-inset-bottom));z-index:50;margin:0;border-radius:0;border:0;box-shadow:none;
-  padding:max(10px,env(safe-area-inset-top)) 0 12px;
-  background:#050508;display:flex;flex-direction:column;max-width:none}
-body.stdeck-full .stdeck-tools{flex:none;padding:0 max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
-body.stdeck-full .stdeck-port{flex:1;min-height:0;width:100%;container-type:size}
-body.stdeck-full .stdeck-unit{width:min(100cqw,calc(100cqh * var(--stdeck-ar-w,2) / var(--stdeck-ar-h,1)));
-  max-width:none;max-height:none;height:auto;aspect-ratio:var(--stdeck-ar,2/1);border-radius:16px}
-@media (min-width:900px){
-  body.stdeck-full #studioDeck{inset:0;padding:24px 0 24px}
+  .stdeck-tools .stdeck-fit{flex-wrap:wrap}
+  .stdeck-tools .stdeck-fit .seg{flex:1 1 30%;font-size:10px;letter-spacing:.06em;padding:0 4px}
 }

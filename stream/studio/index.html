@@ -8,7 +8,7 @@
 <meta name="referrer" content="same-origin">
 <title>Studio · Jet Life Radio (DEMO · NOT CONNECTED)</title>
 <link rel="icon" href="../assets/favicon-32.png"><link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="css/remote.css?v=std3"><link rel="stylesheet" href="css/dw-studio.css?v=std2">
+<link rel="stylesheet" href="css/remote.css?v=20261203-fix3"><link rel="stylesheet" href="css/dw-studio.css?v=std2">
 <script src="../js/theme.js" data-theme-url="../../theme.json"></script>
 </head>
 <body>
@@ -53,21 +53,24 @@
     <section data-view="air" class="view">
       <div class="card np"><div class="art" id="npArt">ART</div><div><small id="npSrc">AUTO DJ</small><b id="npTitle">—</b><span id="npArtist"></span>
         <div class="prog"><i id="npBar"></i></div><small id="npTime"></small></div></div>
-      <div class="card stdeck" id="studioDeck" data-size="normal">
+      <div class="card stdeck" id="studioDeck" data-fit="fit">
         <div class="stdeck-tools">
           <h3>Deck</h3>
-          <div class="row tabs stdeck-size" role="group" aria-label="Deck size">
-            <button type="button" class="seg on" data-dsize="normal">NORMAL</button>
-            <button type="button" class="seg" data-dsize="wide">WIDE</button>
-            <button type="button" class="seg" data-dsize="big">BIG</button>
-            <button type="button" class="seg" data-dsize="full">FULL SCREEN</button>
+          <div class="row tabs stdeck-fit" role="group" aria-label="Picture or video fit">
+            <button type="button" class="seg on" data-dfit="fit">FIT</button>
+            <button type="button" class="seg" data-dfit="fill">FILL</button>
+            <button type="button" class="seg" data-dfit="stretch">STRETCH</button>
+          </div>
+          <div class="stdeck-adjust">
+            <label class="rng">Zoom <output data-dadj="zoom">100%</output><input type="range" min="50" max="250" value="100" step="5" data-dadj="zoom"></label>
+            <label class="rng">Left / right <output data-dadj="px">C</output><input type="range" min="0" max="100" value="50" step="1" data-dadj="px"></label>
+            <label class="rng">Up / down <output data-dadj="py">C</output><input type="range" min="0" max="100" value="50" step="1" data-dadj="py"></label>
           </div>
           <div class="row">
-            <button type="button" class="key sm blue stdeck-load">LOAD MP4</button>
-            <button type="button" class="key sm ghost stdeck-clear" hidden>REMOVE MP4</button>
-            <button type="button" class="key sm ghost stdeck-exit" hidden>EXIT FULL SCREEN</button>
+            <button type="button" class="key sm blue stdeck-load">LOAD PIC / MP4</button>
+            <button type="button" class="key sm ghost stdeck-clear" hidden>REMOVE MEDIA</button>
           </div>
-          <p class="muted small stdeck-note">Load a video from this phone or computer to use as the deck. It stays on this device only.</p>
+          <p class="muted small stdeck-note">Load a picture or MP4 onto the deck. These controls zoom, stretch and move the image — the deck stays the same size. It stays on this device only.</p>
         </div>
         <div class="stdeck-port">
           <div class="stdeck-unit" id="stdeckUnit">
@@ -81,11 +84,14 @@
                 <div class="prog"><i id="stdeckBar"></i></div>
               </div>
             </div>
-            <video id="studioDeckVid" class="stdeck-vid" hidden muted loop playsinline webkit-playsinline></video>
+            <div class="stdeck-media" id="stdeckMedia">
+              <video id="studioDeckVid" class="stdeck-vid" hidden muted loop playsinline webkit-playsinline></video>
+              <img id="studioDeckPic" class="stdeck-pic" hidden alt="">
+            </div>
           </div>
         </div>
       </div>
-      <input type="file" id="deckMp4In" accept="video/mp4" hidden>
+      <input type="file" id="deckMp4In" accept="video/mp4,image/png,image/jpeg,image/webp,image/*" hidden>
       <div class="grid3">
         <div class="stat"><b id="lisNow">0</b><small>LISTENING</small></div><div class="stat"><b id="lisPeak">0</b><small>PEAK TODAY</small></div><div class="stat gold"><b id="lisAll">0</b><small>ALL-TIME</small></div>
       </div>
@@ -325,19 +331,23 @@
             <button class="key big blue" type="button" id="heroPick">CHOOSE A NEW PICTURE</button><input type="file" id="heroFile" hidden accept="image/*">
             <button class="key big ghost" type="button" id="heroReset">USE THE ORIGINAL (LOGO + BLUE CAR)</button>
             <small class="muted">JPG, PNG or WebP from your phone or computer (max 25 MB). PNG keeps a see-through background. Nothing changes on the site until you tap SAVE &amp; PUBLISH.</small>
-            <fieldset><legend>Deck size &amp; MP4</legend>
-              <p class="muted small">Stretch the deck on the ON AIR page, or load an MP4 as the deck. This stays on this phone or computer — it is not uploaded and is not published to the site.</p>
-              <div class="row tabs stdeck-size" role="group" aria-label="Deck size">
-                <button type="button" class="seg on" data-dsize="normal">NORMAL</button>
-                <button type="button" class="seg" data-dsize="wide">WIDE</button>
-                <button type="button" class="seg" data-dsize="big">BIG</button>
-                <button type="button" class="seg" data-dsize="full">FULL SCREEN</button>
+            <fieldset><legend>Picture / MP4 on the deck</legend>
+              <p class="muted small">These sliders change how your picture or video sits on the deck (fit, zoom and position). The deck itself stays its normal size. This stays on this phone or computer — it is not uploaded and is not published to the site.</p>
+              <div class="row tabs stdeck-fit" role="group" aria-label="Picture or video fit">
+                <button type="button" class="seg on" data-dfit="fit">FIT</button>
+                <button type="button" class="seg" data-dfit="fill">FILL</button>
+                <button type="button" class="seg" data-dfit="stretch">STRETCH</button>
+              </div>
+              <div class="stdeck-adjust">
+                <label class="rng">Zoom <output data-dadj="zoom">100%</output><input type="range" min="50" max="250" value="100" step="5" data-dadj="zoom"></label>
+                <label class="rng">Left / right <output data-dadj="px">C</output><input type="range" min="0" max="100" value="50" step="1" data-dadj="px"></label>
+                <label class="rng">Up / down <output data-dadj="py">C</output><input type="range" min="0" max="100" value="50" step="1" data-dadj="py"></label>
               </div>
               <div class="row">
-                <button type="button" class="key sm blue stdeck-load">LOAD MP4</button>
-                <button type="button" class="key sm ghost stdeck-clear" hidden>REMOVE MP4</button>
+                <button type="button" class="key sm blue stdeck-load">LOAD PIC / MP4</button>
+                <button type="button" class="key sm ghost stdeck-clear" hidden>REMOVE MEDIA</button>
               </div>
-              <small class="muted stdeck-note">Load a video from this phone or computer to use as the deck. It stays on this device only.</small>
+              <small class="muted stdeck-note">Load a picture or MP4 onto the deck. It stays on this device only.</small>
             </fieldset>
           </div>
           <div data-st-view="player" hidden>
@@ -387,6 +397,6 @@
 <div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast" role="status"></div>
 <script src="../config.js?v=live2"></script><script src="../lr/demo-core.js?v=lrl3"></script><script src="../lr/mock.js?v=lrl3"></script><script src="../lr/bridge.js?v=lrl4"></script>
-<script src="js/identity.js?v=std2"></script><script src="js/vfd.js?v=std2"></script><script src="js/remote.js?v=std5"></script>
+<script src="js/identity.js?v=std2"></script><script src="js/vfd.js?v=std2"></script><script src="js/remote.js?v=20261203-fix3"></script>
 </body>
 </html>
