@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "name": "Jet Life Gold",
+  "preset": "jet-life-gold",
+  "colors": {
+    "bg": "#050505",
+    "panel": "#1a150c",
+    "accent": "#c9a24a",
+    "lcd": "#d4c4a0",
+    "text": "#f3f3f3",
+    "glow": "#c9a24a"
+  },
+  "viz": {
+    "mode": "auto",
+    "low": "#8a6d2b",
+    "mid": "#c9a24a",
+    "high": "#f0c987"
+  },
+  "fonts": {
+    "display": "silkscreen",
+    "body": "vt323"
+  },
+  "fx": {
+    "glow": 1,
+    "bevel": 1,
+    "pixel": "auto",
+    "radius": 0,
+    "crt": false,
+    "crtStrength": 0.5,
+    "texture": "brick"
+  },
+  "text": {
+    "stationName": "Jet Life Radio",
+    "tagline": "Curren$y and the Jet Life Recordings catalog · live 24/7",
+    "headerText": "",
+    "footer": "© Jet Life Radio · Jet Life Recordings",
+    "socials": [
+      {
+        "label": "YouTube",
+        "url": "https://www.youtube.com/@jetliferecordings",
+        "handle": "@jetliferecordings"
+      },
+      {
+        "label": "Jet Life Apparel",
+        "url": "https://jetlifeapparel.com",
+        "handle": "jetlifeapparel.com"
+      }
+    ]
+  },
+  "_about": "Jet Life Radio theme for the station control pages (stream/ and stream/studio/). Colors match the Jet Life site: black, white and gold."
+}

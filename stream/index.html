@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en" data-show-ideas="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Station Control — Jet Life Radio (DEMO · NOT CONNECTED)</title>
+<meta name="theme-color" content="#0b0d12">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32">
+<link rel="icon" href="assets/favicon-48.png" sizes="48x48">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<script>try{var u=localStorage.getItem("jlr.ui.size");if(u==="compact"||(!u&&innerWidth>900&&innerWidth<1900&&/Macintosh|Windows|Linux/.test(navigator.userAgent)&&!/Mobile/.test(navigator.userAgent)))document.documentElement.classList.add("ui-compact")}catch(e){}</script>
+<link rel="stylesheet" href="css/lrl-core.css?v=lrl3">
+<style id="bx-css">
+.bx-panel{display:flex;flex-direction:column;gap:.5rem;margin:.75rem 0}
+.bx-panel[hidden]{display:none}
+.bx-toggle{font-weight:700;padding:.6rem 1rem;border-radius:10px;background:#3a2020;color:#ffb3b3;border:2px solid #a44}
+.bx-toggle.on{background:#143a22;color:#9effc0;border-color:#2c9a55}
+.bx-avs{display:flex;flex-wrap:wrap;gap:.5rem}
+.bx-av{display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.25rem;border:2px solid transparent;border-radius:10px;background:rgba(255,255,255,.04);cursor:pointer;color:inherit;font-size:.75rem}
+.bx-av img{width:72px;height:72px;object-fit:cover;border-radius:8px}
+.bx-av.on{border-color:#2c9a55}
+.bx-audit{max-height:260px;overflow:auto;font-size:.78rem;line-height:1.35}
+.bx-row{padding:.2rem 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.bx-tag{font-size:.65rem;padding:0 .3rem;border-radius:4px;background:#24405a}
+.bx-px-badge{position:absolute;top:6px;left:6px;width:56px;height:56px;border-radius:50%;border:2px solid #fff;object-fit:cover;z-index:3}
+.mgr-pixel-room{position:relative}
+.bx-upwrap{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin:.6rem 0}
+.bx-upwrap[hidden]{display:none}
+.bx-upload-main{font-size:1.05rem;font-weight:700;padding:.75rem 1.2rem;border-radius:12px;background:#f2b705;color:#111;border:0;min-height:44px;cursor:pointer}
+</style>
+<link rel="stylesheet" href="css/dw-skin.css?v=lrl3">
+<script src="js/theme.js" data-theme-url="../theme.json"></script>
+</head>
+<body class="theme-et">
+<div class="rig">
+  <header class="top plate">
+    <i class="screw tl"></i><i class="screw bl"></i><i class="screw tr"></i><i class="screw br"></i>
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="sideNav"><span></span><span></span><span></span></button>
+    <div class="brand">
+      <div class="logo"><img src="assets/jlr-mark.png" alt="Jet Life Radio"></div>
+      <div><div class="word">JET LIFE RADIO</div><div class="sub">BROADCASTER · CLOUD</div></div>
+    </div>
+    <div class="lcd hdr-lcd onair" id="onair"><div style="display:flex;align-items:center;gap:10px"><span class="bulb"></span>
+      <div><div class="digits glow-r" style="font-size:19px" id="onairTxt">ON AIR</div><div class="k glow-r" id="onairSrc" style="font-size:9px">AUTODJ</div></div></div></div>
+    <div class="lcd hdr-lcd np"><div class="k glow-c">NOW PLAYING · <span id="npShow">—</span></div>
+      <div style="display:flex;align-items:baseline;gap:10px"><div class="t glow-c" id="npT">—</div></div><div class="a" id="npA"></div></div>
+    <div class="lcd green hdr-lcd" style="width:178px;align-items:center"><div class="digits glow-g" style="font-size:26px" id="clock">00:00:00</div><div class="k glow-g" id="tz">CST · CHICAGO</div></div>
+    <a class="lcd amber hdr-lcd lisbox" id="lisBox" href="#listeners" title="Listeners — open the world map"><div class="k glow-a"><i class="pulse-dot"></i>LISTENERS</div><div class="digits glow-a" style="font-size:22px" id="lis">0</div><i class="delta" id="lisDelta"></i></a>
+    <div class="lcd amber hdr-lcd" style="width:104px"><div class="k glow-a">PEAK TODAY</div><div class="digits glow-a" style="font-size:19px" id="peak">0</div></div>
+    <div class="lcd gold hdr-lcd" style="width:104px"><div class="k glow-gold">ALL-TIME</div><div class="digits glow-gold" style="font-size:19px" id="peakAll">0</div></div>
+    <div class="kill" id="killTop" title="KILL — tap: cut live+mic · hold 2 s: OFF AIR · ⌘⇧K"><div class="dome">KILL</div><div class="cover"></div><div class="lbl">HOLD 2s = OFF AIR</div></div>
+  </header>
+
+  <div class="nav-backdrop" id="navBackdrop" hidden></div>
+  <nav class="side plate dark" id="sideNav"><i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>
+    <button type="button" class="nav-close" id="navClose" aria-label="Close menu">✕ Close</button>
+    <div class="grp silk">STATION</div>
+    <a href="#onair" data-p="onair" class="nav-onair"><i class="led"></i>On Air Studio</a>
+    <a href="#library" data-p="library"><i class="led"></i>Library</a>
+    <a href="#live" data-p="live"><i class="led"></i>Live Control</a>
+    <a href="#schedule" data-p="schedule"><i class="led"></i>Schedule</a>
+    <a href="#videos" data-p="videos"><i class="led"></i>Videos</a>
+    <a href="#playblocks" data-p="playblocks"><i class="led"></i>Playblocks</a>
+    <a href="#rules" data-p="rules"><i class="led"></i>Separation Rules</a>
+    <a href="#events" data-p="events"><i class="led"></i>Scheduled Events</a>
+    <a href="#events" class="subnav" data-evgo="manager"><i class="led"></i>↳ Manager</a>
+    <div class="grp silk">SYSTEM</div>
+    <a href="#listeners" data-p="listeners"><i class="led"></i>Listeners</a>
+    <a href="#health" data-p="health"><i class="led"></i>Health</a>
+    <a href="#widgets" data-p="widgets"><i class="led"></i>Widgets</a>
+    <a href="#settings" data-p="settings"><i class="led"></i>Settings</a>
+    <div class="navfoot">
+      <div class="silk" style="margin-bottom:6px">PROGRAM OUT</div><div class="vu" id="navL"></div><div class="vu" id="navR" style="margin:3px 0 10px"></div>
+      <div class="knobs"><div class="knob"><div class="ring" style="--v:52%"><img src="assets/lrl/knob.png" alt="" style="transform:rotate(-10deg)"></div><div class="silk">CROSSFADE</div></div><div class="knob"><div class="ring" style="--v:38%"><img src="assets/lrl/knob.png" alt="" style="transform:rotate(-60deg)"></div><div class="silk">DUCK</div></div></div>
+      <div class="grille" style="margin-bottom:12px"></div>
+      <div class="silk" style="display:flex;justify-content:space-between"><span>STORAGE</span><span id="stoTxt" style="color:#9ff0b6">—</span></div>
+      <div class="storage" id="sto" style="margin:6px 0 12px"></div>
+      <div class="silk" style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center">
+        <i class="led" id="ledIce"></i><span>ICECAST</span><i class="led" id="ledLiq"></i><span>AIR CHAIN</span><i class="led" id="ledLive"></i><span>DJ LIVE INPUT</span></div>
+    </div>
+    <div class="grp silk">VIEW</div><button type="button" class="cap" id="uiSize">UI size: Normal</button>
+  </nav>
+
+  <main class="plate dark">
+<div class="demo-note" data-lr-demo role="note"><b>DEMO · SIMULATED STATION</b> — not connected to any server. Nothing is broadcast, no audio goes out, listeners and tracks are samples. Every control works on a practice copy kept in this browser. Real station: set <code>API_BASE</code> in <code>stream/config.js</code>.</div>
+
+    <!-- ON AIR STUDIO: Go Live + Voice FX + Sound FX -->
+    <section class="page" id="p-onair">
+      <div class="ph"><h1>ON AIR STUDIO</h1><span class="simtag" data-lr-demo>DEMO · SIMULATED</span><span class="sp"></span><button class="cap amber lit" id="oaArm" title="Browsers need one tap before audio can start">🔊 Arm audio</button></div>
+      <div class="oa-grid">
+        <div class="box plate oa-golive"><h3><i class="led" id="oaLiveLed"></i>GO LIVE<span style="flex:1"></span><span class="seg" id="oaSrc"><button class="cap" data-src="browser">This browser</button><button class="cap" data-src="mac">Mac app</button></span></h3>
+          <div class="oa-go-row">
+            <button class="oa-go" id="oaGo" type="button"><span class="ring"></span><span class="gl">GO LIVE</span><span class="gs">ON AIR</span></button>
+            <div class="oa-go-info">
+              <div class="lcd" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center"><div><div class="silk">STATE</div><div class="digits glow-g" style="font-size:22px" id="oaState">READY</div></div>
+                <div style="text-align:right"><div class="silk">ON AIR</div><div class="digits glow-r" style="font-size:22px" id="oaTimer">0:00</div></div></div>
+              <div class="sub2" id="oaStateSub" style="margin-top:6px">—</div>
+              <div class="oa-warn" id="oaWarn" hidden></div>
+              <div class="sub2 oa-note" id="oaSrcNote"></div>
+            </div></div>
+          <div class="oa-music lcd"><span class="silk glow-c">MUSIC BED</span><span class="oa-mt glow-c" id="oaMusicT">—</span><span class="silk" id="oaMusicN"></span>
+            <button class="cap" id="oaMusicPlay">▶</button><button class="cap" id="oaMusicNext">⏭</button><label class="cap cyan lit oa-file">＋ Add music<input type="file" id="oaMusicFiles" accept="audio/*" multiple hidden></label>
+            <audio id="oaMusicEl" preload="auto"></audio></div>
+        </div>
+
+
+        <!-- AI HOST: on/off, host picker, schedule, segments, preview / air (API stays /api/sonia) -->
+        <div class="box plate oa-sonia" id="sonia"><h3><i class="led" id="snLed"></i>AI HOST<span class="sn-host-name digits glow-c" id="snHostName">HOST ONE</span><span style="flex:1"></span>
+            <span class="silk" id="snPicks" title="Her pick record (graded from final scores)">PICKS —</span></h3>
+          <div class="sn-top">
+            <button class="sn-switch" id="snSwitch" type="button" role="switch" aria-checked="false" aria-label="AI host on or off">
+              <span class="sn-plate"><span class="sn-lbl on">ON</span><span class="sn-lbl off">OFF</span><span class="sn-rocker"><i></i></span></span>
+              <span class="sn-cap">AI HOST</span></button>
+            <div class="sn-status lcd"><div class="silk">STATUS</div><div class="digits glow-r" id="snState" style="font-size:20px">OFF</div><div class="sub2" id="snStateSub">Default off. Flip to let the host run breaks between songs.</div></div>
+            <div class="sn-hostpick">
+              <div class="silk">HOST</div>
+              <div class="sn-row"><select class="input" id="snHost" aria-label="Host"></select><button class="cap cyan" id="snHostPrev" title="Hear this host">▶ Preview</button></div>
+              <div class="sn-row"><button class="cap" id="snHostAdd">＋ Custom host</button><button class="cap" id="snHostRen" hidden>Rename</button><button class="cap" id="snHostDel" hidden>Delete custom</button></div>
+              <div class="sub2" id="snHostBio"></div>
+            </div>
+          </div>
+          <div class="sn-edition lcd" id="snEdition">
+            <div class="sn-row">
+              <span class="silk">EDITION</span>
+              <button class="cap" id="snEd10" type="button" data-ed="1.0">Current Host One</button>
+              <button class="cap" id="snEd20" type="button" data-ed="2.0">Host One 2.0</button>
+            </div>
+            <div class="sub2" id="snEdNote">Current Host One stays exactly as she is. Host One 2.0 is the same personality with a more natural voice and looser talk.</div>
+            <div class="sn-row sn-models">
+              <label class="silk sn-mlab">BRAIN
+                <select class="input" id="snBrain" aria-label="Brain model"></select>
+              </label>
+              <label class="silk sn-mlab">VOICE ENGINE
+                <select class="input" id="snVoiceEng" aria-label="Voice engine"></select>
+              </label>
+              <label class="silk sn-mlab">VOICE
+                <select class="input" id="snTtsVoice" aria-label="Voice"></select>
+              </label>
+              <button class="cap cyan" id="snVoicePrev" type="button" title="Hear this voice">▶ Preview</button>
+            </div>
+            <div class="sub2" id="snModelNote"></div>
+            <div class="sn-breaklog" id="snBreakLog"></div>
+          </div>
+          <div class="sn-cohost lcd" id="snCohost">
+            <div class="sn-row sn-cohost-h">
+              <span class="silk">LIVE CO-HOST</span>
+              <button class="cap" id="snCohostOn" type="button" role="switch">Co-host</button><span class="sn-light idle" id="snCohostLight" role="status" aria-live="polite"><i></i><b>OFF</b></span>
+              <button class="cap" id="snCohostAuto" type="button" role="switch">Auto after silence</button>
+              <label class="silk sn-cohost-sil">SILENCE <input type="range" id="snCohostSil" min="2" max="8" step="1" value="3" aria-label="Silence before auto toss"> <b class="digits glow-a" id="snCohostSilV">3s</b></label>
+            </div>
+            <button class="sn-toss" id="snToss" type="button" disabled>
+              <span class="sn-toss-l">TOSS TO HOST</span>
+              <span class="sub2" id="snTossSub">Flip Co-host on, then talk. Hit this so she doesn’t talk over you.</span>
+            </button>
+            <div class="sub2" id="snCohostNote">When you GO LIVE from this browser, her reply plays into the live mix over your bed, usually in a few seconds. Mac-app live stays in your headphones until a Liquidsoap overlay is approved.</div>
+            <div class="oa-out sn-row"><span class="silk">HEAR HOST ONE ON</span><button class="cap" type="button" data-out="headphones">Headphones</button><button class="cap" type="button" data-out="speaker">Speaker</button><input type="range" class="oa-monvol" min="0" max="100" value="90" aria-label="Monitor volume"><span class="sub2 oa-outnote"></span></div>
+            <div class="sn-cohost-you silk" id="snCohostHeard">Listening is off.</div>
+            <div class="sn-cohost-log" id="snCohostLog" role="log" aria-live="polite"></div>
+          </div>
+          <div class="sn-grid">
+            <div class="sn-cell"><div class="silk">BREAKS · EVERY <b class="digits glow-a" id="snGapV">20–40</b> MIN</div>
+              <div class="sn-range"><span class="silk">MIN</span><input type="range" id="snMin" min="5" max="120" step="5" value="20"></div>
+              <div class="sn-range"><span class="silk">MAX</span><input type="range" id="snMax" min="5" max="180" step="5" value="40"></div>
+              <div class="silk" style="margin-top:8px">COME ON AFTER EVERY</div>
+              <div class="sn-row" id="snEvery">
+                <button class="cap" type="button" data-every="1">1 song</button>
+                <button class="cap" type="button" data-every="2">2 songs</button>
+                <button class="cap" type="button" data-every="3">3 songs</button>
+                <button class="cap" type="button" data-every="random">Random</button></div>
+              <div class="sub2" id="snEveryNote">Random uses the min–max minutes above. 1–3 songs come after your queued tracks.</div></div>
+            <div class="sn-cell"><div class="silk">HOST SHOW</div>
+              <div class="sn-row"><button class="cap" id="snShow" role="switch">Show blocks</button><span class="silk">PER DAY</span><input type="range" id="snShows" min="0" max="24" step="1" value="12" aria-label="Shows per day"><b class="digits glow-a" id="snShowsV">12</b></div>
+              <div class="sub2">Shows per day (0–24, default 12). Each show is 3–5 breaks with an intro and outro.</div></div>
+            <div class="sn-cell"><div class="silk">SKITS · EVERY <b class="digits glow-a" id="snSkitV">45–90</b> MIN</div>
+              <div class="sn-row"><button class="cap" id="snSkits" role="switch">Skits</button><input type="range" id="snSkitGap" min="15" max="240" step="15" value="45" aria-label="Skit frequency"></div>
+              <div class="sn-row"><button class="cap red" id="snExplicit" role="switch" title="Cussing in jokes and skits. Off = clean versions of the same lines.">Explicit</button><span class="sub2" id="snExplicitNote"></span></div>
+              <div class="sn-row" id="snHumorRow"><span class="silk">HUMOR</span><span id="snHumor"><button class="cap" type="button" data-humor="1">1</button><button class="cap" type="button" data-humor="2">2</button><button class="cap" type="button" data-humor="3">3</button></span><span class="sub2" id="snHumorNote"></span></div></div>
+          </div>
+          <div class="sn-grid">
+            <div class="sn-cell"><div class="silk">RADIO FX</div>
+              <div class="sn-row" id="snFx">
+                <button class="cap" type="button" data-fx="off">Off</button>
+                <button class="cap" type="button" data-fx="light">Light</button>
+                <button class="cap" type="button" data-fx="heavy">Heavy</button></div>
+              <div class="sub2">Lasers, horns, rewinds, echo throws on her name. Default Heavy.</div>
+              <div class="sn-row" style="margin-top:6px"><button class="cap" id="snSkipAdapt" role="switch">Follow skips</button>
+                <span class="sub2">If you skip, she re-checks what's playing and comes in clean on the next track.</span></div></div>
+            <div class="sn-cell"><div class="silk">TALK BED · <b class="digits glow-a" id="snBedV">45%</b> OF BREAKS</div>
+              <div class="sn-row"><button class="cap" id="snBed" role="switch">Talk bed</button>
+                <input type="range" id="snBedPct" min="0" max="100" step="5" value="45" aria-label="Talk bed frequency"></div>
+              <div class="sn-row"><select class="input" id="snBedFile" aria-label="Bed track"><option value="">Random (all beds)</option></select>
+                <button class="cap" type="button" id="snBedUp">＋ Upload bed</button>
+                <input type="file" id="snBedFileIn" accept="audio/mpeg,audio/wav,audio/mp4,audio/flac,audio/ogg,audio/*" hidden></div>
+              <div class="sub2" id="snBedNote">Your tracks, faint under the whole break or skit (~−20 dB) when the roll says so. The Talk bed % mixes it up.</div></div>
+            <div class="sn-cell"><div class="silk">SHOW NOTES</div>
+              <div class="sn-notes" id="snNotes"><span class="sub2">Tell her a shout-out, a topic, or something to avoid in the chat. Notes land here and go into the next break.</span></div>
+              <form class="sn-row" id="snNoteAdd" style="margin-top:6px">
+                <select class="input" id="snNoteKind" aria-label="Note type">
+                  <option value="shoutout">Shout-out</option><option value="topic">Topic</option>
+                  <option value="event">Event</option><option value="avoid">Avoid</option><option value="note">Note</option></select>
+                <input class="input" id="snNoteText" maxlength="240" placeholder="e.g. shout out to the South Side" style="flex:2">
+                <button class="cap green lit" type="submit">Save</button></form>
+              <div class="sn-research" id="snResearchBox">
+                <div class="silk" style="margin-top:10px">RESEARCH TOPICS <span class="sub2" id="snResCount"></span></div>
+                <div class="sub2">Add anything you want the crew to dig into. They search the free web, write a short fact sheet with sources, and use it in upcoming breaks and talk shows. Facts only from sources.</div>
+                <form class="sn-row" id="snResAdd" style="margin-top:4px">
+                  <input class="input" id="snResText" maxlength="120" placeholder="e.g. history of the drum machine" style="flex:2" autocomplete="off">
+                  <select class="input" id="snResPrio" aria-label="Priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select>
+                  <button class="cap green lit" type="submit">Research</button></form>
+                <div class="sn-reslist" id="snResList"><span class="sub2">No topics yet.</span></div>
+              </div></div>
+          </div>
+
+          <div class="sn-grid sn-crewgrid">
+            <div class="sn-cell sn-crew" id="snCrew" style="grid-column:1/-1">
+              <div class="silk">THE CREW · WHO'S ON SHIFT <span class="sub2" id="snCrewNote"></span></div>
+              <div class="sn-row" id="snCrewBtns"></div>
+              <div class="sn-row"><span class="silk">DUO-HOSTED · <b class="digits glow-a" id="snDuoV">85%</b> OF PLAIN BREAKS</span>
+                <input type="range" id="snDuoPct" min="0" max="100" step="5" value="85" aria-label="How often plain breaks become two or three voice"></div>
+              <div class="sn-row"><label class="silk">HOST TWO VOICE <select class="input" id="snLolaVoice"></select></label>
+                
+                <button class="cap amber" type="button" id="snCrewPrev">Preview crew</button>
+                <button class="cap amber" type="button" id="snCrewJingle">Make crew jingle</button></div>
+              <div class="sub2">Any combo works: solo, a duo, or both. With 2+ on shift they banter, roast, laugh and hand off to each other on breaks, talk shows, countdowns and mixes. Shows, mixes and talk shows are always multi-host; the slider is for plain breaks and skits. Voices use free Gemini TTS; when it's over quota they fall back to Edge voices.</div>
+            </div>
+          </div>
+
+          <div class="sn-grid sn-programs">
+            <div class="sn-cell"><div class="silk">TALK SHOW · <b class="digits glow-a" id="snTalkLenV">5–12</b> MIN</div>
+              <div class="sn-row"><button class="cap" id="snTalk" role="switch">Talk shows</button>
+                <span class="silk">PER DAY</span><input type="range" id="snTalkN" min="0" max="8" step="1" value="2" aria-label="Talk shows per day"><b class="digits glow-a" id="snTalkNV">2</b></div>
+              <div class="sn-range"><span class="silk">MIN</span><input type="range" id="snTalkMin" min="3" max="20" step="1" value="5" aria-label="Talk show minimum minutes"></div>
+              <div class="sn-range"><span class="silk">MAX</span><input type="range" id="snTalkMax" min="3" max="20" step="1" value="12" aria-label="Talk show maximum minutes"></div>
+              <div class="sn-row"><button class="cap" id="snTalkCallers" role="switch">Callers</button>
+                <span class="sub2">3–20 minute monologues with optional skit callers, over your talk beds.</span></div></div>
+            <div class="sn-cell"><div class="silk">LUNCH HOUR MIX</div>
+              <div class="sn-row"><button class="cap" id="snLunch" role="switch">Lunch mix</button>
+                <input type="time" class="input sn-time" id="snLunchStart" value="12:00" aria-label="Lunch start">
+                <span class="silk">TO</span>
+                <input type="time" class="input sn-time" id="snLunchEnd" value="13:00" aria-label="Lunch end"></div>
+              <div class="sn-days" id="snLunchDays" data-key="lunch_days"><button type="button" class="cap" data-d="0" aria-label="Mon">M</button><button type="button" class="cap" data-d="1" aria-label="Tue">T</button><button type="button" class="cap" data-d="2" aria-label="Wed">W</button><button type="button" class="cap" data-d="3" aria-label="Thu">T</button><button type="button" class="cap" data-d="4" aria-label="Fri">F</button><button type="button" class="cap" data-d="5" aria-label="Sat">S</button><button type="button" class="cap" data-d="6" aria-label="Sun">S</button></div>
+              <div class="sub2">She curates the hour, writes intros and backsells, and tells you why each pick is on the set.</div></div>
+            <div class="sn-cell"><div class="silk">5 O'CLOCK RUSH</div>
+              <div class="sn-row"><button class="cap" id="snRush" role="switch">5 o'clock rush</button>
+                <input type="time" class="input sn-time" id="snRushStart" value="17:00" aria-label="Rush start">
+                <span class="silk">TO</span>
+                <input type="time" class="input sn-time" id="snRushEnd" value="18:00" aria-label="Rush end"></div>
+              <div class="sn-days" id="snRushDays" data-key="rush_days"><button type="button" class="cap" data-d="0" aria-label="Mon">M</button><button type="button" class="cap" data-d="1" aria-label="Tue">T</button><button type="button" class="cap" data-d="2" aria-label="Wed">W</button><button type="button" class="cap" data-d="3" aria-label="Thu">T</button><button type="button" class="cap" data-d="4" aria-label="Fri">F</button><button type="button" class="cap" data-d="5" aria-label="Sat">S</button><button type="button" class="cap" data-d="6" aria-label="Sun">S</button></div>
+              <div class="sub2">Weekdays 5–6pm CT by default. Energy climbs through the commute.</div></div>
+            <div class="sn-cell"><div class="silk">COUNTDOWN</div>
+              <div class="sn-row"><button class="cap" id="snCd" role="switch">Countdown</button>
+                <button class="cap" type="button" data-cdsize="10">Top 10</button>
+                <button class="cap" type="button" data-cdsize="20">Top 20</button>
+                <input type="time" class="input sn-time" id="snCdTime" value="19:00" aria-label="Countdown time"></div>
+              <div class="sn-days" id="snCdDays" data-key="countdown_days"><button type="button" class="cap" data-d="0" aria-label="Mon">M</button><button type="button" class="cap" data-d="1" aria-label="Tue">T</button><button type="button" class="cap" data-d="2" aria-label="Wed">W</button><button type="button" class="cap" data-d="3" aria-label="Thu">T</button><button type="button" class="cap" data-d="4" aria-label="Fri">F</button><button type="button" class="cap" data-d="5" aria-label="Sat">S</button><button type="button" class="cap" data-d="6" aria-label="Sun">S</button></div>
+              <div class="sub2">From library spins, favorites, and her picks. She intros each one like a real countdown.</div></div>
+            <div class="sn-cell"><div class="silk">8 O'CLOCK MORNING MIX</div>
+              <div class="sn-row"><button class="cap" id="snMorning" role="switch">Morning mix</button>
+                <input type="time" class="input sn-time" id="snMorningTime" value="08:00" aria-label="Morning mix time"></div>
+              <div class="sn-days" id="snMorningDays" data-key="morning_days"><button type="button" class="cap" data-d="0" aria-label="Mon">M</button><button type="button" class="cap" data-d="1" aria-label="Tue">T</button><button type="button" class="cap" data-d="2" aria-label="Wed">W</button><button type="button" class="cap" data-d="3" aria-label="Thu">T</button><button type="button" class="cap" data-d="4" aria-label="Fri">F</button><button type="button" class="cap" data-d="5" aria-label="Sat">S</button><button type="button" class="cap" data-d="6" aria-label="Sun">S</button></div>
+              <div class="sub2">Daily 8am CT. She counts down her top 5 smoother, uplifting wake-up tracks, with a little weather and day-ahead banter, and rotates them through the week.</div></div>
+            <div class="sn-cell"><div class="silk">10 O'CLOCK LATE NIGHT LOOPS</div>
+              <div class="sn-row"><button class="cap" id="snThug" role="switch">Late night loops</button>
+                <input type="time" class="input sn-time" id="snThugTime" value="22:00" aria-label="Late night loops time"></div>
+              <div class="sn-days" id="snThugDays" data-key="thug_days"><button type="button" class="cap" data-d="0" aria-label="Mon">M</button><button type="button" class="cap" data-d="1" aria-label="Tue">T</button><button type="button" class="cap" data-d="2" aria-label="Wed">W</button><button type="button" class="cap" data-d="3" aria-label="Thu">T</button><button type="button" class="cap" data-d="4" aria-label="Fri">F</button><button type="button" class="cap" data-d="5" aria-label="Sat">S</button><button type="button" class="cap" data-d="6" aria-label="Sun">S</button></div>
+              <div class="sub2">Nightly 10pm CT. She counts down her top 5 grimiest cuts and rotates them through the week.</div></div>
+          </div>
+          <div class="sn-ondemand lcd" id="snOnDemand" hidden></div>
+          <div class="sn-setbox lcd">
+            <div class="sn-row sn-set-h">
+              <span class="silk">UPCOMING SETLIST</span>
+              <button class="cap" type="button" data-settab="lunch">Lunch</button>
+              <button class="cap" type="button" data-settab="rush">Rush</button>
+              <button class="cap" type="button" data-settab="countdown">Countdown</button>
+              <button class="cap" type="button" data-settab="morning">Morning Mix</button>
+              <button class="cap" type="button" data-settab="thug">Late Night Loops</button>
+              <span style="flex:1"></span>
+              <button class="cap" type="button" id="snSetRebuild">Rebuild</button>
+              <button class="cap" type="button" id="snSetLock">Lock set</button>
+            </div>
+            <div class="sub2" id="snSetNote"></div>
+            <div class="sn-setlist" id="snSetlist"></div>
+          </div>
+
+                    <div class="sn-segs" id="snSegs">
+            <label><input type="checkbox" data-seg="time"><span>Time</span></label><label><input type="checkbox" data-seg="weather"><span>Local weather</span></label>
+            <label><input type="checkbox" data-seg="news"><span>Local news</span></label><label><input type="checkbox" data-seg="spurs"><span>Sports</span></label>
+            <label><input type="checkbox" data-seg="picks"><span>Picks</span></label><label><input type="checkbox" data-seg="nba"><span>Scores</span></label>
+            <label><input type="checkbox" data-seg="tracks"><span>Track callouts</span></label><label><input type="checkbox" data-seg="drops"><span>Drops + jingles</span></label>
+            <label><input type="checkbox" data-seg="jokes"><span>Jokes</span></label></div>
+          <div class="sn-actions">
+            <span class="silk">PREVIEW (BROWSER ONLY)</span>
+            <button class="cap cyan" data-snprev="break">▶ Break</button><button class="cap cyan" data-snprev="spurs">▶ Sports + picks</button><button class="cap cyan" data-snprev="skit">▶ Skit</button><button class="cap cyan" data-snprev="show">▶ Show intro</button><button class="cap cyan" data-snprev="talk_show">▶ Talk show</button><button class="cap cyan" data-snprev="lunch">▶ Lunch intro</button><button class="cap cyan" data-snprev="rush">▶ Rush intro</button><button class="cap cyan" data-snprev="countdown">▶ Countdown</button><button class="cap cyan" data-snprev="thug">▶ Late night loops</button><button class="cap cyan" data-snprev="morning">▶ Morning mix</button>
+            <span style="flex:1"></span>
+            <span class="silk">ON AIR</span>
+            <button class="cap amber lit" data-snair="break">Air a break now</button><button class="cap amber" data-snair="skit">Air a skit</button><button class="cap red" data-snair="show">Start Host Show</button><button class="cap amber" data-snair="talk_show">Start talk show</button><button class="cap amber" data-snair="lunch">Start lunch mix</button><button class="cap amber" data-snair="rush">Start 5 o'clock rush</button><button class="cap amber" data-snair="countdown">Start countdown</button><button class="cap amber" data-snair="thug">Start late night loops</button><button class="cap amber" data-snair="morning">Start morning mix</button></div>
+          <div class="sn-player lcd"><audio id="snAudio" controls preload="none"></audio><div class="sn-script" id="snScript"><span class="silk">Script of the last preview shows here.</span></div></div>
+          <div class="sn-chat lcd" id="snChatBox">
+            <div class="sn-chat-h"><span class="silk">CHAT WITH <b class="digits glow-c" id="snChatName">HOST ONE</b></span>
+              <span class="sub2" id="snChatLlm" title="Whether a language model is powering her answers">Rule-based agent</span>
+              <button class="cap" type="button" id="snChatClear" title="Clear this chat (notes stay)">Clear chat</button></div>
+            <div class="sn-row sn-health-row"><span class="silk">OPINIONS</span><b class="digits glow-a" id="snOpinions">—</b><span class="sub2" id="snHealth">Self-check is quiet.</span></div>
+            <div class="sn-chat-log" id="snChatLog" role="log" aria-live="polite"></div>
+            <form class="sn-chat-in" id="snChatForm">
+              <input class="input" id="snChatText" maxlength="2000" autocomplete="off" placeholder="Ask what's playing, or tell her what to talk about…">
+              <button class="cap cyan lit" type="submit">Send</button></form>
+          </div>
+        </div>
+        <div class="box plate oa-voice"><h3><i class="led" id="oaMicLed"></i>VOICE FX<span class="oa-fxname digits glow-c" id="oaFxName">NORMAL</span><span style="flex:1"></span>
+            <button class="cap" id="oaConfig">Config</button><button class="cap" id="oaMicEq">EQ</button><button class="cap red" id="oaMicOn">Mic On</button></h3>
+          <div class="oa-presets" id="oaPresets"><button class="cap" data-pre="normal">Normal</button><button class="cap" data-pre="deep">Deep</button><button class="cap" data-pre="demon">Demon</button><button class="cap" data-pre="chipmunk">Chipmunk</button><button class="cap" data-pre="robot">Robot</button><button class="cap" data-pre="alien">👽 Alien</button><button class="cap" data-pre="radio">Radio</button><button class="cap" data-pre="phone">Phone</button><button class="cap" data-pre="echo">Echo</button><button class="cap" data-pre="stadium">Stadium</button></div>
+          <div class="oa-out sn-row"><span class="silk">HEAR HOST ONE ON</span><button class="cap" type="button" data-out="headphones">Headphones</button><button class="cap" type="button" data-out="speaker">Speaker</button><input type="range" class="oa-monvol" min="0" max="100" value="90" aria-label="Monitor volume"><span class="sub2 oa-outnote"></span></div>
+          <div class="oa-pitch"><span class="silk">PITCH</span><input type="range" id="oaPitch" min="-12" max="12" step="1" value="0"><b class="digits glow-c" id="oaPitchV">0 st</b></div>
+          <div class="oa-voice-body">
+            <div class="oa-ptt-col"><button class="oa-ptt" id="oaPtt" type="button"><svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg><span>PRESS TO TALK</span></button>
+              <button class="cap" id="oaLock">Lock Mic</button><div class="silk" id="oaMicDev" style="max-width:150px;text-align:center;opacity:.8">MIC NOT OPEN</div></div>
+            <div class="oa-strip"><div class="oa-fader" id="oaFMusic" tabindex="0" role="slider" aria-label="MUSIC" aria-valuemin="0" aria-valuemax="100"><div class="silk">MUSIC</div><div class="slot"><i class="scale"></i><div class="cap-k"></div></div><div class="fv digits">0.0</div></div><button class="cap amber" id="oaAuto" title="Duck the music under the mic">Auto</button></div>
+            <div class="oa-strip"><div class="oa-vs"><button class="cap" id="oaV" title="Voice changer in/out">V</button><button class="cap" id="oaS" title="Silence mic">S</button></div><div class="oa-fader" id="oaFMic" tabindex="0" role="slider" aria-label="MIC" aria-valuemin="0" aria-valuemax="100"><div class="silk">MIC</div><div class="slot"><i class="scale"></i><div class="cap-k"></div></div><div class="fv digits">0.0</div></div><div class="oa-ac"><button class="cap red" id="oaMicAir">Air</button><button class="cap" id="oaMicCue">Cue</button></div></div>
+            <div class="oa-meter"><div class="silk">AIR L / R</div><div class="oa-mwrap"><div class="cvw"><canvas id="oaMeter"></canvas></div><div class="oa-scale"><span>0</span><span>-6</span><span>-12</span><span>-18</span><span>-24</span><span>-30</span><span>-36</span><span>-42</span><span>-48</span><span>-54</span><span>-60</span></div></div><div class="digits glow-g" id="oaMeterVal" style="font-size:11px;text-align:center">— / —</div></div>
+          </div></div>
+
+        <div class="box plate oa-sfx"><h3><i class="led on amber"></i>SOUND FX<span style="flex:1"></span><button class="cap" id="oaMenu">Menu</button><button class="cap" id="oaSfxEq">EQ</button>
+            <button class="cap" id="oaPrev" aria-label="Previous page">◀</button><span class="digits glow-a" id="oaPage" style="font-size:12px">PAGE 1/3</span><button class="cap" id="oaNext" aria-label="Next page">▶</button></h3>
+          <div class="oa-sfx-body"><div class="oa-pads" id="oaPads"></div>
+            <div class="oa-strip"><div class="oa-fader" id="oaFSfx" tabindex="0" role="slider" aria-label="FX VOL" aria-valuemin="0" aria-valuemax="100"><div class="silk">FX VOL</div><div class="slot"><i class="scale"></i><div class="cap-k"></div></div><div class="fv digits">0.0</div></div><div class="oa-ac"><button class="cap red" id="oaSfxAir">Air</button><button class="cap" id="oaSfxCue">Cue</button></div><button class="cap red lit oa-stop" id="oaStop">■ STOP</button></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIDEOS: MP4 clips for the the public site video player -->
+    <section class="page" id="p-videos">
+      <div class="ph"><h1>VIDEOS</h1><span class="sp"></span><span class="silk" id="vidCount"></span><a class="cap" href="../#video" target="_blank" rel="noopener" style="text-decoration:none">View player ↗</a></div>
+      <div class="box plate"><h3><i class="led on blue"></i>UPLOAD CLIPS<span style="flex:1"></span><span class="silk">Plays in the video player under the video deck on the public site</span></h3>
+        <div class="vid-drop" id="vidDrop"><input type="file" id="vidFiles" accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" multiple hidden>
+          <div class="vid-drop-ic">⬆</div><b>Drop MP4s here or <button class="cap blue lit" id="vidPick" type="button">Choose videos</button></b>
+          <span class="sub2">From your phone: tap Choose videos → Photo Library or Files. MP4 / MOV / WebM. The station converts each clip to H.264 and makes a poster. Use Wi-Fi for big files.</span></div>
+        <ul class="vid-uploads" id="vidUploads"></ul>
+        <div id="vidUsage" style="margin-top:10px"></div></div>
+      <div class="box plate" style="margin-top:12px"><h3><i class="led on amber"></i>PLAYER ORDER<span style="flex:1"></span><span class="silk">Edit a title and press Enter · drag or ▲▼ to reorder · switch to hide</span></h3>
+        <ol class="vid-list" id="vidList"></ol></div>
+    </section>
+    <!-- LIBRARY -->
+    <section class="page" id="p-library">
+      <div class="lib-air-wrap" id="libAirWrap">
+      <div class="lib-air plate" id="libAir" role="region" aria-label="Live controls">
+        <div class="lib-air-status lcd">
+          <i class="led" id="libLiveLed"></i>
+          <div>
+            <div class="silk" id="libAirLbl">ON AIR</div>
+            <div class="digits glow-g" id="libAirSrc">AUTODJ</div>
+          </div>
+        </div>
+        <div class="lib-air-np lcd">
+          <div class="silk">NOW PLAYING <span id="libRem"></span></div>
+          <div class="ttl" id="libNpT">—</div>
+          <div class="sub2" id="libNpA"></div>
+        </div>
+        <div class="lib-air-acts">
+          <button type="button" class="cap" id="libSkip">⏭ Skip track</button>
+          <a class="cap red lit" href="#onair" id="libGoLive" style="text-decoration:none">● GO LIVE</a>
+          <button type="button" class="cap lit" id="libQToggle" aria-expanded="true" aria-controls="libQPanel">Up Next <span class="lib-qbadge" id="libQCount">0</span></button>
+        </div>
+      </div>
+      <div class="lib-qpanel lcd" id="libQPanel" role="region" aria-label="Up Next">
+        <div id="libQMimi" class="lib-qmimi" hidden></div>
+        <div class="lib-qlist" id="libQList"></div>
+      </div>
+      </div>
+      <div class="ph"><h1>LIBRARY</h1><span class="sp"></span>
+        <input class="input search" id="q" placeholder="Search title, artist, album…" type="search" enterkeyhint="search">
+        <div class="seg" id="libDays"><button type="button" class="cap lit" data-v="all">All</button><button type="button" class="cap" data-v="7">7 days</button><button type="button" class="cap" data-v="30">30 days</button><button type="button" class="cap" data-v="hosts">Host One / Host Two</button><button type="button" class="cap" data-v="library">Library</button></div>
+        <label class="cap blue lit up-btn" style="--c:#2F6BFF">⬆ Upload<input type="file" id="up" multiple accept="audio/*,audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,audio/flac,audio/x-wav,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.mp4" hidden></label></div>
+      <div class="up-status silk" id="upStatus" hidden></div>
+      <div class="cols" style="grid-template-columns:236px 1fr 340px">
+        <div class="box plate tree" id="tree"></div>
+        <div class="box plate"><div class="lcd scroll" style="padding:0"><table class="grid" id="tracks"></table></div>
+          <div style="display:flex;gap:8px;margin-top:10px;align-items:center"><button class="cap green lit" id="qAdd">＋ Queue next</button><button class="cap" id="qEnd">Add to end</button><button class="cap amber lit" id="editTags" type="button">✎ Edit tags</button><button class="cap" id="bulkEdit" type="button">Bulk rename</button><button class="cap">Add to playlist</button><span class="sp" style="flex:1"></span><span class="silk" id="libCount"></span></div></div>
+        <div class="box plate"><h3><i class="led on blue"></i>UP NEXT<span style="flex:1"></span><span class="silk" id="qInfo"></span></h3>
+          <div class="scroll" id="queue"></div><div class="groove"></div>
+          <h3><i class="led on amber"></i>HISTORY</h3><div class="scroll" id="hist" style="max-height:40%"></div></div>
+      </div>
+    </section>
+
+    <!-- LIVE CONTROL -->
+    <section class="page" id="p-live">
+      <div class="ph"><h1>LIVE CONTROL</h1><span class="sp"></span><a class="cap red lit" href="#onair" id="goLiveJump" style="text-decoration:none">● GO LIVE</a><button class="cap" id="skip">⏭ Skip track</button><button class="cap amber lit" id="toAuto">Hand back to AutoDJ</button></div>
+      <div class="cols" style="grid-template-columns:1.25fr 1fr;grid-template-rows:auto auto auto minmax(160px,1fr)">
+        <div class="box plate" style="grid-column:1/-1"><h3>AIR CHAIN</h3>
+          <div class="chain">
+            <div class="node plate" id="nLive"><i class="led" id="lLive"></i><div class="nm">LIVE DJ</div><div class="silk" id="nLiveS">MAC STUDIO · HTTPS PUT</div></div><div class="wire" id="w1"></div>
+            <div class="node plate" id="nAuto"><i class="led"></i><div class="nm">AUTODJ</div><div class="silk" id="nAutoS">ROTATION · CROSSFADE</div></div><div class="wire" id="w2"></div>
+            <div class="node plate" id="nSafe"><i class="led"></i><div class="nm">SAFETY LOOP</div><div class="silk">STATION ID</div></div><div class="wire hot" id="w3"></div>
+            <div class="node plate" id="nOut"><i class="led on"></i><div class="nm">LIMITER</div><div class="silk">−16 LUFS · −1.5 dBTP</div></div><div class="wire hot" id="w4"></div>
+            <div class="node plate" id="nIce"><i class="led on"></i><div class="nm">ICECAST</div><div class="silk" id="mountsS">MP3 128 · AAC 96 · HLS</div></div>
+          </div></div>
+        <div class="box plate"><h3>KILL SWITCH</h3>
+          <div class="bigkill"><div class="kill" id="killBig"><div class="dome">KILL</div><div class="cover"></div><div class="lbl">LIFT COVER · TAP / HOLD 2s</div></div>
+            <div class="stage">
+              <div class="lcd" style="padding:12px 14px"><div class="silk">STATE</div><div class="digits glow-g" style="font-size:22px" id="killState">NORMAL</div><div class="sub2" id="killDesc">Live input armed · AutoDJ standby</div></div>
+              <div style="display:flex;gap:8px"><button class="cap red" id="kSafe">TAP · CUT LIVE + MIC</button><button class="cap red" id="kOff">CONFIRM · OFF AIR</button><button class="cap green lit" id="kRestore">RESTORE</button></div>
+              <div class="silk" style="opacity:.8">Server-side: works even if the Mac app is closed or crashed. Shortcut ⌘⇧K (tap) · ⌘⇧⌥K (off air). Every action is logged.</div>
+            </div></div></div>
+        <div class="box plate"><h3>ON AIR NOW</h3>
+          <div style="display:flex;gap:14px;align-items:center"><div class="art-frame" id="lvArtFrame"><img id="lvArt" src="assets/art-station.jpg" width="92" height="92" alt="Now playing"></div>
+            <div style="flex:1;min-width:0"><div class="ttl" id="lvT" style="font-size:18px">—</div><div class="sub2" id="lvA" style="font-size:13px">—</div>
+              <div class="lcd amber" style="padding:6px 10px;margin-top:8px;display:flex;justify-content:space-between"><span class="silk glow-a">REMAINING</span><span class="digits glow-a" id="lvRem" style="font-size:20px">-0:00</span></div></div></div>
+          <div class="silk" style="margin:12px 0 4px">PROGRAM L / R</div><div class="vu" id="vuL"></div><div class="vu" id="vuR" style="margin-top:4px"></div></div>
+        <div class="box plate" style="grid-column:1/-1;flex:none;min-height:min-content" id="fixOps"><h3><i class="led on amber"></i>STREAM FIX<span style="flex:1"></span><button class="cap amber lit" id="autoFix">⚡ AUTO FIX</button></h3>
+          <div id="fixHealth" style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:10px"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <span class="silk">REBUFFER</span><button class="cap" data-op="rebuffer" data-level="normal">Normal</button><button class="cap" data-op="rebuffer" data-level="safe">Safe</button><button class="cap" data-op="rebuffer" data-level="max">Max</button>
+            <span style="width:12px"></span><button class="cap" data-op="reconnect">Reconnect source</button><button class="cap" data-op="restart_autodj">Restart AutoDJ</button><button class="cap" data-op="skip">Skip bad track</button>
+            <button class="cap" data-op="safety_on">Safety loop ON</button><button class="cap" data-op="safety_off">Safety loop OFF</button><span style="flex:1"></span><button class="cap red" data-op="restart_icecast" title="Last resort">Restart Icecast ⚠</button></div>
+          <pre id="fixLog" class="lcd green" style="margin:10px 0 0;padding:8px 10px;max-height:110px;overflow:auto;font:600 12px/1.45 ui-monospace,monospace;color:#8dffae;white-space:pre-wrap;min-height:40px"></pre></div>
+        <div class="box plate" style="grid-column:1/-1;min-height:180px"><h3>LISTENERS · LAST 24 H<span style="flex:1"></span><span class="silk" id="gInfo"></span></h3><div class="lcd" style="flex:1;padding:6px"><canvas class="graph" id="g1"></canvas></div></div>
+      </div>
+    </section>
+
+    <!-- SCHEDULE -->
+    <section class="page" id="p-schedule">
+      <div class="ph"><h1>SCHEDULE</h1><span class="sp"></span>
+        <div class="seg" id="calView"><button class="cap" data-v="1">Day</button><button class="cap" data-v="4">4 Days</button><button class="cap lit" data-v="7">Week</button><button class="cap" data-v="30">Month</button></div>
+        <button class="cap blue lit" id="newShow">＋ New show</button></div>
+      <div class="box plate" style="height:calc(100% - 52px);min-height:520px"><div class="cal lcd" id="cal"></div></div>
+      <div class="box plate" style="margin-top:12px"><h3><i class="led on amber"></i>EDIT SCHEDULE<span style="flex:1"></span><span class="silk">Saves straight to the station · the public site updates on its own · tap a show in the calendar to edit it</span></h3>
+        <div class="scroll"><table class="grid sched-list" id="schedList"></table></div></div>
+    </section>
+
+    <section class="page" id="p-playblocks"><div class="ph"><h1>PLAYBLOCKS</h1><span class="sp"></span><button class="cap blue lit">＋ New playblock</button></div><div class="cols" id="pbs" style="grid-template-columns:repeat(3,1fr);height:auto"></div></section>
+    <section class="page" id="p-rules"><div class="ph"><h1>SEPARATION RULES</h1></div><div class="box plate" style="max-width:640px"><div class="kv" id="rules"></div><div style="margin-top:14px"><button class="cap green lit" id="saveRules">Save rules</button></div></div></section>
+    <section class="page" id="p-events"><div class="ph"><h1>SCHEDULED EVENTS</h1><span class="sp"></span><div class="seg" id="evTabs" role="tablist"><button type="button" class="cap lit on-sw" role="tab" data-evtab="events">Events</button><button type="button" class="cap" role="tab" data-evtab="manager">Manager</button></div></div>
+      <div id="evPaneEvents"><div class="box plate"><table class="grid" id="evs"></table></div>
+          <div class="sn-chat lcd" id="snGroupBox"><div class="sn-chat-h"><span class="silk">CREW SEGMENTS</span></div>
+            <div id="snGroupLog" hidden></div>
+            <div class="sn-row sn-quick"><span class="silk">ON THE SPOT</span>
+              <input class="input" id="snQuickText" maxlength="240" autocomplete="off" placeholder="Anything: a roast, a fake ad, hot take, absurd story…" style="flex:1;min-width:180px">
+              <button class="cap amber lit" id="snQuickAir" type="button">Air after this track</button>
+              <span class="sub2" id="snQuickNote">Blank = surprise me. The crew researches, writes and voices it, then it airs at the end of this track. You can also tell them in chat: "make a segment about…"</span></div>
+            <div class="sn-row sn-crewseg"><span class="silk">CREW SEGMENT</span>
+              <select id="snCrewFmt" aria-label="Segment format"><option value="">Surprise me</option><option value="hot_takes">Hot takes</option><option value="hiphop_history">Hip hop history minute</option><option value="callin_skit">Call-in line</option><option value="gta_roundtable">Game &amp; pop culture roundtable</option><option value="would_you_rather">Would you rather</option><option value="roast_track">Roast the last track</option></select>
+              <button class="cap" id="snCrewAir" type="button">Air it next</button><span class="sub2" id="snCrewAirNote">Needs Host Two on shift. Takes ~1 min to build, then airs after the current song.</span></div>
+            <!-- SHOW IDEAS: hidden while html[data-show-ideas] is not "on". Keep the nodes so sonia.js can still update them without errors. -->
+            <div class="sn-show-ideas">
+            <div class="sn-ideas-h" style="margin-top:6px"><div class="silk">SHOW IDEAS · NEED YOUR OK <span class="sub2" id="snIdeaCount"></span></div><button class="cap ice" type="button" id="snApproveAll" disabled>Approve All</button></div>
+            <div class="sn-ideas" id="snIdeas"><span class="sub2">No ideas yet.</span></div>
+            </div>
+            <div class="silk" style="margin-top:10px">PLANNED BITS · PERSONALITY BANK <span class="sub2" id="snBankCount"></span></div>
+            <div class="sn-ideas" id="snBank"><span class="sub2">Bits they write for after upcoming tracks land here. Off-air until you approve one.</span></div>
+          </div></div>
+
+      <div id="evPaneManager" hidden>
+        <div class="box plate mgr-wrap">
+          <div class="mgr-head"><span class="silk">STATION MANAGER</span><span class="sub2" id="mgrUpdated">Updating…</span></div>
+          <p class="sub2 mgr-lead">The Boss keeps the clock, the mix, and Host One&rsquo;s readiness in line. Listeners can watch this tab. Commanding her uses the same owner sign-in as the rest of the dashboard.</p>
+          <div class="mgr-card lcd mgr-boss-card">
+            <div class="mgr-boss-card-h">
+              <div class="silk">THE BOSS · STATION MANAGER</div>
+              <div class="mgr-view-toggle" role="tablist" aria-label="Portrait mode">
+                <button type="button" class="mgr-view-btn" data-view="video" aria-pressed="false">Portrait</button>
+                <button type="button" class="mgr-view-btn" data-view="pixel" aria-pressed="true">Pixel Room</button>
+              </div>
+            </div>
+            <div class="mgr-avatar" id="mgrAvatar" data-state="idle" data-view="pixel">
+              <div class="mgr-avatar-frame">
+                <div class="mgr-avatar-ring" aria-hidden="true"></div>
+                <div class="mgr-avatar-stage">
+                  <video class="mgr-avatar-video" id="mgrAvatarVideo" muted playsinline hidden></video>
+                  <img class="mgr-avatar-fallback" id="mgrAvatarFallback" src="assets/boss-face.png" alt="The Boss, station manager" width="544" height="544" hidden>
+                  <div class="mgr-pixel-room" id="mgrPixelRoom" hidden>
+                    <canvas id="mgrPixelCanvas" width="320" height="320" aria-label="The Boss and Host Two in the control room"></canvas>
+                    <div class="mgr-px-bubble" id="mgrPxBubble" hidden></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="bx-upwrap" id="bxUpWrap" hidden>
+              <button type="button" class="cap bx-upload-main" id="bxUploadMain">&#128247; Upload photo</button>
+              <span class="sub2" id="bxUpMsg">Change her picture (JPG, PNG, HEIC, WebP). Older pics stay in Boss Controls.</span>
+            </div>
+            <div class="mgr-chat">
+              <div class="mgr-chat-h"><span class="sub2" id="mgrChatStatus">On watch</span></div>
+              <div class="mgr-chat-log" id="mgrChatLog" role="log" aria-live="polite"></div>
+              <form class="mgr-chat-in" id="mgrChatForm" hidden method="post" action="#" onsubmit="return false;">
+                <input class="input" id="mgrChatInput" type="text" maxlength="500" placeholder="Tell the Boss what to do&hellip;" autocomplete="off" enterkeyhint="send">
+                <button type="submit" class="cap" id="mgrChatSend">Send</button>
+              </form>
+              <div class="mgr-signin" id="mgrSignIn">
+                <button type="button" class="cap mgr-signin-btn" id="mgrSignInBtn">Sign in to command the Boss</button>
+              </div>
+              <p class="sub2 mgr-chat-note" id="mgrChatNote">Read-only for listeners. Sign in with the same owner password you use for the dashboard to talk to her.</p>
+              <p class="sub2 mgr-chat-err" id="mgrChatErr" hidden></p>
+            </div>
+          </div>
+          <div class="mgr-card lcd bx-panel" id="bxPanel" hidden>
+            <div class="silk">BOSS CONTROLS</div>
+            <button type="button" class="cap bx-toggle" id="bxToggle" aria-pressed="true">Boss Advanced Intelligence: ON</button>
+            <p class="sub2" id="bxToggleNote"></p>
+            <p class="sub2">Chat works too: “boss, advanced off” / “boss, advanced on”, “run a full check”, “approve”.</p>
+            <div class="bx-actions"><button type="button" class="cap" id="bxDiag">Run full check now</button></div>
+            <p class="sub2 bx-out" id="bxDiagOut"></p>
+            <div id="bxPending"></div>
+            <div class="silk">HER PICTURE</div>
+            <div class="bx-avs" id="bxAvatars"></div>
+            <button type="button" class="cap bx-upload-main" id="bxUploadBtn">&#128247; Upload photo</button>
+            <input type="file" id="bxUpload" accept="image/*,.heic,.heif,.jpg,.jpeg,.png,.webp" hidden>
+            <details class="bx-audit-wrap"><summary class="silk">ACTION LOG (what she did and why)</summary><div class="bx-audit" id="bxAudit"></div></details>
+          </div>
+          <div class="mgr-grid">
+            <div class="mgr-card lcd">
+              <div class="silk">TODAY&rsquo;S SHOWS</div>
+              <div class="scroll"><table class="grid" id="mgrShows"><tbody><tr><td class="sub2">Loading…</td></tr></tbody></table></div>
+            </div>
+            <div class="mgr-card lcd">
+              <div class="silk">HOST ONE READINESS</div>
+              <div id="mgrReady"><span class="sub2">Loading…</span></div>
+            </div>
+          </div>
+          <div class="mgr-card lcd">
+            <div class="silk">COUNTDOWN ROTATION</div>
+            <div id="mgrRotation"><span class="sub2">Loading…</span></div>
+          </div>
+          <div class="mgr-card lcd">
+            <div class="silk">SONG DIVERSITY</div>
+            <div id="mgrDiversity"><span class="sub2">Loading…</span></div>
+          </div>
+          <div class="mgr-card lcd">
+            <div class="silk">ALERTS</div>
+            <div id="mgrAlerts"><span class="sub2">None right now.</span></div>
+          </div>
+          <div class="mgr-card lcd">
+            <div class="silk">RECENT AUTO-FIXES</div>
+            <div id="mgrFixes"><span class="sub2">None yet.</span></div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+    <section class="page" id="p-listeners">
+      <div class="ph"><h1>LISTENERS</h1><span class="exdata" id="exData">EXAMPLE DATA</span><span class="sp"></span>
+        <div class="seg" id="geoDays"><button class="cap lit" data-v="1">Today</button><button class="cap" data-v="7">7 days</button><button class="cap" data-v="30">30 days</button></div></div>
+      <div class="cols geo-cols">
+        <div class="box plate mapbox"><h3><i class="led on blue"></i>LIVE WORLD MAP<span style="flex:1"></span><span class="silk" id="mapInfo"></span></h3>
+          <div class="lcd globe" id="globe"><img src="assets/world-dots.png" alt="World map of listeners"><canvas id="mapc"></canvas><div class="maptip" id="mapTip"></div>
+            <div class="legend silk"><i style="--s:6px"></i>1–9<i style="--s:10px"></i>10–49<i style="--s:15px"></i>50+</div></div></div>
+        <div class="box plate counters"><h3><i class="led on amber"></i>AUDIENCE</h3>
+          <div class="lcd amber bigc"><div class="k glow-a">LISTENING NOW</div><div class="digits glow-a" id="gNow">0</div></div>
+          <div class="lcd amber bigc sm"><div class="k glow-a">PEAK TODAY</div><div class="digits glow-a" id="gPeak">0</div></div>
+          <div class="lcd gold bigc sm"><div class="k glow-gold">ALL-TIME PEAK</div><div class="digits glow-gold" id="gAll">0</div></div>
+          <div class="groove"></div><h3><i class="led on green"></i>REGIONS</h3><div id="gRegions" class="bars"></div></div>
+        <div class="box plate"><h3><i class="led on blue"></i>TOP COUNTRIES</h3><div id="gCountries" class="bars"></div></div>
+        <div class="box plate"><h3><i class="led on blue"></i>TOP CITIES</h3><div id="gCities" class="bars"></div></div>
+        <div class="box plate"><h3><i class="led on amber"></i>SESSION LENGTH</h3><div id="gHist" class="hist"></div></div>
+      </div>
+      <div class="attrib silk">City / country aggregates only · listener IP addresses are never stored or shown · <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a> (CC BY 4.0) · map data: Natural Earth</div>
+    </section>
+
+    <section class="page" id="p-health">
+      <div class="ph"><h1>HEALTH</h1></div>
+      <div class="cols" style="grid-template-columns:1fr 1fr 1fr;grid-template-rows:auto 1fr">
+        <div class="box plate"><h3>STREAM</h3><div class="kv" id="hStream"></div></div>
+        <div class="box plate"><h3>SERVER</h3><div class="kv" id="hSrv"></div></div>
+        <div class="box plate"><h3>AUDIT LOG</h3><div class="scroll" id="hAudit" style="max-height:160px"></div></div>
+        <div class="box plate" style="grid-column:1/-1"><h3>LISTENERS / PEAK</h3><div class="lcd" style="flex:1;padding:6px"><canvas class="graph" id="g2"></canvas></div></div>
+      </div></section>
+    <section class="page" id="p-widgets"><div class="ph"><h1>WIDGETS</h1></div>
+      <div class="cols" style="grid-template-columns:1fr 1fr;height:auto">
+        <div class="box plate"><h3>EMBEDDABLE PLAYER</h3><iframe id="wPrev" style="border:0;width:100%;height:150px;border-radius:12px" src="embed/player.html"></iframe><div class="lcd code" id="wCode1"></div></div>
+        <div class="box plate"><h3>LISTEN LINKS</h3><div class="kv" id="wLinks"></div><h3 style="margin-top:14px">NOW-PLAYING + REQUEST FORM</h3><div class="lcd code" id="wCode2"></div></div>
+      </div></section>
+    <section class="page" id="p-settings"><div class="ph"><h1>SETTINGS</h1></div>
+      <div class="box plate" style="max-width:720px"><h3>THEME</h3><div class="seg" id="themes"><button class="cap" data-t="et">Default blue</button><button class="cap" data-t="livegold">Live Gold</button><button class="cap" data-t="neonvapor">Neon Vapor</button><button class="cap" data-t="spblack">SP Black</button><button class="cap" data-t="flnight">FL Night</button></div>
+      <div class="groove"></div><div class="kv" id="sets"></div><div style="margin-top:12px"><button class="cap" id="logout">Log out</button></div></div></section>
+  </main>
+</div>
+<div class="banner-off lcd red glow-r">■ OFF AIR — OUTPUTS STOPPED · PRESS RESTORE</div>
+<div id="vidPrev" class="tag-modal" hidden></div>
+<div id="schedModal" class="tag-modal" hidden></div>
+<div id="oaSheet" class="tag-modal oa-sheet" hidden></div>
+<div id="tagModal" class="tag-modal" hidden>
+  <form class="plate box tag-card" id="tagForm">
+    <h2 id="tagModalTitle">Edit tags</h2>
+    <p class="sub2" id="tagModalHint">Renames are saved on the station and used for Icecast now-playing, the public site, and On Air Now.</p>
+    <div id="tagSingle">
+      <label class="silk">Title<input class="input" id="tagTitle" maxlength="200" autocomplete="off"></label>
+      <label class="silk">Artist<input class="input" id="tagArtist" maxlength="200" autocomplete="off"></label>
+    </div>
+    <div id="tagBulk" hidden>
+      <label class="silk">Set artist on all selected<input class="input" id="tagArtistAll" maxlength="200" placeholder="Leave blank to keep each track’s artist" autocomplete="off"></label>
+      <div class="scroll tag-bulk-list" id="tagBulkList"></div>
+    </div>
+    <div class="tag-actions">
+      <button type="submit" class="cap green lit" id="tagSave">Save names</button>
+      <button type="button" class="cap" id="tagCancel">Cancel</button>
+      <span class="sub2" id="tagErr" role="alert"></span>
+    </div>
+  </form>
+</div>
+
+<div class="login"><form class="plate box login-card" id="loginF"><div class="brand" style="min-width:0"><div class="logo"><img src="assets/jlr-mark.png" alt="Jet Life Radio"></div><div><div class="word" style="font-size:20px">JET LIFE RADIO</div><div class="sub">BROADCASTER</div></div></div>
+  <input class="input" id="user" name="username" placeholder="Account (owner)" autocomplete="username" autocapitalize="off" spellcheck="false" enterkeyhint="next"><input class="input" type="password" id="pw" name="password" placeholder="Password" autocomplete="current-password" enterkeyhint="go"><input class="input" id="totp" name="totp" hidden inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code" enterkeyhint="go"><button type="submit" class="cap blue lit" id="loginBtn">Sign in</button><div class="sub2" id="loginErr" role="alert"></div></form></div>
+<script src="config.js"></script>
+<script src="lr/demo-core.js?v=lrl3"></script>
+<script src="lr/mock.js?v=lrl3"></script>
+<script src="lr/bridge.js?v=lrl3"></script>
+<script src="lr/app.js?v=lrl3"></script>
+<script src="lr/onair.js?v=lrl3"></script>
+<script src="lr/schedule-edit.js?v=lrl3"></script>
+<script src="lr/videos.js?v=lrl3"></script>
+<script src="lr/boss-room.js?v=lrl3"></script>
+<script src="lr/sonia.js?v=lrl3"></script>
+<script src="lr/boss-super.js?v=lrl3"></script>
+<script src="lr/identity.js?v=lrl3"></script>
+</body></html>
