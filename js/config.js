@@ -1,6 +1,6 @@
 /* Site configuration — the only place with station URLs. */
 window.ETB_SITE = {
-  prelaunch: true,   // flip to false once stream.jetliferadio.com is on the air
+  prelaunch: false,  // stream.jetliferadio.com is on the air (AutoDJ live since 2026-12-03)
   station: 'Jet Life Radio',
   tagline: 'Curren$y and the Jet Life Recordings catalog · live 24/7',
   api: 'https://stream.jetliferadio.com',              // ET Broadcaster API (now playing, schedule, map)
