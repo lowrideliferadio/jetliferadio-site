@@ -25,6 +25,7 @@
   frame.tabIndex = -1;
   frame.setAttribute('tabindex', '-1');
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  const PRELAUNCH_TEST = () => !!(window.ETB_SITE && ETB_SITE.prelaunch);   // prelaunch test radio plays through this iframe: leave it alone
   const PIN = (window.ETB_SITE && ETB_SITE.videoFirst) || { id: 'aA3C8HzuXzA', title: 'Raps and Low-riders S4 EP4' };
   const S = {list: [{ id: PIN.id, title: PIN.title || PIN.id, thumb: 'https://i.ytimg.com/vi/' + PIN.id + '/hqdefault.jpg' }], i: 0, loop: true, shuffle: false, overlay: true, wanted: false, enabled: true, playing: false, muted: false, vol: 100, t: 0, dur: 0, playerState: -1, radioHold: false};
   const stateCbs = [];
@@ -33,7 +34,9 @@
   function origin() { return location.origin || ''; }
   function embedSrc(videoId, autoplay) {
     // mute=0 is required: YouTube autoplay otherwise starts silent, and iOS will not unmute a hidden player later.
-    const q = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1', enablejsapi: '1', origin: origin(), mute: '0' });
+    // Ernie: the first video on the homepage autoplays MUTED ('bg'). mute=1 lets browsers allow autoplay; the viewer's
+    // own video Play / unmute turns sound on. User-started playback keeps mute=0 as before.
+    const q = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1', enablejsapi: '1', origin: origin(), mute: autoplay === 'bg' ? '1' : '0' });
     if (autoplay) q.set('autoplay', '1');
     return `${YT_ORIGIN}/embed/${encodeURIComponent(videoId)}?${q}`;
   }
@@ -140,9 +143,14 @@
   function act(a) {
     if (a === 'play') {
       S.radioHold = false;
+      if (S.bgAuto) {   // viewer takes over the muted autoplay: sound on; if it was already running, keep it running
+        S.bgAuto = false; S.muted = false; cmd('unMute'); cmd('setVolume', [S.vol || 100]);
+        S.wanted = true;
+        if (S.playing) { window.dispatchEvent(new Event('etb:video-play')); sync(); return; }
+      }
       if (S.playing) { S.wanted = false; cmd('pauseVideo'); S.playing = false; }
       else { S.wanted = true; if (!lastSrc || lastSrc.indexOf('/embed/') < 0) load(S.i, true); else cmd('playVideo'); S.playing = true; window.dispatchEvent(new Event('etb:video-play')); }
-    } else if (a === 'mute') { S.muted = !S.muted; cmd(S.muted ? 'mute' : 'unMute'); }
+    } else if (a === 'mute') { S.bgAuto = false; S.muted = !S.muted; cmd(S.muted ? 'mute' : 'unMute'); }
     else if (a === 'vol+') { S.muted = false; S.vol = Math.min(100, S.vol + 10); cmd('unMute'); cmd('setVolume', [S.vol]); }
     else if (a === 'vol-') { S.vol = Math.max(0, S.vol - 10); cmd('setVolume', [S.vol]); if (S.vol === 0) { S.muted = true; cmd('mute'); } }
     else if (a === 'next') next(1); else if (a === 'prev') next(-1);
@@ -170,9 +178,13 @@
     }
     if (state !== undefined) S.playerState = state;
     if (state === 1) {
-      S.playing = true; S.wanted = true;
-      if (S.muted) { S.muted = false; cmd('unMute'); cmd('setVolume', [S.vol || 100]); }
-      if (!S.radioHold) window.dispatchEvent(new Event('etb:video-play'));
+      S.playing = true;
+      if (S.bgAuto) { S.muted = true; }   // muted homepage autoplay: keep it silent and do not stop the radio
+      else {
+        S.wanted = true;
+        if (S.muted) { S.muted = false; cmd('unMute'); cmd('setVolume', [S.vol || 100]); }
+        if (!S.radioHold) window.dispatchEvent(new Event('etb:video-play'));
+      }
     } else if (state === 2) {
       S.playing = false;
     } else if (state === 0) {
@@ -193,6 +205,7 @@
   });
   window.addEventListener('etb:radio-play', () => {
     if (S.radioHold) return; // radio audio is this same visible iframe
+    if (S.bgAuto) return;   // muted homepage autoplay has no sound: let it keep playing next to the radio
     if (S.playing || S.wanted) { S.wanted = false; S.playing = false; cmd('pauseVideo'); sync(); }
   });
 
@@ -207,7 +220,7 @@
     mount(el, deckId) {          // called on every deck switch: restyle, keep the same iframe
       stage = el; stage.innerHTML = html(deckId); root = stage; const hold = stage.querySelector('.vhold'); if (hold) hold.appendChild(frame); if (window.ETB_tex) ETB_tex(stage, 'v' + (SKIN[deckId] ? deckId : 'nightrider'));
       stage.onclick = e => { const b = e.target.closest('[data-vact]'); if (b) { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); act(b.dataset.vact); } };
-      if (!lastSrc) { if (S.list.length) setFrame(embedSrc(S.list[S.i].id, false)); else setFrame(playlistSrc()); }
+      if (!lastSrc) { if (S.list.length) { S.bgAuto = !PRELAUNCH_TEST(); setFrame(embedSrc(S.list[S.i].id, S.bgAuto ? 'bg' : false)); } else setFrame(playlistSrc()); }
       fit(); sync();
     },
     fit,

@@ -154,7 +154,7 @@
       return {sr: ac.sampleRate, bass: band(60, 200), mid: band(500, 2000), high: band(8000, 16000), air: band(12000, 18000)};
     },
     diag() {
-      return {ac: ac ? ac.state : 'none', hooked: !!mediaSrc, routed: !!routed, nativeOnly: !!nativeOnly, inDom: !!(au && au.isConnected), crossOrigin: au && au.crossOrigin, src: (au && (au.currentSrc || au.src) || '').slice(0, 160), paused: !!(au && au.paused), currentTime: au ? au.currentTime : 0, playing: !!st.playing, muted: !!st.muted, real: !!st.real, rawMax: st.rawMax || 0, silentFor: +(st.silentFor || 0).toFixed(2), beat: +(st.beat || 0).toFixed(3), path: AUDIBLE_PATH};
+      return {ac: ac ? ac.state : 'none', hooked: !!mediaSrc, routed: !!routed, nativeOnly: !!nativeOnly, inDom: !!(au && au.isConnected), crossOrigin: au && au.crossOrigin, src: (au && (au.currentSrc || au.src) || '').slice(0, 160), paused: !!(au && au.paused), currentTime: au ? au.currentTime : 0, playing: !!st.playing, muted: !!st.muted, real: !!st.real, rawMax: st.rawMax || 0, silentFor: +(st.silentFor || 0).toFixed(2), beat: +(st.beat || 0).toFixed(3), path: AUDIBLE_PATH, tapOn: !!tap.on, tapMax: tap.max || 0, tapScheduled: +(tap.nextT || 0).toFixed(2), acTime: ac ? +ac.currentTime.toFixed(2) : 0};
     }
   };
   /* One persistent <audio> element. Never replace it, and never replace src while a session is alive.
@@ -223,7 +223,7 @@
     });
     sync();
   }
-  function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); clearTimeout(hookTimer); hookTimer = 0; if (PRE && window.ETB_TEST) ETB_TEST.pause(); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync(); }
+  function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); clearTimeout(hookTimer); hookTimer = 0; if (PRE && window.ETB_TEST) ETB_TEST.pause(); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; stopTap(); setStatus(''); sync(); }
   function scheduleReconnect(why) {
     if (!P.want || P.starting) return;
     if (why !== 'error' && why !== 'ended' && (isHolding() || (hasOpenSession() && !au.paused))) return;
@@ -291,6 +291,101 @@
   ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { tryHookFromGesture(); }, {passive: true}));   // iOS can suspend/interrupt the context
   function sync() { document.documentElement.classList.toggle('playing', st.playing); document.documentElement.classList.toggle('test-track', !!(PRE && st.playing)); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
 
+  /* viz3: Lowride Life Radio's muted decode tap, ported as-is (js/app.js there). iPhone Safari does not feed
+     AnalyserNode from a live Icecast stream through createMediaElementSource, and the tick2 hook can leave the
+     element un-routed (nativeOnly) so no analyser exists at all. A second copy of the same MP3 is fetched and
+     decoded into a muted analyser (gain 0) that only drives the visualizers. The audible <audio> is untouched. */
+  const BR_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const BR_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const tap = {on: false, ab: null, an: null, mute: null, freq: null, wave: null, nextT: 0, pending: 0, stopT: 0, failAt: 0};
+  function mp3FrameLen(b, i) {
+    if (i + 4 > b.length) return 0;
+    if (b[i] !== 0xff || (b[i + 1] & 0xe0) !== 0xe0) return 0;
+    const ver = (b[i + 1] >> 3) & 3, layer = (b[i + 1] >> 1) & 3;
+    const br = (b[i + 2] >> 4) & 15, sr = (b[i + 2] >> 2) & 3, pad = (b[i + 2] >> 1) & 1;
+    if (ver === 1 || layer !== 1 || br === 0 || br === 15 || sr === 3) return 0;
+    const v1 = ver === 3;
+    const srs = v1 ? [44100, 48000, 32000] : (ver === 2 ? [22050, 24000, 16000] : [11025, 12000, 8000]);
+    return ((v1 ? 144 : 72) * (v1 ? BR_V1 : BR_V2)[br] * 1000 / srs[sr] | 0) + pad;
+  }
+  function stopTap() {
+    if (tap.ab) { try { tap.ab.abort(); } catch (_) {} }
+    tap.on = false; tap.ab = null; tap.pending = 0; tap.nextT = 0; tap.stopT = 0;
+  }
+  function stopTapSoon() {
+    if (tap.on && st.vfreq !== tap.freq && !tap.stopT) tap.stopT = setTimeout(() => { tap.stopT = 0; if (tap.on && st.vfreq !== tap.freq) stopTap(); }, 1500);
+  }
+  function startTap() {
+    if (tap.on || !P.want || !ac || !SOURCES[0]) return;
+    if (tap.failAt && performance.now() - tap.failAt < 4000) return;
+    tap.on = true; tap.ab = new AbortController();
+    if (!tap.an) {
+      tap.an = ac.createAnalyser(); tap.an.fftSize = 2048; tap.an.smoothingTimeConstant = 0.25; tap.an._etbTap = 1;
+      tap.mute = ac.createGain(); tap.mute.gain.value = 0;
+      tap.an.connect(tap.mute); tap.mute.connect(ac.destination);
+    }
+    if (ac.state !== 'running') ac.resume().catch(() => {});   // a context first made outside the tap may be suspended (iOS)
+    const signal = tap.ab.signal;
+    (async () => {
+      const res = await fetch(SOURCES[0], {mode: 'cors', cache: 'no-store', credentials: 'omit', signal});
+      if (!res.ok || !res.body) throw new Error('tap');
+      const metaint = parseInt(res.headers.get('icy-metaint') || '0', 10) || 0;
+      const reader = res.body.getReader();
+      let buf = new Uint8Array(0), ice = metaint, rest = new Uint8Array(0);
+      const cat = (a, c) => { const n = new Uint8Array(a.length + c.length); n.set(a); n.set(c, a.length); return n; };
+      function takeIcy(chunk) {
+        if (!metaint) return chunk;
+        let out = new Uint8Array(0), i = 0;
+        chunk = cat(rest, chunk); rest = new Uint8Array(0);
+        while (i < chunk.length) {
+          if (ice > 0) { const n = Math.min(ice, chunk.length - i); out = cat(out, chunk.subarray(i, i + n)); i += n; ice -= n; continue; }
+          if (i >= chunk.length) break;
+          const m = chunk[i]; i += 1;
+          const L = m * 16;
+          if (i + L > chunk.length) { rest = chunk.subarray(i - 1); break; }
+          i += L; ice = metaint;
+        }
+        return out;
+      }
+      let frames = [];
+      const pump = () => new Promise(r => { if (tap.pending < 3) r(); else { const t = setInterval(() => { if (tap.pending < 3 || !tap.on) { clearInterval(t); r(); } }, 40); } });
+      for (;;) {
+        if (!P.want || !tap.on) return;
+        await pump();
+        const {done, value} = await reader.read();
+        if (done || !value) break;
+        buf = cat(buf, takeIcy(value));
+        let p = 0;
+        while (p + 4 < buf.length) {
+          const L = mp3FrameLen(buf, p);
+          if (L >= 24) {
+            if (p + L + 4 > buf.length) break;
+            if (mp3FrameLen(buf, p + L) >= 24) { frames.push(buf.subarray(p, p + L)); p += L; continue; }
+          }
+          p += 1;
+        }
+        buf = buf.subarray(p);
+        if (buf.length > 65536) buf = buf.subarray(buf.length - 8192);
+        while (frames.length >= 32 && tap.pending < 3) {
+          let n = 0; for (let i = 0; i < 32; i++) n += frames[i].length;
+          const mp3 = new Uint8Array(n); let o = 0;
+          for (let i = 0; i < 32; i++) { mp3.set(frames[i], o); o += frames[i].length; }
+          frames.splice(0, 32);
+          tap.pending++;
+          ac.decodeAudioData(mp3.buffer.slice(0)).then(decoded => {
+            tap.pending--;
+            if (!P.want || !tap.on || !tap.an) return;
+            const src = ac.createBufferSource(); src.buffer = decoded; src.connect(tap.an);
+            let t0 = Math.max(ac.currentTime + 0.04, tap.nextT || 0);
+            if (tap.nextT && tap.nextT < ac.currentTime - 0.15) t0 = ac.currentTime + 0.04;
+            src.start(t0); tap.nextT = t0 + decoded.duration;
+          }, () => { tap.pending--; });
+        }
+      }
+    })().catch(() => { tap.failAt = performance.now(); }).finally(() => { if (tap.ab && tap.ab.signal === signal) { tap.on = false; tap.ab = null; } });
+  }
+
+
   // log-spaced 64-band spectrum from the AnalyserNode on the live stream.
   // Idle/fallback motion only when there is no analyser signal. YouTube iframe audio cannot be tapped (cross-origin).
   const bins = Array.from({length: 65}, (_, i) => Math.round(2 * Math.pow(900 / 2, i / 64)));
@@ -298,22 +393,36 @@
     const s = st.spec;
     st.vfreq = vfreq; st.vwave = vwave; st.rawMax = 0;
     st.beat = Math.max(0, (st.beat || 0) - dt * 5.5);   // short beat release so the kick pulse does not smear
-    if (st.playing && anv) { anv.getByteFrequencyData(vfreq); anv.getByteTimeDomainData(vwave); let mx = 0; for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i]; st.rawMax = mx;
-      const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; } else st.silentFor = (st.silentFor || 0) + dt;
+    // viz3: the decode tap is the viz source whenever the element analysers are missing (nativeOnly) or silent.
+    if (st.playing && !PRE && !ac) ac = makeAC();
+    let mx = 0;
+    if (st.playing && anv && vfreq) { anv.getByteFrequencyData(vfreq); anv.getByteTimeDomainData(vwave); for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i]; }
+    if (st.playing && !PRE && !mx && tap.an) {
+      if (!tap.freq) { tap.freq = new Uint8Array(tap.an.frequencyBinCount); tap.wave = new Uint8Array(tap.an.fftSize); }
+      tap.an.getByteFrequencyData(tap.freq); tap.an.getByteTimeDomainData(tap.wave);
+      let tmx = 0; for (let i = 0; i < tap.freq.length; i++) if (tap.freq[i] > tmx) tmx = tap.freq[i];
+      tap.max = tmx;
+      if (tmx > 0) { st.vfreq = tap.freq; st.vwave = tap.wave; mx = tmx; }
+    }
+    if (st.playing) { st.rawMax = mx;
+      const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; } else { st.silentFor = (st.silentFor || 0) + dt; if (!PRE && st.silentFor > 0.4) startTap(); }
       if (ac && ac.state !== 'running' && !st._resumeTry) { st._resumeTry = 1; ac.resume().catch(() => {}).finally(() => { st._resumeTry = 0; }); } }
-    st.real = !!(st.playing && anv && st.sigAt && performance.now() - st.sigAt < 600);
-    if (st.playing && an) {
-      an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave);
-      for (let i = 0; i < 64; i++) { let m = 0; for (let k = bins[i]; k <= Math.max(bins[i], bins[i + 1] - 1); k++) m = Math.max(m, freq[k]); s[i] = Math.pow(m / 255, 1.25); }
-      let l = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; l += v * v; } l = Math.sqrt(l / wave.length) * 3.2;
+    st.real = !!(st.playing && (anv || tap.an) && st.sigAt && performance.now() - st.sigAt < 600);
+    const useTapSpec = st.vfreq === tap.freq && !!tap.freq;
+    const sf = useTapSpec ? tap.freq : freq, sw = useTapSpec ? tap.wave : wave;
+    if (st.playing && sf && sw) {
+      if (!useTapSpec) { an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave); }
+      for (let i = 0; i < 64; i++) { let m = 0; for (let k = bins[i]; k <= Math.max(bins[i], bins[i + 1] - 1); k++) m = Math.max(m, sf[k]); s[i] = Math.pow(m / 255, 1.25); }
+      let l = 0; for (let i = 0; i < sw.length; i++) { const v = (sw[i] - 128) / 128; l += v * v; } l = Math.sqrt(l / sw.length) * 3.2;
       const tgtL = Math.min(1, l), tgtR = Math.min(1, l * (0.92 + 0.08 * Math.sin(st.t * 5)));
       st.levelL += (tgtL - st.levelL) * (tgtL > st.levelL ? 0.82 : 0.28);
       st.levelR += (tgtR - st.levelR) * (tgtR > st.levelR ? 0.82 : 0.28);
       // Onset / beat from the faster analyser (anv) so the kick is not lagged by the display smoother.
       let bass = 0, nBass = 0;
-      if (vfreq && ac) {
-        const ny = ac.sampleRate / 2, hi = Math.min(vfreq.length - 1, Math.max(2, Math.floor(160 / ny * vfreq.length)));
-        for (let i = 1; i <= hi; i++) { bass += vfreq[i]; nBass++; }
+      const bf = st.vfreq || vfreq;
+      if (bf && ac) {
+        const ny = ac.sampleRate / 2, hi = Math.min(bf.length - 1, Math.max(2, Math.floor(160 / ny * bf.length)));
+        for (let i = 1; i <= hi; i++) { bass += bf[i]; nBass++; }
         bass = Math.pow((bass / nBass) / 255, 1.05);
       } else { for (let i = 0; i < 5; i++) bass += s[i]; bass /= 5; }
       st.bass = bass;
