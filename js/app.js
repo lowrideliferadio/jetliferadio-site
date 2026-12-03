@@ -295,7 +295,7 @@
 
   /* ---------------- decks: mount, switch (arrows, dots, swipe, keyboard), remember ---------------- */
   let cur = DECKS.findIndex(d => d.id === (Q.get('deck') || localStorage.getItem('etb.deck')));
-  if (cur < 0) cur = Math.max(0, DECKS.findIndex(d => d.id === 'touch'));
+  if (cur < 0) cur = Math.max(0, DECKS.findIndex(d => d.id === 'deh990'));
   const stage = $('#deck'), V = {};
   function mount(i, animate = true) {
     /* scroll pin is the shared holdPin() below; called after fit() */
@@ -615,6 +615,48 @@
 
   /* ---------------- owner settings (colours, text, decks, presets …) applied live ---------------- */
   const HERO_DEF = 'assets/brand/jlr-full.webp';
+  function heroIsVideo(url, mime) {
+    if (mime && /^video\//i.test(mime)) return true;
+    if (mime && /^image\//i.test(mime)) return false;
+    return /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(url || '');
+  }
+  let heroObj = '', heroGen = 0;
+  function dropHeroObj() { if (heroObj) { URL.revokeObjectURL(heroObj); heroObj = ''; } }
+  function applyHero(url, mime) {
+    const box = $('.jlr-hero'); if (!box) return;
+    const hu = url || HERO_DEF, alt = C.station || 'Jet Life Radio', video = heroIsVideo(hu, mime);
+    const curVid = box.querySelector('video'), curImg = box.querySelector('img');
+    if (video) {
+      if (curVid && curVid.dataset.hero === hu) return;
+      const gen = ++heroGen;
+      const mount = src => {
+        if (gen !== heroGen) { if (src && src !== hu && src.startsWith('blob:')) URL.revokeObjectURL(src); return; }
+        const v = document.createElement('video');
+        v.dataset.hero = hu; v.src = src; v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+        v.setAttribute('autoplay', ''); v.setAttribute('muted', ''); v.setAttribute('loop', '');
+        v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+        v.setAttribute('aria-label', alt);
+        v.onerror = () => { if (src !== hu && hu !== HERO_DEF) { dropHeroObj(); v.src = hu; v.play().catch(() => {}); } else if (hu !== HERO_DEF) applyHero(HERO_DEF); };
+        box.replaceChildren(v); v.play().catch(() => {});
+      };
+      dropHeroObj();
+      // Object URL: iOS/empty MIME, MP4s with a cover still, and servers without Range still play.
+      fetch(hu).then(r => r.ok ? r.blob() : Promise.reject()).then(blob => {
+        if (gen !== heroGen) return;
+        const typed = (blob.type && /^video\//i.test(blob.type)) ? blob : new Blob([blob], {type: 'video/mp4'});
+        heroObj = URL.createObjectURL(typed);
+        mount(heroObj);
+      }).catch(() => mount(hu));
+    } else {
+      heroGen++; dropHeroObj();
+      if (curImg && curImg.getAttribute('src') === hu) { curImg.alt = alt; return; }
+      const img = document.createElement('img');
+      img.alt = alt; img.decoding = 'async';
+      if (hu === HERO_DEF) { img.width = 483; img.height = 614; img.setAttribute('fetchpriority', 'high'); }
+      img.onerror = () => { if (hu !== HERO_DEF) applyHero(HERO_DEF); };
+      img.src = hu; box.replaceChildren(img);
+    }
+  }
   let SITE = null, VCFG = {loop: true, shuffle: false, enabled: true};
   const FONT_HREF = {
     Inter: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap',
@@ -699,8 +741,8 @@
     if (c.seo) { document.title = c.seo.title; document.querySelector('meta[name=description]')?.setAttribute('content', c.seo.description); }
     $$('.jlr-word, .jlr-hero img').forEach(i => i.alt = c.station || C.station); C.station = c.station || C.station; C.tagline = c.tagline || C.tagline;
     if (c.logo) $$('.logo img, .foot img').forEach(i => i.src = c.logo);
-    { const hi = $('.jlr-hero img'), hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;   // owner's deck picture (studio → Deck Pic), default logo + car
-      if (hi && hi.getAttribute('src') !== hu) { hi.onerror = () => { hi.onerror = null; hi.src = HERO_DEF; }; hi.src = hu; } }
+    { const hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;   // owner's deck picture (studio → Deck Pic): image or MP4/MOV/WebM
+      applyHero(hu); }
     { const pu = ((c.socials || []).find(s => s && s.label === '_player' && s.url) || {}).url || '';   // studio → Player Logo: lock-screen MediaSession + sticky #mini
       if (pu !== PLAYER_ART) { PLAYER_ART = pu; applyMiniArt(); applyMediaArt(); } }
     const ban = $('#banner'); ban.hidden = !(c.banner && c.banner.enabled && c.banner.text);
@@ -713,9 +755,9 @@
     $$('.dots button').forEach((b, k) => b.hidden = !ENABLED.includes(DECKS[k].id));
     VCFG = c.video || VCFG;   // Jet Life: the YouTube catalog lives in the in-dash video unit under the radio; keep it visible
     const want = Q.get('deck') || localStorage.getItem('etb.deck');
-    // Touch is the homepage default. A saved choice or ?deck= still wins. Ignore a stale API default of nightrider.
+    // DEH-990 is the homepage default. A saved choice or ?deck= still wins. Ignore stale API defaults of nightrider or touch.
     const cfgDef = c.decks && c.decks.default;
-    const defId = want || (cfgDef && cfgDef !== 'nightrider' ? cfgDef : 'touch');
+    const defId = want || (cfgDef && cfgDef !== 'nightrider' && cfgDef !== 'touch' ? cfgDef : 'deh990');
     const def = DECKS.findIndex(d => d.id === defId);
     if (want && ENABLED.includes(DECKS[cur].id)) mount(cur, false);
     else mount(def >= 0 && ENABLED.includes(DECKS[def].id) ? def : (ENABLED.includes(DECKS[0].id) ? 0 : nextEnabled(1)), false);

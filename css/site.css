@@ -230,6 +230,8 @@ html:not(.onair) .onair-pill{opacity:.4}
 .ts-vis{position:absolute;inset:0 0 72px 0;opacity:0;pointer-events:none;transition:opacity .25s}.ts-vis.on{opacity:1}
 .ts-vis canvas{width:100%;height:100%;display:block}
 .glass.big{background:linear-gradient(158deg,rgba(255,255,255,.18) 0,rgba(255,255,255,.05) 24%,transparent 25%),linear-gradient(transparent 80%,rgba(255,255,255,.04));z-index:3}
+.ts-viztray{position:absolute;border-radius:8px;background:linear-gradient(#1a1d24,#0c0e13);box-shadow:inset 0 1px 3px #000c,inset 0 0 0 1px #ffffff0f,0 1px 0 #ffffff14;pointer-events:none}
+.skin-touch .k.vizk{z-index:2}
 .k .ico svg+svg{display:none}.playing .k .ico svg:first-child{display:none}.playing .k .ico svg+svg{display:inline}
 
 /* ---- video deck (separate unit under the radio, finish follows the selected skin) ---- */
@@ -328,10 +330,9 @@ html,body{max-width:100%;overflow-x:hidden}
 .plate.tex .ts-bar .k::after,.plate.tex .vbar .k::after,.plate.tex .ts-ico::after{display:none}
 /* ---- official Jet Life Radio logo (black keyed to alpha) ---- */
 .logo img.jlr-word{border-radius:0;height:36px;width:auto;display:block}
-.jlr-hero{position:relative;z-index:2;margin:6px auto 14px;width:min(280px,58vw);line-height:0;filter:drop-shadow(0 10px 24px #000c)}
-.jlr-hero img{width:100%;height:auto}
-@media (max-width:480px){.logo img.jlr-word{height:28px}.jlr-hero{margin:2px auto 8px;width:min(200px,62vw)}}
-@media (orientation:landscape) and (max-height:500px){.jlr-hero{width:auto}.jlr-hero img{height:min(26vh,150px);width:auto;margin:0 auto;display:block}}
+.jlr-hero{position:relative;z-index:2;margin:6px 0 14px;width:100%;box-sizing:border-box;line-height:0;filter:drop-shadow(0 10px 24px #000c)}
+.jlr-hero img,.jlr-hero video{width:100%;height:auto;display:block;object-fit:contain}
+@media (max-width:480px){.logo img.jlr-word{height:28px}.jlr-hero{margin:2px 0 8px}}
 /* ---- homepage background layer (js/bg.js; owner picks it in Studio → Settings → Background) ---- */
 .bgl{position:absolute;inset:0;z-index:-2;overflow:hidden;background:#000}
 .bgl>div{position:absolute;inset:0}

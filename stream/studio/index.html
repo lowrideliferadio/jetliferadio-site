@@ -8,7 +8,7 @@
 <meta name="referrer" content="same-origin">
 <title>Studio · Jet Life Radio (DEMO · NOT CONNECTED)</title>
 <link rel="icon" href="../assets/favicon-32.png"><link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="css/remote.css?v=20261203-fix3"><link rel="stylesheet" href="css/dw-studio.css?v=std2">
+<link rel="stylesheet" href="css/remote.css?v=20261203-fix6"><link rel="stylesheet" href="css/dw-studio.css?v=std2">
 <script src="../js/theme.js" data-theme-url="../../theme.json"></script>
 </head>
 <body>
@@ -91,7 +91,7 @@
           </div>
         </div>
       </div>
-      <input type="file" id="deckMp4In" accept="video/mp4,image/png,image/jpeg,image/webp,image/*" hidden>
+      <input type="file" id="deckMp4In" accept="image/*,video/*,.mp4,.mov,.m4v,.webm" hidden>
       <div class="grid3">
         <div class="stat"><b id="lisNow">0</b><small>LISTENING</small></div><div class="stat"><b id="lisPeak">0</b><small>PEAK TODAY</small></div><div class="stat gold"><b id="lisAll">0</b><small>ALL-TIME</small></div>
       </div>
@@ -326,11 +326,11 @@
           </div>
           <div data-st-view="hero" hidden>
             <h3>Picture on top of the deck</h3>
-            <div class="heropv"><img id="heroPv" alt="Picture on top of the deck"></div>
+            <div class="heropv"><img id="heroPv" alt="Picture on top of the deck"><video id="heroPvVid" hidden muted loop playsinline webkit-playsinline autoplay></video></div>
             <p class="muted small" id="heroNote"></p>
-            <button class="key big blue" type="button" id="heroPick">CHOOSE A NEW PICTURE</button><input type="file" id="heroFile" hidden accept="image/*">
+            <button class="key big blue" type="button" id="heroPick">CHOOSE A PICTURE OR VIDEO</button><input type="file" id="heroFile" hidden accept="image/*,video/*,.mp4,.mov,.m4v,.webm">
             <button class="key big ghost" type="button" id="heroReset">USE THE ORIGINAL (LOGO + BLUE CAR)</button>
-            <small class="muted">JPG, PNG or WebP from your phone or computer (max 25 MB). PNG keeps a see-through background. Nothing changes on the site until you tap SAVE &amp; PUBLISH.</small>
+            <small class="muted">JPG, PNG, WebP, MP4, MOV or WebM from your phone or computer (max 25 MB). PNG keeps a see-through background. Videos play muted and looping on the site. Nothing changes on the site until you tap SAVE &amp; PUBLISH.</small>
             <fieldset><legend>Picture / MP4 on the deck</legend>
               <p class="muted small">These sliders change how your picture or video sits on the deck (fit, zoom and position). The deck itself stays its normal size. This stays on this phone or computer — it is not uploaded and is not published to the site.</p>
               <div class="row tabs stdeck-fit" role="group" aria-label="Picture or video fit">
@@ -397,6 +397,6 @@
 <div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast" role="status"></div>
 <script src="../config.js?v=live2"></script><script src="../lr/demo-core.js?v=lrl3"></script><script src="../lr/mock.js?v=lrl3"></script><script src="../lr/bridge.js?v=lrl4"></script>
-<script src="js/identity.js?v=std2"></script><script src="js/vfd.js?v=std2"></script><script src="js/remote.js?v=20261203-fix3"></script>
+<script src="js/identity.js?v=std2"></script><script src="js/vfd.js?v=std2"></script><script src="js/remote.js?v=20261203-fix6"></script>
 </body>
 </html>

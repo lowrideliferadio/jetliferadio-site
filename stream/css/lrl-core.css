@@ -460,7 +460,7 @@ body.demo .exdata{display:inline-block}
 .nav-onair{color:#ffd0cc!important}
 body.oa-live .nav-onair .led{--l:var(--red)}body.oa-live .nav-onair .led{background:radial-gradient(circle at 35% 30%,#fff,var(--red) 40%,#600);box-shadow:0 0 10px var(--red)}
 #p-onair{overflow:auto}
-.oa-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:"go go" "voice sfx";gap:12px;align-items:start}
+.oa-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:"voice sfx" "go go";gap:12px;align-items:start}
 .oa-golive{grid-area:go}.oa-voice{grid-area:voice}.oa-sfx{grid-area:sfx}
 .oa-golive h3 .seg .cap{padding:5px 10px}
 .oa-go-row{display:flex;gap:18px;align-items:center}
@@ -517,7 +517,7 @@ body.oa-live .nav-onair .led{--l:var(--red)}body.oa-live .nav-onair .led{backgro
 .oa-eq{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.oa-eq label{display:flex;flex-direction:column;align-items:center;gap:8px}
 .oa-eq input{writing-mode:vertical-lr;direction:rtl;height:150px;accent-color:var(--accent2)}
 .oa-cfg{grid-template-columns:auto 1fr}.oa-cfg .input{width:100%;box-sizing:border-box}
-@media (max-width:1100px){.oa-grid{grid-template-columns:1fr;grid-template-areas:"go" "voice" "sfx"}}
+@media (max-width:1100px){.oa-grid{grid-template-columns:1fr;grid-template-areas:"voice" "sfx" "go"}}
 @media (max-width:640px){.oa-go{width:118px;height:118px}.oa-go .gl{font-size:15px}.oa-go .gs{bottom:30px}.oa-go-row{gap:12px}
   .oa-presets{grid-template-columns:repeat(4,1fr)}.oa-voice-body{flex-wrap:wrap;justify-content:center}.oa-ptt{width:120px;height:120px}
   .oa-fader .slot{height:140px;width:40px}.oa-mwrap{height:170px}.oa-sfx-body{flex-direction:column}
@@ -568,9 +568,9 @@ body.oa-live .nav-onair .led{--l:var(--red)}body.oa-live .nav-onair .led{backgro
   .vid-row .grip{grid-area:g}.vid-thumb{grid-area:t;width:96px;height:54px}.vid-meta{grid-area:m}.vid-sw{grid-area:s}.vid-acts{grid-area:a;justify-content:flex-end}}
 
 /* ---------- MIMI AI HOST (ON AIR STUDIO) ---------- */
-.oa-grid{grid-template-areas:"go go" "sonia sonia" "voice sfx"}
+.oa-grid{grid-template-areas:"voice sfx" "go go" "sonia sonia"}
 .oa-sonia{grid-area:sonia}
-@media (max-width:1100px){.oa-grid{grid-template-areas:"go" "sonia" "voice" "sfx"}}
+@media (max-width:1100px){.oa-grid{grid-template-areas:"voice" "sfx" "go" "sonia"}}
 .sn-host-name{font-size:12px;margin-left:6px}
 .sn-top{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:stretch}
 .sn-switch{appearance:none;border:0;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;touch-action:manipulation}

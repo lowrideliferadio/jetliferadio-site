@@ -120,22 +120,26 @@
         v.label(st.live ? 'LIVE' : 'FM', 60, 16, 11, green);
         v.label(st.muted ? 'MUTE' : 'ST', 100, 16, 11, green, 'left', st.muted ? 1 : (st.playing ? 1 : 0.2));
         const mode = st.mode % 3;
-        if (mode === 1) v.seg(hhmm(), 40, 40, 70, green, {lw: 2.4, ghost: 0.07});
-        else if (mode === 2) v.seg(volSeg(st).padStart(4, ' '), 80, 40, 64, volCol(green, st), {lw: 2.3});
-        else v.seg(scroll(cyc(st), 10, t), 16, 44, 58, green, {lw: 2.25, ghost: 0.07});
-        v.label(volDeck(st), 16, 130, 12, volCol(amber, st), 'left', 0.9);
-        v.label(`${st.listeners} LISTENING`, 580, 130, 12, green, 'right', 0.85);
+        if (mode === 1) v.seg(hhmm(), 40, 40, 52, green, {lw: 2.4, ghost: 0.07});
+        else if (mode === 2) v.seg(volSeg(st).padStart(4, ' '), 80, 40, 48, volCol(green, st), {lw: 2.3});
+        else v.seg(scroll(cyc(st), 10, t), 16, 40, 44, green, {lw: 2.25, ghost: 0.07});
+        // Live analyser spectrum on the main VFD (same st.spec as the other decks).
+        const sp = resample(st.spec, 18), pk = resample(st.peaks, 18);
+        v.bars(sp, pk, 16, 92, 564, 28, {segs: 8, gap: 3, color: f => f > 0.8 ? '#ff4a3a' : (f > 0.55 ? amber : green)});
+        v.label(volDeck(st), 16, 136, 12, volCol(amber, st), 'left', 0.9);
+        v.label(`${st.listeners} LISTENING`, 580, 136, 12, green, 'right', 0.85);
         bootMask(v, st, 596 * v.s, 150 * v.s); v.end(0.95);
       }
-      const vz = vizOn(V, 'eq', st, root, 700, 200);
-      if (!vz && V.eq) {
-        const e = V.eq, t = st.t; e.begin('#030406');
+      // EQ window always shows the live graphic analyzer (never swapped for a pattern).
+      if (V.eq) {
+        if (window.ETB_VIZ) ETB_VIZ.keys(root, st);
+        const e = V.eq; e.begin('#030406');
         const rain = f => f > 0.86 ? '#ff2a2a' : f > 0.7 ? '#ff8a14' : f > 0.52 ? '#ffe14a' : f > 0.32 ? '#5dff5a' : '#3ad0ff';
         const sp = resample(st.spec, 24), pk = resample(st.peaks, 24);
         e.bars(sp, pk, 16, 16, 668, 150, {segs: 18, gap: 5, color: rain});
         e.label('L', 16, 180, 11, '#5dff7a'); e.label('R', 40, 180, 11, '#5dff7a');
         e.label((st.eqPreset || 'FLAT') + '  EQ', 80, 180, 12, amber);
-        e.label('SPECTRUM', 320, 180, 12, '#3ad0ff', 'left', 0.85);
+        e.label(st.real ? 'LIVE SPECTRUM' : 'SPECTRUM', 320, 180, 12, '#3ad0ff', 'left', 0.85);
         e.label(volCap(st) + ' ' + (st.muted ? 'MU' : volSeg(st)), 640, 180, 12, volCol('#5dff7a', st), 'right');
         bootMask(e, st, 700 * e.s, 200 * e.s); e.end(0.9);
       }
@@ -258,4 +262,10 @@
   };
 
   [pioneer, deh990, alpine, fxm88].forEach(d => window.ETB_REGISTER_DECK(d));
+  // Homepage order: DEH-990 first (1/8, default for new visitors), then the rest in their existing order.
+  const HOME_ORDER = ['deh990', 'touch', 'nightrider', 'multicd', 'stack', 'pioneer', 'alpine', 'fxm88'];
+  window.ETB_DECKS.sort((a, b) => {
+    const ia = HOME_ORDER.indexOf(a.id), ib = HOME_ORDER.indexOf(b.id);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
 })();

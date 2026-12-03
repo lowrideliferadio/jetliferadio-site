@@ -235,7 +235,7 @@
   };
   const capCol = (x, y, items) => items.map((b, i) => btn(b[0], x, y + b[3], 64, b[2], 'cap' + (b[4] ? ' ' + b[4] : ''), b[1], b[5] || b[0])).join('');
   const touch = {
-    id: 'touch', name: 'Touch', model: 'ET-X1 TOUCH', w: 1000, h: 540, cls: 'skin-touch',
+    id: 'touch', name: 'Touch', model: 'ET-X1 TOUCH', w: 1000, h: 600, cls: 'skin-touch',
     html() {
       return `<div class="plate gloss">
         <i class="lip top"></i><div class="slot thin" style="left:150px;top:16px;width:640px"></div>
@@ -260,11 +260,12 @@
               .map((b, i, a) => `<button class="k tb${i === a.length - 1 ? ' last' : ''}" data-act="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('')}
           </div>
           <div class="ts-vis" data-ts="vis"><canvas data-vfd="vis" data-w="850" data-h="440"></canvas></div>
-          ${vizRow(30, 262, 92, 28, 8, 'soft')}${vizRow(30, 294, 92, 28, 8, 'soft', 1)}
           <i class="glass big"></i>
         </div>
-        ${brand(410, 494, 'JET LIFE RADIO', 'sm')}
-        <div class="silk tiny" style="left:880px;top:500px">ET DIGITAL</div>
+        <div class="ts-viztray" style="left:104px;top:484px;width:850px;height:64px"></div>
+        ${(() => { const n = 5, bw = 110, bh = 24, gap = 10, areaL = 104, areaR = 954, rowW = n * bw + (n - 1) * gap, x0 = areaL + Math.round((areaR - areaL - rowW) / 2); return vizRow(x0, 490, bw, bh, gap, 'soft compact') + vizRow(x0, 520, bw, bh, gap, 'soft compact', 1); })()}
+        ${brand(410, 554, 'JET LIFE RADIO', 'sm')}
+        <div class="silk tiny" style="left:880px;top:560px">ET DIGITAL</div>
       </div>`;
     },
     draw(V, st, root) {

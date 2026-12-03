@@ -209,7 +209,7 @@ code{display:block;word-break:break-all;font:700 15px ui-monospace,monospace;bac
 .bigpick{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:0 4px;font:800 12px Orbitron;letter-spacing:.08em;color:#7EC8E3}
 .bigpick input[type=color]{width:96px;height:52px}
 .heropv{border-radius:14px;border:1px solid #7EC8E355;background:#0B1220;padding:12px;margin:6px 0 10px;min-height:120px;display:grid;place-items:center}
-.heropv img{max-width:100%;max-height:260px;height:auto;display:block}
+.heropv img,.heropv video{max-width:100%;max-height:260px;height:auto;display:block}
 [data-st-view=hero] .key.big{margin:6px 0}
 [data-st-view=hero] .key.blue{background:linear-gradient(180deg,#b9e6f5 0,#7EC8E3 45%,#4fa6c7 55%,#24708f 100%);color:#0B1220;text-shadow:none}
 

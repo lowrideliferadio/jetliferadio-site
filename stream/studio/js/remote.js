@@ -443,9 +443,26 @@
   $('#bgQuick').addEventListener('input', e => e.stopPropagation());
   const HERO_KEY = '_hero', HERO_DEF = () => new URL('assets/jlr-mark.png', new URL('../', location.href)).href;
   const heroUrl = () => ((S.draft.socials || []).find(s => s.label === HERO_KEY) || {}).url || '';
+  function heroIsVideo(url, mime, file) {
+    const typ = String((file && file.type) || mime || '').toLowerCase();
+    const name = String((file && file.name) || url || '');
+    if (/\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(name) || /^video\//i.test(typ) || typ === 'video/quicktime') return true;
+    return false;
+  }
   function setHero(u) { S.draft.socials = (S.draft.socials || []).filter(s => s.label !== HERO_KEY); if (u) S.draft.socials.push({label: HERO_KEY, url: u}); renderHero(); changed(); }
-  function renderHero() { const u = heroUrl(); $('#heroPv').src = u || HERO_DEF();
-    $('#heroNote').textContent = u ? 'Using your picture: ' + u.split('/').pop() : 'Using the original Jet Life logo.'; $('#heroReset').disabled = !u; }
+  function renderHero() {
+    const u = heroUrl(), def = HERO_DEF(), src = u || def, video = !!(u && heroIsVideo(u));
+    const img = $('#heroPv'), vid = $('#heroPvVid');
+    if (video) {
+      if (img) { img.removeAttribute('src'); img.hidden = true; }
+      if (vid) { if (vid.getAttribute('src') !== src) { vid.src = src; vid.muted = true; vid.loop = true; vid.hidden = false; vid.play().catch(() => {}); } else vid.hidden = false; }
+    } else {
+      if (vid) { vid.pause(); vid.removeAttribute('src'); vid.hidden = true; }
+      if (img) { img.hidden = false; img.src = src; }
+    }
+    $('#heroNote').textContent = u ? 'Using your ' + (video ? 'video' : 'picture') + ': ' + u.split('/').pop() : 'Using the original Jet Life logo.';
+    $('#heroReset').disabled = !u;
+  }
   async function shrink(f, max) {   // re-encode on the phone: iPhone HEIC/huge photos become a JPEG (PNG stays PNG for see-through logos)
     max = max || 1600;
     const url = URL.createObjectURL(f);
@@ -457,8 +474,14 @@
     } catch (e) { return f; } finally { URL.revokeObjectURL(url); } }
   $('#heroPick').onclick = () => $('#heroFile').click();
   $('#heroFile').onchange = async () => { const f0 = $('#heroFile').files[0]; if (!f0) return; toast('Uploading…'); $('#heroPick').disabled = true;
-    try { const f = await shrink(f0), fd = new FormData(); fd.append('file', f); const r = await api('/api/site/asset', {method: 'POST', body: fd});
-      if (!/png|jpg|webp/.test(r.kind)) throw new Error('Pick a picture (JPG, PNG or WebP)'); setHero(r.url); toast('Picture ready — tap SAVE & PUBLISH'); }
+    try {
+      const video = heroIsVideo(f0.name, f0.type, f0);
+      if (!video && !(/^image\//i.test(f0.type) || /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(f0.name || ''))) throw new Error('Pick a picture (JPG, PNG or WebP) or a video (MP4, MOV, WebM)');
+      const f = video ? f0 : await shrink(f0), fd = new FormData(); fd.append('file', f); const r = await api('/api/site/asset', {method: 'POST', body: fd});
+      if (video) { if (!/mp4|m4v|mov|webm|video|quicktime/.test(String(r.kind || r.url || ''))) throw new Error('Could not upload that video — try MP4, MOV or WebM'); }
+      else if (!/png|jpg|webp/.test(r.kind)) throw new Error('Pick a picture (JPG, PNG or WebP) or a video (MP4, MOV, WebM)');
+      setHero(r.url); toast((video ? 'Video' : 'Picture') + ' ready — tap SAVE & PUBLISH');
+    }
     catch (e) { toast(e.message, true); } $('#heroPick').disabled = false; $('#heroFile').value = ''; };
   $('#heroReset').onclick = () => { setHero(''); toast('Original picture back — tap SAVE & PUBLISH'); };
   const PLAYER_KEY = '_player';
@@ -595,14 +618,17 @@
     }
     function kindOf(file) {
       if (!file) return '';
-      if (/^image\//i.test(file.type) || /\.(png|jpe?g|webp|gif)$/i.test(file.name || '')) return 'image';
-      if (/video\/mp4/i.test(file.type) || /\.mp4$/i.test(file.name || '')) return 'video';
+      const typ = String(file.type || '').toLowerCase();
+      const name = String(file.name || '');
+      // Extension first: iOS often sends an empty type or video/quicktime, and an MP4 with a cover still can look like an image.
+      if (/\.(mp4|m4v|mov|webm)$/i.test(name) || /^video\//i.test(typ) || typ === 'video/quicktime') return 'video';
+      if (/^image\//i.test(typ) || /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(name)) return 'image';
       return '';
     }
     function useFile(file, persist) {
       if (!file) return;
       const kind = kindOf(file);
-      if (!kind) { toast('Use a picture (JPG, PNG, WebP) or an MP4', true); return; }
+      if (!kind) { toast('Use a picture (JPG, PNG, WebP) or a video (MP4, MOV, WebM)', true); return; }
       dropUrl();
       objUrl = URL.createObjectURL(file);
       vid.pause(); vid.removeAttribute('src'); vid.load();
@@ -636,9 +662,10 @@
     paintAdj();
     loadIdb().then(blob => {
       if (!blob) return;
-      const type = blob.type || 'video/mp4';
-      const name = /^image\//i.test(type) ? 'deck-pic' : 'deck.mp4';
-      useFile(new File([blob], name, {type}), false);
+      const type = blob.type || '';
+      const video = /^video\//i.test(type) || type === 'video/quicktime' || !/^image\//i.test(type);
+      const name = video ? ( /webm/i.test(type) ? 'deck.webm' : /quicktime|\/mov/i.test(type) ? 'deck.mov' : 'deck.mp4') : 'deck-pic';
+      useFile(new File([blob], name, {type: type || (video ? 'video/mp4' : 'image/jpeg')}), false);
     }).catch(() => {});
     document.addEventListener('click', e => {
       const ft = e.target.closest('[data-dfit]');
