@@ -9,7 +9,7 @@
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const st = {np: {}, npAt: 0, show: '', vfd: null, t: 0, spec: new Float32Array(64), peaks: new Float32Array(64), levelL: 0, levelR: 0, playing: false, live: false, loud: false,
-    title: 'JET LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 1, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
+    title: 'JET LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 1, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT', illum: localStorage.getItem('etb.illum') || 'amber'};
   /* Volume: 0–1 is 0–100% and is LINEAR. 100% = unity. Past 1.0 is extra makeup gain up to 5×
      via a dry GainNode only (no EQ, compressor, or waveshaper in the audible path). New visitors
      start at 100%. Remembered as etb.vol. */
@@ -56,6 +56,7 @@
     if (r) { r.textContent = VOL.line(st); r.classList.toggle('boost', VOL.boosting(st)); r.classList.toggle('muted', !!st.muted); }
   }
   function applyVol() {
+    document.documentElement.classList.toggle('stream-muted', !!st.muted); window.ETB_MUTED = !!st.muted;
     const g = st.muted ? 0 : VOL.gain(st.vol);
     if (gain) { au.volume = 1; gain.gain.value = g; }
     else au.volume = Math.min(1, g);
@@ -241,6 +242,17 @@
   let cur = Math.max(0, DECKS.findIndex(d => d.id === (Q.get('deck') || localStorage.getItem('etb.deck'))));
   const stage = $('#deck'), V = {};
   function mount(i, animate = true) {
+    const sx = scrollX, sy = scrollY;
+    const pin = () => { if (scrollX !== sx || scrollY !== sy) scrollTo(sx, sy); };
+    const holdPin = () => {
+      pin();
+      const onScroll = () => pin();
+      addEventListener('scroll', onScroll, {passive: true});
+      let n = 0;
+      const tick = () => { pin(); if (++n < 12) requestAnimationFrame(tick); else removeEventListener('scroll', onScroll); };
+      requestAnimationFrame(tick);
+      setTimeout(() => { pin(); removeEventListener('scroll', onScroll); }, 800);
+    };
     cur = (i + DECKS.length) % DECKS.length; const d = DECKS[cur]; localStorage.setItem('etb.deck', d.id);
     stage.className = 'deck ' + d.cls; stage.style.setProperty('--dw', d.w); stage.style.setProperty('--dh', d.h);
     stage.innerHTML = `<div class="face" style="width:${d.w}px;height:${d.h}px">${d.html()}</div>`;
@@ -260,6 +272,9 @@
     $$('.dots button').forEach((b, k) => b.setAttribute('aria-current', k === cur));
     st.boot = animate && !RM ? 0 : 1; st.mode = 0; st.deckId = d.id;
     document.documentElement.style.setProperty('--deck-ar', d.w / d.h);
+    stage.classList.toggle('illum-amber', st.illum === 'amber');
+    stage.classList.toggle('illum-blue', st.illum !== 'amber');
+    holdPin();
   }
   function fit() {
     const d = DECKS[cur], w = Math.floor(stage.clientWidth), k = w / d.w; if (window.ETB_VIDEO) ETB_VIDEO.fit(); stage.style.height = (d.h * k) + 'px';
@@ -296,11 +311,39 @@
     if (a === 'mode') return mount(nextEnabled(1));
     if (a === 'reconnect') return reconnectNow();
     if (a.startsWith('eq:')) { st.eqPreset = a.slice(3); localStorage.setItem('etb.eq', st.eqPreset); applyEQ(); return; }
+    if (a === 'illum') {
+      st.illum = st.illum === 'amber' ? 'blue' : 'amber';
+      try { localStorage.setItem('etb.illum', st.illum); } catch (_) {}
+      stage.classList.toggle('illum-amber', st.illum === 'amber');
+      stage.classList.toggle('illum-blue', st.illum !== 'amber');
+      return;
+    }
     if (a.startsWith('preset')) { const i = +a.slice(6) - 1; st.section = i;
-      if (window.ETB_PRESETS[i][1] === 'live') { if (!st.playing) play(); scrollTo({top: 0, behavior: RM ? 'auto' : 'smooth'}); }
-      else document.getElementById(window.ETB_PRESETS[i][1])?.scrollIntoView({behavior: RM ? 'auto' : 'smooth'}); }
+      if (window.ETB_PRESETS[i] && window.ETB_PRESETS[i][1] === 'live' && !st.playing) play();
+      return; }   // never scroll — only the selector's SHOP/SCHED keys jump to sections
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); act(b.dataset.act); });
+  // Keep the page still: faceplate/selector buttons must not scroll into view, and # links inside the decks must not jump.
+  // Clicks use overflow-anchor:none + mount() scroll pin so focus does not jump the page.
+  // Buttons live inside a CSS-scaled faceplate; Chrome will otherwise scroll a focused key into view (often onto the video deck).
+  let clickLock = null;
+  document.addEventListener('pointerdown', e => {
+    if (e.target.closest('.hu-jump')) { clickLock = null; return; }
+    if (e.target.closest('#deck, .switcher.hu, .bar, .pgrid, .mini')) clickLock = [scrollX, scrollY];
+  }, true);
+  const relock = () => { if (clickLock) scrollTo(clickLock[0], clickLock[1]); };
+  document.addEventListener('click', e => {
+    if (e.target.closest('.hu-jump')) { clickLock = null; return; }
+    if (!clickLock && e.target.closest('#deck, .switcher.hu, .bar, .pgrid, .mini')) clickLock = [scrollX, scrollY];
+    if (!clickLock) return;
+    relock();
+    requestAnimationFrame(() => { relock(); requestAnimationFrame(relock); });
+    setTimeout(() => { relock(); clickLock = null; }, 400);
+  }, true);
+  document.addEventListener('click', e => {
+    const a = e.target.closest('#deck a[href^="#"], .switcher.hu a[href^="#"]');
+    if (a) e.preventDefault();
+  }, true);
   addEventListener('keydown', e => { if (e.target.matches('input,textarea,select')) return;
     const m = {' ': 'play', ArrowUp: 'volup', ArrowDown: 'voldn', m: 'mute', d: 'disp', ArrowRight: 'mode'}[e.key];
     if (m) { e.preventDefault(); act(m); } else if (/^[1-6]$/.test(e.key)) act('preset' + e.key); });

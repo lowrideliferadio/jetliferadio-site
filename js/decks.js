@@ -288,4 +288,11 @@
 
   window.ETB_DECKS = [nightrider, multicd, stack, touch];
   window.ETB_PRESETS = PRESETS;
+  window.ETB_EQP = EQP;
+  // Toolkit so extra skins (js/decks-extra.js, loaded next) can register without editing this file.
+  window.ETB_DECK_LIB = {btn, cv, brand, ICON, vizRow, vizOn, cyc, scroll, hhmm, resample, bootMask, volCol, volCap, volSeg, volDeck, volLine, volBoost, PRESETS, EQP, VIZK, VIZN};
+  window.ETB_REGISTER_DECK = function (d) {
+    if (!d || !d.id || ETB_DECKS.some(x => x.id === d.id)) return;
+    ETB_DECKS.push(d);
+  };
 })();
