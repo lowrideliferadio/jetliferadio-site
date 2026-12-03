@@ -10,20 +10,20 @@
    Never put passwords or API keys in this file — it is public. */
 window.DW_STATION = {
   /* Control API root, no trailing slash. Example: 'https://stream.jetliferadio.com/api' */
-  API_BASE: '',
+  API_BASE: 'https://stream.jetliferadio.com/api',
 
   /* Public MP3 listen URL. Example: 'https://stream.jetliferadio.com/stream' */
-  STREAM_URL: '',
+  STREAM_URL: 'https://stream.jetliferadio.com/stream',
   /* Optional AAC mount. */
-  STREAM_AAC_URL: '',
+  STREAM_AAC_URL: 'https://stream.jetliferadio.com/stream.aac',
 
   /* Icecast status JSON for now-playing on the public site.
      Example: 'https://stream.jetliferadio.com/status-json.xsl' */
-  STATUS_URL: '',
+  STATUS_URL: 'https://stream.jetliferadio.com/status-json.xsl',
 
   /* Flip to true ONLY when STREAM_URL is a real, running Jet Life stream.
      While false the public site shows OFF AIR · DEMO and nothing plays. */
-  STATION_IS_LIVE: false,
+  STATION_IS_LIVE: true,
 
   /* 'cookie' = the browser sends the login cookie set by the station (CORS with credentials);
      'bearer' = the owner pastes a token in Settings (kept for this browser tab only). */
