@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <script>try{var u=localStorage.getItem("jlr.ui.size");if(u==="compact"||(!u&&innerWidth>900&&innerWidth<1900&&/Macintosh|Windows|Linux/.test(navigator.userAgent)&&!/Mobile/.test(navigator.userAgent)))document.documentElement.classList.add("ui-compact")}catch(e){}</script>
 <link rel="stylesheet" href="css/lrl-core.css?v=20261203-fix6">
-<link rel="stylesheet" href="css/podcast.css?v=20261203-pod2">
+<link rel="stylesheet" href="css/podcast.css?v=20261203-podvid">
 <style id="bx-css">
 .bx-panel{display:flex;flex-direction:column;gap:.5rem;margin:.75rem 0}
 .bx-panel[hidden]{display:none}
@@ -356,8 +356,56 @@
               </div>
               <div class="lcd pod-log" id="podLog" role="log" aria-live="polite"></div>
             </div>
-            <div class="sub2 pod-fix-note">AUTO-DETECT names whatever you plug in and puts it on the next free host (or HOST 1 if that is still the built-in mic), and routes the monitor to new headphones. AUTO-FIX watches for audio engine asleep, stalled audio, mic unplugged, silence, clipping (backs the gain off) and the stream connection lagging or dropping.</div>
+            <div class="sub2 pod-fix-note">AUTO-DETECT names whatever you plug in and puts it on the next free host (or HOST 1 if that is still the built-in mic), routes the monitor to new headphones, and maps a DJ deck or mixer (Pioneer DDJ/CDJ/XDJ, Rane, Denon, Numark, Traktor, Akai MPC — via WebMIDI plus its audio interface) onto the DECKS/LINE bus. AUTO-FIX watches for audio engine asleep, stalled audio, mic unplugged, silence, clipping (backs the gain off) and the stream connection lagging or dropping.</div>
           </div>
+        </div>
+
+        <div class="box plate pod-vid"><h3><i class="led" id="podVidLed"></i>VIDEO<span style="flex:1"></span><span class="silk">LINK CHANNEL</span><span class="digits glow-c" id="podVidState">STANDBY</span></h3>
+          <div class="pod-vid-link">
+            <label class="pod-dev pod-vid-plat"><span class="silk">PLATFORM</span>
+              <select class="input" id="podVidPlat" aria-label="Stream platform"><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="youtube">YouTube Live</option></select></label>
+            <label class="pod-sess"><span class="silk">CHANNEL</span>
+              <input class="input" id="podVidChan" maxlength="80" placeholder="channel name or URL" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <button type="button" class="cap cyan lit" id="podVidLink">Link</button>
+            <button type="button" class="cap" id="podVidClear">Clear</button>
+          </div>
+          <div class="pod-vid-stage">
+            <div class="lcd pod-vid-player" id="podVidPlayer">
+              <div class="pod-vid-empty" id="podVidEmpty"><span class="silk">NO CHANNEL LINKED</span><span class="sub2">Pick Twitch, Kick or YouTube Live and enter the channel name. Nothing is stored except the name — no passwords or stream keys.</span></div>
+              <iframe id="podVidFrame" title="Linked channel player" hidden allow="autoplay; fullscreen; picture-in-picture; encrypted-media; playsinline" allowfullscreen playsinline referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"></iframe>
+            </div>
+            <div class="lcd pod-prog" id="podProg">
+              <video id="podVidCam" playsinline muted autoplay></video>
+              <div class="pod-ov" id="podOv" data-scene="live">
+                <img class="pod-bug" id="podBug" src="assets/jlr-mark.png" alt="Jet Life Radio">
+                <div class="pod-l3" id="podL3"><span class="silk" id="podL3K">NOW PLAYING</span><b id="podL3T">JET LIFE RADIO</b><span class="sub2" id="podL3A"></span></div>
+                <div class="pod-card" id="podCard" hidden><span class="silk" id="podCardK">STANDBY</span><b class="digits glow-c" id="podCardT">STARTING SOON</b></div>
+              </div>
+              <span class="pod-prog-tag silk">PROGRAM · CAM PREVIEW</span>
+            </div>
+          </div>
+          <div class="pod-vid-row">
+            <span class="silk">SCENE</span>
+            <span class="seg" id="podScenes" role="tablist" aria-label="Stream scenes">
+              <button type="button" class="cap lit" data-scene="live" aria-selected="true">Live</button>
+              <button type="button" class="cap" data-scene="brb" aria-selected="false">BRB</button>
+              <button type="button" class="cap" data-scene="soon" aria-selected="false">Starting Soon</button>
+              <button type="button" class="cap" data-scene="end" aria-selected="false">Ending</button>
+            </span>
+            <span style="flex:1"></span>
+            <button type="button" class="cap" id="podVidCamBtn" aria-pressed="false">Camera preview</button>
+            <button type="button" class="cap amber" id="podPreflight">Pre-flight</button>
+            <button type="button" class="cap red" id="podVidGo">● GO LIVE TO TWITCH</button>
+            <a class="cap" id="podVidObs" hidden target="_blank" rel="noopener">Open in OBS/Studio ↗</a>
+          </div>
+          <div class="lcd pod-vid-lcd" id="podVidLcd">STANDBY · no channel linked</div>
+          <div class="pod-health lcd" id="podHealth" aria-label="Stream health">
+            <div><span class="silk">CONNECTION</span><b class="digits glow-c" id="podHConn">STANDBY</b></div>
+            <div><span class="silk">BITRATE</span><b class="digits glow-c" id="podHRate">—</b></div>
+            <div><span class="silk">DROPPED</span><b class="digits glow-c" id="podHDrop">—</b></div>
+            <div><span class="silk">UPTIME</span><b class="digits glow-c" id="podHUp">00:00:00</b></div>
+          </div>
+          <div class="sub2 pod-vid-note">Watch the linked channel in the left screen. The right screen is the program preview (camera + scenes, with the station logo and a now-playing lower third on LIVE). A browser cannot push RTMP itself — GO LIVE TO the platform uses the station video relay when it is up, and will not pretend it worked if it is not. No stream keys are kept in the browser.</div>
         </div>
 
         <div class="box plate pod-setup"><h3><i class="led on blue"></i>MIC SETUP<span style="flex:1"></span><span class="silk">STANDARD → PRO</span></h3>
@@ -424,6 +472,29 @@
                   <label class="silk pod-trim">GAIN TRIM <b class="digits glow-a" data-trimv>0 dB</b><input type="range" data-trim min="-18" max="18" step="1" value="0" aria-label="Host 4 gain trim"></label>
                   <div class="pod-ms"><button type="button" class="cap red" data-mute>Mute</button><button type="button" class="cap amber" data-solo title="Solo: hear only this host in the headphones">Solo</button><span class="silk pod-grc">GR <b class="digits" id="podGr3">0</b></span></div>
                 </div></div></div>
+            <div class="pod-strip pod-deck" id="podDeck"><div class="pod-strip-h"><span class="engr">DECKS / LINE</span><button type="button" class="cap" id="podDeckOn" data-chon>Deck off</button></div>
+              <div class="pod-strip-b"><div class="pod-meter"><canvas id="podMD"></canvas><span class="digits" id="podMvD">-∞</span></div>
+                <div class="pod-ctl">
+                  <label class="silk">INPUT<select class="input" id="podDeckDev" aria-label="Decks line input device"></select></label>
+                  <label class="silk">CHANNEL<select class="input" id="podDeckIn" aria-label="Decks input channel"><option value="stereo">STEREO / IN 1–2</option><option value="0-single">IN 1</option><option value="1">IN 2</option></select></label>
+                  <label class="silk">PRESET<span class="input pod-deck-pre" id="podDeckPre">Standby</span></label>
+                  <label class="silk pod-trim">GAIN <b class="digits glow-a" id="podDeckGv">0 dB</b><input type="range" id="podDeckGain" min="-12" max="18" step="1" value="0" aria-label="Decks gain"></label>
+                  <label class="silk pod-trim">TRIM <b class="digits glow-a" id="podDeckTv">0 dB</b><input type="range" id="podDeckTrim" min="-18" max="18" step="1" value="0" aria-label="Decks trim"></label>
+                  <label class="silk pod-trim">LIMITER <b class="digits glow-a" id="podDeckLv">−1 dB</b><input type="range" id="podDeckLim" min="-6" max="0" step="0.5" value="-1" aria-label="Decks limiter threshold"></label>
+                  <div class="pod-ms"><button type="button" class="cap red" id="podDeckMute" data-mute>Mute</button><button type="button" class="cap amber" id="podDeckSolo" data-solo title="Solo: hear only the decks in the headphones">Solo</button><span class="silk pod-grc">GR <b class="digits" id="podGrD">0</b></span></div>
+                </div></div>
+              <div class="sub2" id="podDeckNote">Plug in a controller or mixer — it shows up here, not on a host mic.</div>
+            </div>
+          </div>
+          <div class="pod-master">
+            <div class="pod-master-h"><span class="engr">MASTER BUS</span>
+              <button type="button" class="cap lit" id="podMastComp" aria-pressed="true">Comp</button>
+              <label class="silk pod-trim pod-mast-sl">THRESH <b class="digits glow-a" id="podMastThrV">−16 dB</b><input type="range" id="podMastThr" min="-30" max="-6" step="1" value="-16" aria-label="Master compressor threshold"></label>
+              <label class="silk pod-trim pod-mast-sl">RATIO <b class="digits glow-a" id="podMastRatV">3 : 1</b><input type="range" id="podMastRat" min="1.5" max="8" step="0.5" value="3" aria-label="Master compressor ratio"></label>
+              <label class="silk pod-trim pod-mast-sl">LIMITER <b class="digits glow-a" id="podMastLimV">−1 dB</b><input type="range" id="podMastLim" min="-6" max="0" step="0.5" value="-1" aria-label="Master limiter threshold"></label>
+              <div class="pod-lufs lcd" id="podLufsBox"><span class="silk">LOUDNESS</span><b class="digits glow-g" id="podLufs">−70 LUFS</b><span class="silk" id="podLufsM">M −70</span></div>
+              <div class="pod-clip" id="podClip"><i class="led red" id="podClipLed"></i><span class="silk">CLIP</span></div>
+            </div>
           </div>
         </div>
       </div>
@@ -706,7 +777,7 @@
 <script src="lr/bridge.js?v=lrl4"></script>
 <script src="lr/app.js?v=lrl4"></script>
 <script src="lr/onair.js?v=20261203-golive"></script>
-<script src="lr/podcast.js?v=20261203-pod2"></script>
+<script src="lr/podcast.js?v=20261203-podvid"></script>
 <script src="lr/schedule-edit.js?v=lrl3"></script>
 <script src="lr/videos.js?v=lrl3"></script>
 <script src="lr/boss-room.js?v=lrl3"></script>

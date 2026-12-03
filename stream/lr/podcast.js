@@ -1,7 +1,11 @@
 /* JET LIFE RADIO — PODCAST MODE tab (under ON AIR STUDIO on the stream page).
    Real mics → per-host channel strips (gain · high-pass · noise gate · compressor · EQ/de-esser · limiter)
+   + DECKS/LINE bus (DJ controller / mixer interface) → master compressor/limiter
    → podcast mix → the On Air Studio AIR bus (so the studio's GO LIVE sends it: MediaRecorder → /ws/live-source),
-   a local session recorder (LCD waveform + timer), AUTO-DETECT for plugged-in mics/headphones, and an AUTO-FIX watchdog. */
+   a local session recorder (LCD waveform + timer), AUTO-DETECT for mics, headphones, and DJ decks (WebMIDI),
+   AUTO-FIX, and a VIDEO panel (linked Twitch/Kick/YouTube Live, camera preview, scenes, pre-flight).
+   Video GO LIVE TO a platform uses wss://stream.jetliferadio.com/ws/video-relay only — it does not
+   touch the studio's /ws/live-source path, and it will not fake a successful live start. */
 (function () {
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -41,11 +45,14 @@
   const S = Object.assign({tab: 'studio', preset: 'builtin', hosts: 2, deviceId: '', sinkId: '', monitor: false, toAir: true, autofix: true, autodetect: true, session: '', ch: []}, LS('state') || {});
   S.ch = [0, 1, 2, 3].map(i => Object.assign(mkCh(i), (S.ch || [])[i] || {}));
   if (S.autodetect !== false) S.autodetect = true;
+  S.deck = Object.assign({on: false, deviceId: '', input: 'stereo', gain: 0, trim: 0, mute: false, solo: false, lim: -1, preset: ''}, S.deck || {});
+  S.mast = Object.assign({comp: true, thr: -16, ratio: 3, lim: -1}, S.mast || {});
+  if (S.deck.input === 0 || S.deck.input === '0') S.deck.input = 'stereo';
   const save = () => { const {tab, ...k} = S; SS('state', k); };
 
   let A = null;                       // shared studio audio graph (window.OA.A) once armed
   const P = {bus: null, dest: null, podAn: null, mon: null, splits: new Map(), streams: new Map(), ch: [null, null, null, null],
-    wl: null, wlOk: false, devices: [], outputs: [], labels: {}, knownIn: new Set(), knownOut: new Set(), scannedOnce: false, permAsked: false, permPrompted: false, fixes: 0, log: []};
+    wl: null, wlOk: false, devices: [], outputs: [], labels: {}, knownIn: new Set(), knownOut: new Set(), scannedOnce: false, permAsked: false, permPrompted: false, fixes: 0, log: [], deck: null, midi: null};
 
   /* ---------- worklet: noise gate + scrolling-waveform peaks (+ WAV capture) ---------- */
   const WORKLET = `class PodChan extends AudioWorkletProcessor{
@@ -76,8 +83,12 @@ registerProcessor('pod-chan',PodChan);`;
     if (!P.bus) {
       const ctx = A.ctx;
       P.bus = ctx.createGain();                       // podcast mix (post channel strips)
-      P.lim = ctx.createDynamicsCompressor(); P.lim.threshold.value = -1; P.lim.knee.value = 0; P.lim.ratio.value = 20; P.lim.attack.value = .002; P.lim.release.value = .1;
-      P.bus.connect(P.lim);
+      P.mastComp = ctx.createDynamicsCompressor();
+      P.mastComp.threshold.value = S.mast.comp ? S.mast.thr : 0; P.mastComp.knee.value = 8;
+      P.mastComp.ratio.value = S.mast.comp ? S.mast.ratio : 1; P.mastComp.attack.value = .01; P.mastComp.release.value = .18;
+      P.lim = ctx.createDynamicsCompressor(); P.lim.threshold.value = S.mast.lim; P.lim.knee.value = 0; P.lim.ratio.value = 20; P.lim.attack.value = .002; P.lim.release.value = .1;
+      P.bus.connect(P.mastComp); P.mastComp.connect(P.lim);
+      P.mastAn = ctx.createAnalyser(); P.mastAn.fftSize = 2048; P.lim.connect(P.mastAn);
       P.air = ctx.createGain(); P.air.gain.value = S.toAir ? 1 : 0; P.lim.connect(P.air).connect(A.air);   // → studio AIR bus → GO LIVE
       P.dest = ctx.createMediaStreamDestination(); P.dest.channelCount = 2; P.lim.connect(P.dest);          // → local recorder
       try { const ko = ctx.createOscillator(); ko.frequency.value = 30; const kg = ctx.createGain(); kg.gain.value = 0.0003; ko.connect(kg).connect(P.dest); ko.start(); } catch (e) {}
@@ -91,7 +102,7 @@ registerProcessor('pod-chan',PodChan);`;
     }
     return A;
   }
-  const anyOn = () => S.ch.slice(0, S.hosts).some(c => c.on);
+  const anyOn = () => S.ch.slice(0, S.hosts).some(c => c.on) || !!(S.deck && S.deck.on);
 
   /* ---------- devices ---------- */
   const REAL = d => d && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications';
@@ -162,6 +173,7 @@ registerProcessor('pod-chan',PodChan);`;
   async function onNewInput(d, opt) {
     opt = opt || {};
     const name = niceName(d);
+    if (guessDeck(d.label)) { await onDeckAudio(d, opt); return; }
     const i = pickHostForInput();
     if (i < 0) { const m = 'Detected: ' + name + ' — all 4 host channels are in use'; log(m, 'warn'); if (!opt.quiet) toast(m); return; }
     const c = S.ch[i], preset = guessPreset(d.label);
@@ -208,7 +220,11 @@ registerProcessor('pod-chan',PodChan);`;
       c.deviceId = ''; c.preset = 'builtin'; c.input = 0; used = used || c.on;
     }
     if (S.deviceId === id) S.deviceId = '';
-    save(); renderAll();
+    if (S.deck.deviceId === id) {
+      S.deck.deviceId = ''; S.deck.preset = ''; used = used || S.deck.on;
+      if (S.deck.on) { try { await deckOn(false); } catch (e) {} S.deck.on = false; }
+    }
+    save(); renderAll(); renderDeck();
     if (used && (S.autofix || S.autodetect)) await fixDevice('Unplugged: ' + name);
   }
   async function setMonitorSink(id, label, opt) {
@@ -345,10 +361,14 @@ registerProcessor('pod-chan',PodChan);`;
   }
   function routeStrip() {   // mute (to air + recording) / solo (headphones only)
     if (!P.bus) return; const t = A.ctx.currentTime;
-    const anySolo = S.ch.slice(0, S.hosts).some(x => x.solo && x.on);
+    const anySolo = S.ch.slice(0, S.hosts).some(x => x.solo && x.on) || !!(S.deck && S.deck.on && S.deck.solo);
     for (let i = 0; i < 4; i++) { const s = P.ch[i], c = S.ch[i]; if (!s) continue;
       s.fader.gain.setTargetAtTime(c.mute ? 0 : 1, t, .01);
       s.mon.gain.setTargetAtTime(c.solo && !c.mute ? 1 : 0, t, .01); }
+    if (P.deck) {
+      P.deck.fader.gain.setTargetAtTime(S.deck.mute ? 0 : 1, t, .01);
+      P.deck.mon.gain.setTargetAtTime(S.deck.solo && !S.deck.mute ? 1 : 0, t, .01);
+    }
     P.mon.gain.setTargetAtTime(S.monitor && !anySolo ? 1 : 0, t, .02);
     P.soloBus.gain.setTargetAtTime(S.monitor && anySolo ? 1 : 0, t, .02);
   }
@@ -394,7 +414,7 @@ registerProcessor('pod-chan',PodChan);`;
     const sec = $('#p-onair'); sec.classList.toggle('pod-on', S.tab === 'podcast');
     $$('#oaTabs [data-oatab]').forEach(b => { const on = b.dataset.oatab === S.tab; b.classList.toggle('lit', on); b.setAttribute('aria-selected', on); });
     $$('nav a[data-podgo]').forEach(a => { const on = S.tab === 'podcast' && $('#p-onair').classList.contains('on'); a.classList.toggle('on', on); a.querySelector('.led').classList.toggle('on', on); });
-    if (S.tab === 'podcast') { renderAll(); scheduleScan('tab'); }
+    if (S.tab === 'podcast') { renderAll(); scheduleScan('tab'); midiInit(); renderVid(); }
   }
   $$('#oaTabs [data-oatab]').forEach(b => b.onclick = () => setTab(b.dataset.oatab));
   $$('nav a[data-podgo]').forEach(a => a.addEventListener('click', () => setTimeout(() => { if (!$('#p-onair').classList.contains('on')) location.hash = 'onair'; setTab('podcast'); }, 0)));
@@ -542,6 +562,22 @@ registerProcessor('pod-chan',PodChan);`;
       const gr = $('#podGr' + i); if (gr && s) gr.textContent = s.comp.reduction ? s.comp.reduction.toFixed(0) : '0';
     }
     const pm = $('#podMixV'); if (pm) { const v = P.podAn ? toDb(peak(P.podAn)) : -90; pm.textContent = v < -59 ? '-∞' : v.toFixed(1) + ' dB'; }
+    // decks meter
+    { const cv = $('#podMD');
+      if (cv && cv.offsetParent) {
+        const dpr = Math.min(2, devicePixelRatio || 1); const Wd = cv.clientWidth, Hd = cv.clientHeight;
+        if (cv.width !== Math.round(Wd * dpr)) { cv.width = Math.round(Wd * dpr); cv.height = Math.round(Hd * dpr); }
+        const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, Wd, Hd);
+        const s = P.deck, on = S.deck && S.deck.on; const v = s && on ? toDb(peak(s.post)) : -90;
+        const segs = 24, now = performance.now(); const h = mh.D || (mh.D = {v: -60, t: 0}); if (v >= h.v || now - h.t > 1200) { h.v = v; h.t = now; }
+        for (let k = 0; k < segs; k++) { const db = -60 + (k + 1) * (60 / segs), y = Hd - (k + 1) * (Hd / segs), lit = v >= db - 60 / segs;
+          x.fillStyle = db > -3 ? (lit ? '#ff3b30' : '#3a0d0b') : db > -12 ? (lit ? '#ffb028' : '#3a2a08') : (lit ? '#3cff6e' : '#0b2a12'); x.fillRect(2, y + 1, Wd - 4, Hd / segs - 2); }
+        const hy = Hd - ((Math.max(-60, h.v) + 60) / 60) * Hd; if (h.v > -59) { x.fillStyle = '#fff'; x.fillRect(2, hy, Wd - 4, 2); }
+        const tt = $('#podMvD'); if (tt) tt.textContent = v < -59 ? '-∞' : v.toFixed(0);
+        const gr = $('#podGrD'); if (gr && s && s.lim) gr.textContent = s.lim.reduction ? s.lim.reduction.toFixed(0) : '0';
+      }
+    }
+    sampleLoudness(); renderMasterMeters();
     requestAnimationFrame(drawMeters);
   }
 
@@ -553,6 +589,7 @@ registerProcessor('pod-chan',PodChan);`;
   function renderDevices() {
     const m = $('#podDev'); if (m) { m.innerHTML = optDevices(S.deviceId); }
     for (let i = 0; i < 4; i++) { const s = $('#podChDev' + i); if (s) s.innerHTML = '<option value="">Main input</option>' + P.devices.map((d, k) => `<option value="${esc(d.deviceId)}" ${d.deviceId === S.ch[i].deviceId ? 'selected' : ''}>${esc((d.label || 'Mic ' + (k + 1)).slice(0, 28))}</option>`).join(''); }
+    const dd = $('#podDeckDev'); if (dd) dd.innerHTML = '<option value="">Default input</option>' + P.devices.map((d, k) => `<option value="${esc(d.deviceId)}" ${d.deviceId === S.deck.deviceId ? 'selected' : ''}>${esc((d.label || 'Input ' + (k + 1)).slice(0, 32))}</option>`).join('');
     const perm = $('#podPerm'); if (perm) perm.hidden = P.devices.some(d => d.label);
     const wrap = $('#podSinkWrap'), sel = $('#podSink');
     if (wrap && sel) {
@@ -617,7 +654,7 @@ registerProcessor('pod-chan',PodChan);`;
     $('#podMon').classList.toggle('lit', S.monitor); $('#podMon').setAttribute('aria-pressed', S.monitor);
     $('#podToAir').classList.toggle('lit', S.toAir); $('#podToAir').setAttribute('aria-pressed', S.toAir);
   }
-  function renderAll() { renderDevices(); renderChannels(); renderPresets(); renderRec(); renderSwitches(); renderInfo(); renderLog(); }
+  function renderAll() { renderDevices(); renderChannels(); renderPresets(); renderRec(); renderSwitches(); renderInfo(); renderLog(); renderDeck(); renderMaster(); renderVid(); }
   function tickTimers() {
     const t = $('#podRecT'); if (t) { const s = R.on ? (R.paused + Date.now() - R.t0) / 1000 : R.paused / 1000; t.textContent = hms(s); }
     renderInfo(); setTimeout(tickTimers, 500);
@@ -662,7 +699,550 @@ registerProcessor('pod-chan',PodChan);`;
     });
   }
 
-  wire(); renderAll(); setTab(S.tab); scheduleScan('load');
+
+  /* ---------- DECKS / LINE + WebMIDI auto-detect ---------- */
+  const DECK_PRESETS = [
+    {id: 'pioneer-ddj', brand: 'Pioneer', n: 'Pioneer DDJ', re: /\bddj\b|ddj-|\bflx\s?\d/i},
+    {id: 'pioneer-cdj', brand: 'Pioneer', n: 'Pioneer CDJ', re: /\bcdj\b|cdj-/i},
+    {id: 'pioneer-xdj', brand: 'Pioneer', n: 'Pioneer XDJ', re: /\bxdj\b|xdj-/i},
+    {id: 'pioneer-djm', brand: 'Pioneer', n: 'Pioneer DJM', re: /\bdjm\b|djm-/i},
+    {id: 'pioneer', brand: 'Pioneer', n: 'Pioneer DJ', re: /pioneer\s*dj|\bpioneer\b/i},
+    {id: 'rane', brand: 'Rane', n: 'Rane', re: /\brane\b|seventy(-two)?|\bmp2015\b/i},
+    {id: 'denon', brand: 'Denon', n: 'Denon DJ', re: /\bdenon\b|\bmc[0-9]{4}\b|\bprime\s?[2-4]\b|\bsc[56]000/i},
+    {id: 'numark', brand: 'Numark', n: 'Numark', re: /\bnumark\b|mixtrack|\bns7\b|\bnv2?\b|dj2go|party\s*mix/i},
+    {id: 'traktor', brand: 'Traktor', n: 'Traktor Kontrol', re: /\btraktor\b|\bkontrol\s*[sfdxz]\d|\bnative instruments\b/i},
+    {id: 'akai-mpc', brand: 'Akai', n: 'Akai MPC', re: /\bmpc\b|akai\s*mpc/i}
+  ];
+  function guessDeck(label) {
+    const L = (label || '').trim(); if (!L) return null;
+    for (const p of DECK_PRESETS) if (p.re.test(L)) return p;
+    return null;
+  }
+
+  function applyDeck() {
+    const s = P.deck; if (!s || !A) return; const t = A.ctx.currentTime, d = S.deck;
+    s.gain.gain.setTargetAtTime(dB(d.gain || 0), t, .03);
+    s.trim.gain.setTargetAtTime(dB(d.trim || 0), t, .03);
+    s.lim.threshold.value = d.lim;
+    routeStrip();
+  }
+  function applyMaster() {
+    if (!P.mastComp) return;
+    P.mastComp.threshold.value = S.mast.comp ? S.mast.thr : 0;
+    P.mastComp.ratio.value = S.mast.comp ? S.mast.ratio : 1;
+    if (P.lim) P.lim.threshold.value = S.mast.lim;
+  }
+  function buildDeckStrip() {
+    const ctx = A.ctx, g = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
+    const s = {in: g(1), gain: g(dB(S.deck.gain || 0)), trim: g(dB(S.deck.trim || 0)),
+      lim: ctx.createDynamicsCompressor(), fader: g(1), mon: g(1), pre: ctx.createAnalyser(), post: ctx.createAnalyser()};
+    s.lim.threshold.value = S.deck.lim; s.lim.knee.value = 0; s.lim.ratio.value = 20; s.lim.attack.value = .001; s.lim.release.value = .08;
+    s.pre.fftSize = s.post.fftSize = 1024;
+    s.in.connect(s.pre); s.in.connect(s.gain).connect(s.trim).connect(s.lim).connect(s.post);
+    s.lim.connect(s.fader).connect(P.bus);
+    s.lim.connect(s.mon).connect(P.soloBus);
+    return s;
+  }
+  async function openDeckStream() {
+    const a = {echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: {ideal: 2}};
+    if (S.deck.deviceId) a.deviceId = {exact: S.deck.deviceId};
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({audio: a}); }
+    catch (e) {
+      if (a.deviceId && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) { delete a.deviceId; stream = await navigator.mediaDevices.getUserMedia({audio: a}); }
+      else throw e;
+    }
+    const tid = stream.getAudioTracks()[0]?.getSettings?.().deviceId || 'deck';
+    for (const e of P.streams.values()) {
+      if (e.devKey === tid && e.stream.getAudioTracks().some(t => t.readyState === 'live')) { stream.getTracks().forEach(t => t.stop()); e.refs++; return e; } }
+    const ent = {key: 'deck:' + tid, devKey: tid, stream, refs: 1, node: null, split: null};
+    ent.node = A.ctx.createMediaStreamSource(stream);
+    const n = stream.getAudioTracks()[0]?.getSettings?.().channelCount || 1; ent.channels = n;
+    if (n > 1) { ent.split = A.ctx.createChannelSplitter(Math.min(n, 2)); ent.node.connect(ent.split); }
+    stream.getAudioTracks().forEach(t => { t.onended = () => { if (S.autofix) log('Decks input ended: ' + (t.label || 'line'), 'warn'); }; });
+    P.streams.set(ent, ent);
+    P.permAsked = true; await listDevices(); renderDevices();
+    return ent;
+  }
+  async function connectDeck() {
+    const s = P.deck; if (!s) return;
+    const ent = await openDeckStream();
+    if (s.src) { try { s.src.disconnect(s.in); } catch (e) {} }
+    if (s.ent) releaseStream(s.ent);
+    s.ent = ent;
+    const mode = S.deck.input || 'stereo';
+    if (ent.split && mode !== 'stereo') {
+      const idx = Math.min(+mode || 0, (ent.channels || 2) - 1);
+      s.src = ent.split; s.srcIdx = idx; ent.split.connect(s.in, idx);
+    } else { s.src = ent.node; ent.node.connect(s.in); }
+    s.track = ent.stream.getAudioTracks()[0];
+  }
+  async function deckOn(on) {
+    if (on) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('This browser cannot open a line input'); return; }
+      try { await audio(); if (!P.deck) P.deck = buildDeckStrip(); await connectDeck(); S.deck.on = true; applyDeck();
+        const name = niceName((P.devices.find(d => d.deviceId === S.deck.deviceId) || {}).label, 'line in');
+        log('DECKS on · ' + name + (S.deck.preset ? ' · ' + S.deck.preset : ''), 'ok'); }
+      catch (e) { S.deck.on = false; const why = e && e.name === 'NotAllowedError' ? 'Input blocked — allow mic access (it also covers line ins)' : 'Could not open the decks input: ' + (e.message || e.name); toast(why); log(why, 'warn'); }
+    } else {
+      S.deck.on = false; const s = P.deck;
+      if (s) { try { s.src && s.src.disconnect(s.in); } catch (e) {} releaseStream(s.ent); s.ent = null; s.src = null; }
+      log('DECKS off');
+    }
+    save(); renderDeck(); renderChannels();
+  }
+  async function onDeckAudio(d, opt) {
+    opt = opt || {};
+    const pre = guessDeck(d.label), name = niceName(d);
+    S.deck.deviceId = d.deviceId; if (pre) S.deck.preset = pre.n;
+    save();
+    const verb = opt.quiet ? 'Found' : 'Detected';
+    const msg = verb + ': ' + name + ' → DECKS/LINE' + (pre ? ' · ' + pre.n : '');
+    try { if (S.deck.on) await connectDeck(); } catch (e) { log('Could not open ' + name + ': ' + (e.name || e.message), 'warn'); }
+    log(msg, 'ok'); if (!opt.quiet) toast(msg);
+    renderDeck(); renderDevices();
+  }
+  function findAudioForDeck(midiName) {
+    const pre = guessDeck(midiName);
+    const tokens = (midiName || '').toLowerCase().split(/[^a-z0-9+]+/).filter(t => t.length > 2);
+    let best = null, score = 0;
+    for (const d of P.devices) {
+      const L = (d.label || '').toLowerCase(); if (!L) continue;
+      let sc = 0;
+      if (pre && guessDeck(d.label) && guessDeck(d.label).id === pre.id) sc += 5;
+      for (const tok of tokens) if (L.includes(tok)) sc += tok.length > 3 ? 2 : 1;
+      if (sc > score) { score = sc; best = d; }
+    }
+    return score >= 2 ? best : null;
+  }
+  async function onMidiPort(port, opt) {
+    opt = opt || {};
+    if (!port || port.type !== 'input') return;
+    const name = port.name || port.manufacturer || 'MIDI device';
+    const id = port.id || name;
+    if (port.state === 'disconnected') {
+      if (P.midi && P.midi.known) P.midi.known.delete(id);
+      log('Unplugged MIDI: ' + name, 'warn'); renderDeck(); return;
+    }
+    if (port.state !== 'connected') return;
+    if (P.midi && P.midi.known && P.midi.known.has(id) && !opt.force) return;
+    if (P.midi && P.midi.known) P.midi.known.add(id);
+    const pre = guessDeck(name) || guessDeck(port.manufacturer || '');
+    const label = pre ? pre.n : name;
+    const msg = (opt.quiet ? 'MIDI: ' : 'Detected MIDI: ') + name + (pre ? ' · ' + pre.n + ' preset' : '');
+    if (pre) S.deck.preset = pre.n;
+    log(msg, pre ? 'ok' : ''); if (!opt.quiet && pre) toast(msg);
+    if (S.autodetect) {
+      await listDevices();
+      const audio = findAudioForDeck(name);
+      if (audio && audio.deviceId !== S.deck.deviceId) await onDeckAudio(audio, {quiet: opt.quiet});
+    }
+    renderDeck();
+  }
+  async function midiInit() {
+    if (P.midi && (P.midi.ok || P.midi.tried)) return P.midi;
+    P.midi = {tried: true, ok: false, known: new Set(), why: ''};
+    if (!navigator.requestMIDIAccess) { P.midi.why = 'WebMIDI is not in this browser (on an iPhone, use the Mac and Chrome or Edge)'; renderDeck(); return P.midi; }
+    try {
+      const acc = await navigator.requestMIDIAccess({sysex: false});
+      P.midi.ok = true; P.midi.acc = acc;
+      acc.onstatechange = e => { if (S.autodetect) onMidiPort(e.port, {quiet: false}); };
+      const ports = [...acc.inputs.values()];
+      for (const port of ports) await onMidiPort(port, {quiet: !P.midi.boot, force: true});
+      P.midi.boot = true;
+      if (!ports.length) log('MIDI on — no controller plugged in yet', '');
+    } catch (e) {
+      P.midi.ok = false;
+      P.midi.why = (e && e.name === 'SecurityError') || /not granted/i.test(e && e.message || '')
+        ? 'MIDI permission wasn’t granted — allow it in the browser on the Mac (iPhone Safari has no WebMIDI).'
+        : (e.message || 'MIDI unavailable');
+      log(P.midi.why, 'warn');
+    }
+    renderDeck();
+    return P.midi;
+  }
+
+  function renderDeck() {
+    const el = $('#podDeck'); if (!el) return;
+    const d = S.deck;
+    el.classList.toggle('on', d.on); el.classList.toggle('muted', d.mute);
+    const on = $('#podDeckOn'); if (on) { on.classList.toggle('lit', d.on); on.textContent = d.on ? 'Deck on' : 'Deck off'; }
+    const mu = $('#podDeckMute'), so = $('#podDeckSolo');
+    if (mu) mu.classList.toggle('lit', d.mute); if (so) so.classList.toggle('lit', d.solo);
+    const set = (id, v) => { const e = $(id); if (e && e.value !== String(v) && document.activeElement !== e) e.value = v; };
+    set('#podDeckGain', d.gain); set('#podDeckTrim', d.trim); set('#podDeckLim', d.lim);
+    const gv = $('#podDeckGv'); if (gv) gv.textContent = (d.gain > 0 ? '+' : '') + d.gain + ' dB';
+    const tv = $('#podDeckTv'); if (tv) tv.textContent = (d.trim > 0 ? '+' : '') + d.trim + ' dB';
+    const lv = $('#podDeckLv'); if (lv) lv.textContent = d.lim + ' dB';
+    const inp = $('#podDeckIn'); if (inp && inp.value !== String(d.input)) inp.value = d.input;
+    const pre = $('#podDeckPre'); if (pre) pre.textContent = d.preset || (d.deviceId ? 'Line input' : 'Standby');
+    const note = $('#podDeckNote');
+    if (note) {
+      if (P.midi && P.midi.ok) {
+        const n = P.midi.acc ? [...P.midi.acc.inputs.values()].filter(x => x.state === 'connected').length : 0;
+        note.textContent = n ? (n + ' MIDI controller' + (n > 1 ? 's' : '') + ' connected' + (d.preset ? ' · ' + d.preset : '')) : 'MIDI on — plug in a Pioneer, Rane, Denon, Numark, Traktor or MPC.';
+      } else if (P.midi && P.midi.why) note.textContent = P.midi.why;
+      else note.textContent = 'Plug in a controller or mixer — it shows up here, not on a host mic.';
+    }
+  }
+  function renderMaster() {
+    const b = $('#podMastComp'); if (b) { b.classList.toggle('lit', S.mast.comp); b.setAttribute('aria-pressed', S.mast.comp); }
+    const set = (id, v) => { const e = $(id); if (e && document.activeElement !== e) e.value = v; };
+    set('#podMastThr', S.mast.thr); set('#podMastRat', S.mast.ratio); set('#podMastLim', S.mast.lim);
+    const t = $('#podMastThrV'); if (t) t.textContent = S.mast.thr + ' dB';
+    const r = $('#podMastRatV'); if (r) r.textContent = S.mast.ratio + ' : 1';
+    const l = $('#podMastLimV'); if (l) l.textContent = S.mast.lim + ' dB';
+  }
+  const LU = {blocks: [], short: -70, mom: -70, peak: -90, clip: false, clipT: 0};
+  function sampleLoudness() {
+    const an = P.mastAn || P.podAn; if (!an || !an.getFloatTimeDomainData) return;
+    const n = an.fftSize, buf = LU.buf || (LU.buf = new Float32Array(n));
+    try { an.getFloatTimeDomainData(buf); } catch (e) { return; }
+    let ms = 0, pk = 0;
+    for (let i = 0; i < buf.length; i++) { const s = buf[i], a = Math.abs(s); if (a > pk) pk = a; ms += s * s; }
+    ms /= buf.length;
+    const now = performance.now();
+    LU.blocks.push({t: now, ms, pk});
+    while (LU.blocks.length && now - LU.blocks[0].t > 3000) LU.blocks.shift();
+    const mean = LU.blocks.reduce((a, b) => a + b.ms, 0) / Math.max(1, LU.blocks.length);
+    let m400 = 0, n400 = 0;
+    for (const b of LU.blocks) if (now - b.t < 400) { m400 += b.ms; n400++; }
+    const lu = v => v > 1e-10 ? (-0.691 + 10 * Math.log10(v)) : -70;
+    LU.short = lu(mean); LU.mom = lu(n400 ? m400 / n400 : 0); LU.peak = toDb(pk);
+    if (pk >= 0.99) { LU.clip = true; LU.clipT = now; }
+    else if (now - LU.clipT > 2000) LU.clip = false;
+  }
+  function renderMasterMeters() {
+    const ls = $('#podLufs'); if (ls) ls.textContent = (LU.short <= -70 ? '−70' : LU.short.toFixed(1)) + ' LUFS';
+    const lm = $('#podLufsM'); if (lm) lm.textContent = 'M ' + (LU.mom <= -70 ? '−70' : LU.mom.toFixed(1));
+    const box = $('#podLufsBox'); if (box) box.classList.toggle('lcd', true);
+    if (ls) ls.className = 'digits ' + (LU.clip ? 'glow-r' : LU.short > -9 ? 'glow-a' : 'glow-g');
+    const cl = $('#podClip'); if (cl) cl.classList.toggle('hot', LU.clip);
+    const led = $('#podClipLed'); if (led) led.className = 'led red' + (LU.clip ? ' on' : '');
+  }
+  function wireDeck() {
+    const on = $('#podDeckOn'); if (on) on.onclick = () => deckOn(!S.deck.on);
+    const mu = $('#podDeckMute'); if (mu) mu.onclick = () => { S.deck.mute = !S.deck.mute; save(); routeStrip(); renderDeck(); };
+    const so = $('#podDeckSolo'); if (so) so.onclick = () => { S.deck.solo = !S.deck.solo; if (S.deck.solo && !S.monitor) S.monitor = true; save(); routeStrip(); renderDeck(); renderSwitches(); };
+    const bind = (id, fn) => { const e = $(id); if (!e) return; e.oninput = ev => fn(+ev.target.value); };
+    bind('#podDeckGain', v => { S.deck.gain = v; save(); applyDeck(); renderDeck(); });
+    bind('#podDeckTrim', v => { S.deck.trim = v; save(); applyDeck(); renderDeck(); });
+    bind('#podDeckLim', v => { S.deck.lim = v; save(); applyDeck(); renderDeck(); });
+    const inp = $('#podDeckIn'); if (inp) inp.onchange = async ev => { S.deck.input = ev.target.value; save(); if (S.deck.on) await connectDeck().catch(() => {}); };
+    const dev = $('#podDeckDev'); if (dev) dev.onchange = async ev => { S.deck.deviceId = ev.target.value; const p = guessDeck((P.devices.find(d => d.deviceId === ev.target.value) || {}).label); if (p) S.deck.preset = p.n; save(); if (S.deck.on) await connectDeck().catch(er => log('Decks input failed: ' + er.name, 'warn')); renderDeck(); };
+    const mc = $('#podMastComp'); if (mc) mc.onclick = () => { S.mast.comp = !S.mast.comp; save(); applyMaster(); renderMaster(); };
+    bind('#podMastThr', v => { S.mast.thr = v; save(); applyMaster(); renderMaster(); });
+    bind('#podMastRat', v => { S.mast.ratio = v; save(); applyMaster(); renderMaster(); });
+    bind('#podMastLim', v => { S.mast.lim = v; save(); applyMaster(); renderMaster(); });
+  }
+
+  /* ---------- VIDEO panel (linked channel + camera + scenes + relay) ---------- */
+  // Relay protocol (server not in this patch — see the report):
+  //   Client connects to wss://stream.jetliferadio.com/ws/video-relay
+  //   Client → {type:"hello", platform, channel, role:"publisher"}
+  //   Server → {type:"ready"} or {type:"unavailable", message}
+  //   Then client sends {type:"start", mime} and binary MediaRecorder blobs, {type:"stop"} to end.
+  //   Stream keys live only on the server (ffmpeg / RTMP restream). The browser never stores them.
+  const RELAY = 'wss://stream.jetliferadio.com/ws/video-relay';
+  const PLATS = {
+    twitch: {id: 'twitch', n: 'Twitch', go: 'TWITCH', studio: 'https://dashboard.twitch.tv/settings/stream',
+      open: ch => 'https://www.twitch.tv/' + ch,
+      embed(ch) {
+        const parents = [...new Set(['jetliferadio.com', 'www.jetliferadio.com', location.hostname || ''].filter(Boolean))];
+        return 'https://player.twitch.tv/?channel=' + encodeURIComponent(ch) + '&' + parents.map(p => 'parent=' + encodeURIComponent(p)).join('&') + '&autoplay=false';
+      }},
+    kick: {id: 'kick', n: 'Kick', go: 'KICK', studio: 'https://kick.com/dashboard/settings/stream',
+      open: ch => 'https://kick.com/' + ch,
+      embed: ch => 'https://player.kick.com/' + encodeURIComponent(ch)},
+    youtube: {id: 'youtube', n: 'YouTube Live', go: 'YOUTUBE', studio: 'https://studio.youtube.com/',
+      open: ch => /^UC[\w-]{20,}$/.test(ch) ? 'https://www.youtube.com/channel/' + ch + '/live' : 'https://www.youtube.com/' + (ch.charAt(0) === '@' ? ch : '@' + ch) + '/live',
+      embed(ch) { return /^UC[\w-]{20,}$/.test(ch) ? 'https://www.youtube-nocookie.com/embed/live_stream?channel=' + encodeURIComponent(ch) : null; }}
+  };
+  const SCENES = {
+    live: {id: 'live', n: 'LIVE', card: '', k: 'ON AIR'},
+    brb: {id: 'brb', n: 'BE RIGHT BACK', card: 'BE RIGHT BACK', k: 'STANDBY'},
+    soon: {id: 'soon', n: 'STARTING SOON', card: 'STARTING SOON', k: 'STANDBY'},
+    end: {id: 'end', n: 'ENDING', card: 'THANKS FOR WATCHING', k: 'END OF STREAM'}
+  };
+  const V = Object.assign({platform: 'twitch', channel: '', scene: 'live', cam: false, live: false}, LS('video') || {});
+  if (!PLATS[V.platform]) V.platform = 'twitch';
+  if (!SCENES[V.scene]) V.scene = 'live';
+  V.camStream = null; V.ws = null; V.rec = null; V.bytes = 0; V.drops = 0; V.t0 = 0; V.lcd = ''; V.lcdK = '';
+  const saveVid = () => SS('video', {platform: V.platform, channel: V.channel, scene: V.scene});
+
+  function parseChannel(plat, raw) {
+    let s = (raw || '').trim(); if (!s) return '';
+    try {
+      if (/^https?:\/\//i.test(s) || /^www\./i.test(s)) {
+        const u = new URL(/^www\./i.test(s) ? 'https://' + s : s);
+        const host = u.hostname.replace(/^www\./, '');
+        const parts = u.pathname.split('/').filter(Boolean);
+        if (host === 'twitch.tv' || host.endsWith('.twitch.tv')) return (parts[0] || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80);
+        if (host === 'kick.com') return (parts[0] || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+        if (host.includes('youtube.com') || host === 'youtu.be') {
+          if (parts[0] === 'channel' && parts[1]) return parts[1].slice(0, 80);
+          if (parts[0] && parts[0].charAt(0) === '@') return parts[0].slice(0, 80);
+          if (parts[0] === 'c' || parts[0] === 'user') return (parts[1] || '').slice(0, 80);
+          const q = u.searchParams.get('channel'); if (q) return q.slice(0, 80);
+        }
+      }
+    } catch (e) {}
+    if (plat === 'youtube') {
+      s = s.replace(/^\/+/, '');
+      if (s.charAt(0) !== '@' && !/^UC/.test(s)) s = s.replace(/[^A-Za-z0-9_@.-]/g, '');
+      else s = s.replace(/[^A-Za-z0-9_@.-]/g, '');
+      return s.slice(0, 80);
+    }
+    return s.replace(/^@+/, '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+  }
+  function plat() { return PLATS[V.platform] || PLATS.twitch; }
+  function nowPlaying() {
+    const t = (($('#npT') && $('#npT').textContent) || '').trim();
+    const a = (($('#npA') && $('#npA').textContent) || '').trim();
+    const show = (($('#npShow') && $('#npShow').textContent) || '').trim();
+    return {title: t && t !== '—' ? t : 'JET LIFE RADIO', artist: a && a !== '—' ? a : '', show: show && show !== '—' ? show : ''};
+  }
+  function setVidLcd(msg, kind) {
+    V.lcd = msg; V.lcdK = kind || '';
+    const el = $('#podVidLcd'); if (!el) return;
+    el.textContent = msg; el.className = 'lcd pod-vid-lcd' + (kind ? ' ' + kind : '');
+  }
+  function renderVid() {
+    const p = plat(), ch = V.channel, linked = !!ch;
+    const platSel = $('#podVidPlat'); if (platSel && platSel.value !== V.platform) platSel.value = V.platform;
+    const inp = $('#podVidChan'); if (inp && document.activeElement !== inp && inp.value !== ch) inp.value = ch;
+    const st = $('#podVidState');
+    if (st) { st.textContent = V.live ? 'LIVE' : (linked ? 'LINKED' : 'STANDBY'); st.className = 'digits ' + (V.live ? 'glow-r' : linked ? 'glow-c' : 'glow-c'); }
+    const led = $('#podVidLed'); if (led) led.className = 'led' + (V.live ? ' red on' : linked ? ' on blue' : '');
+    const go = $('#podVidGo');
+    if (go) { go.textContent = V.live ? '■ END LIVE' : '● GO LIVE TO ' + p.go; go.classList.toggle('live', !!V.live); go.classList.toggle('lit', !!V.live); }
+    const camBtn = $('#podVidCamBtn'); if (camBtn) { camBtn.classList.toggle('lit', V.cam); camBtn.setAttribute('aria-pressed', !!V.cam); camBtn.textContent = V.cam ? 'Camera on' : 'Camera preview'; }
+    $$('#podScenes [data-scene]').forEach(b => { const on = b.dataset.scene === V.scene; b.classList.toggle('lit', on); b.setAttribute('aria-selected', on); });
+    const ov = $('#podOv'); if (ov) ov.setAttribute('data-scene', V.scene);
+    const sc = SCENES[V.scene] || SCENES.live;
+    const card = $('#podCard'); if (card) card.hidden = V.scene === 'live';
+    const ck = $('#podCardK'); if (ck) ck.textContent = sc.k;
+    const ct = $('#podCardT'); if (ct) ct.textContent = sc.card || sc.n;
+    const np = nowPlaying();
+    const l3t = $('#podL3T'); if (l3t) l3t.textContent = np.title;
+    const l3a = $('#podL3A'); if (l3a) l3a.textContent = np.artist || np.show || '';
+    const l3k = $('#podL3K'); if (l3k) l3k.textContent = np.show && np.title !== 'JET LIFE RADIO' ? np.show : 'NOW PLAYING';
+    const empty = $('#podVidEmpty'), frame = $('#podVidFrame');
+    const src = linked ? p.embed(ch) : '';
+    if (frame) {
+      if (src) {
+        if (frame.getAttribute('src') !== src) frame.src = src;
+        frame.hidden = false; if (empty) empty.hidden = true;
+      } else {
+        if (frame.getAttribute('src')) frame.removeAttribute('src');
+        frame.hidden = true; if (empty) empty.hidden = false;
+      }
+    }
+    const obs = $('#podVidObs');
+    if (obs) {
+      obs.href = p.studio;
+      obs.hidden = !(!V.live && (V.lcdK === 'warn' || linked));
+    }
+    if (!V.lcd) setVidLcd(linked ? ('LINKED · ' + p.n + ' / ' + ch + (src ? '' : ' · YouTube Live needs a channel ID (starts with UC)')) : 'STANDBY · no channel linked', linked && !src ? 'warn' : '');
+    renderHealth();
+  }
+  function renderHealth() {
+    const set = (id, v, cls) => { const e = $(id); if (!e) return; e.textContent = v; if (cls) e.className = 'digits ' + cls; };
+    if (!V.live) {
+      set('#podHConn', 'STANDBY', 'glow-c'); set('#podHRate', '—', 'glow-c'); set('#podHDrop', '—', 'glow-c'); set('#podHUp', '00:00:00', 'glow-c');
+      return;
+    }
+    const up = V.t0 ? (Date.now() - V.t0) / 1000 : 0;
+    const sec = Math.max(1, up);
+    const kbps = V.bytes ? Math.round((V.bytes * 8) / sec / 1000) : 0;
+    set('#podHConn', 'LIVE · RELAY', 'glow-g');
+    set('#podHRate', kbps ? kbps + ' kbps' : '…', 'glow-g');
+    set('#podHDrop', String(V.drops), V.drops ? 'glow-a' : 'glow-g');
+    set('#podHUp', hms(up), 'glow-g');
+  }
+  function linkChannel() {
+    const platId = ($('#podVidPlat') && $('#podVidPlat').value) || V.platform;
+    const raw = ($('#podVidChan') && $('#podVidChan').value) || '';
+    const ch = parseChannel(platId, raw);
+    V.platform = platId;
+    V.channel = ch;
+    saveVid();
+    V.lcd = '';
+    if (!ch) { setVidLcd('STANDBY · no channel linked', 'warn'); renderVid(); return; }
+    const p = plat();
+    const src = p.embed(ch);
+    if (p.id === 'youtube' && !src) setVidLcd('YouTube Live needs a channel ID (starts with UC…). Open the channel and copy it from the URL.', 'warn');
+    else setVidLcd('LINKED · ' + p.n + ' / ' + ch, 'ok');
+    renderVid();
+    log('Linked ' + p.n + ' channel: ' + ch, 'ok');
+  }
+  function clearChannel() {
+    V.channel = ''; saveVid(); V.lcd = '';
+    if (V.live) endVidLive('Channel cleared');
+    setVidLcd('STANDBY · no channel linked', '');
+    renderVid();
+  }
+  async function camOn(on) {
+    const vid = $('#podVidCam');
+    if (!on) {
+      V.cam = false;
+      if (V.camStream) { V.camStream.getTracks().forEach(t => t.stop()); V.camStream = null; }
+      if (vid) vid.srcObject = null;
+      renderVid(); return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 720}}});
+      if (V.camStream) V.camStream.getTracks().forEach(t => t.stop());
+      V.camStream = stream; V.cam = true;
+      if (vid) { vid.srcObject = stream; vid.muted = true; vid.playsInline = true; vid.play && vid.play().catch(() => {}); }
+      setVidLcd('CAM PREVIEW ON', 'ok');
+    } catch (e) {
+      V.cam = false;
+      const why = e && e.name === 'NotAllowedError' ? 'Camera blocked — allow camera access for this site' : 'Could not open the camera: ' + (e.message || e.name);
+      setVidLcd(why, 'warn'); toast(why);
+    }
+    renderVid();
+  }
+  function probeRelay(ms) {
+    return new Promise(resolve => {
+      let done = false, ws = null, opened = false;
+      const finish = (ok, reason, sock) => {
+        if (done) return; done = true; clearTimeout(t);
+        if (!ok && sock) { try { sock.close(); } catch (e) {} }
+        if (!ok && ws && ws !== sock) { try { ws.close(); } catch (e) {} }
+        resolve({ok, reason: reason || (ok ? 'ready' : 'unavailable'), ws: ok ? sock : null});
+      };
+      const t = setTimeout(() => finish(false, opened ? 'no ready from relay' : 'timeout'), ms || 4000);
+      try { ws = new WebSocket(RELAY); } catch (e) { return finish(false, e.message || 'error'); }
+      ws.onopen = () => {
+        opened = true;
+        try { ws.send(JSON.stringify({type: 'hello', platform: V.platform, channel: V.channel, role: 'publisher'})); } catch (e) {}
+      };
+      ws.onmessage = ev => {
+        let msg = ev.data;
+        try { msg = JSON.parse(ev.data); } catch (e) { return; }
+        if (msg && (msg.type === 'ready' || msg.type === 'ok' || msg.type === 'hello-ok')) return finish(true, 'ready', ws);
+        if (msg && (msg.type === 'error' || msg.type === 'unavailable')) return finish(false, msg.message || 'unavailable', ws);
+      };
+      ws.onerror = () => finish(false, 'error');
+      ws.onclose = ev => finish(false, ev && ev.reason ? ev.reason : (opened ? 'closed' : 'not reachable'));
+    });
+  }
+  function endVidLive(why) {
+    V.live = false;
+    try { if (V.rec && V.rec.state !== 'inactive') V.rec.stop(); } catch (e) {}
+    V.rec = null;
+    if (V.ws) {
+      try { V.ws.send(JSON.stringify({type: 'stop'})); } catch (e) {}
+      try { V.ws.close(); } catch (e) {}
+    }
+    V.ws = null; V.t0 = 0;
+    if (why) setVidLcd(why, 'warn');
+    renderVid(); renderHealth();
+  }
+  async function goVidLive() {
+    if (V.live) { endVidLive('Live ended'); log('VIDEO live ended', ''); return; }
+    if (!V.channel) { setVidLcd('Link a Twitch, Kick or YouTube channel first', 'warn'); renderVid(); return; }
+    setVidLcd('CHECKING VIDEO RELAY…', '');
+    const r = await probeRelay(4000);
+    if (!r.ok) {
+      const obs = $('#podVidObs'); if (obs) { obs.hidden = false; obs.href = plat().studio; }
+      setVidLcd('Video relay not set up yet — use Open in OBS/Studio to go live on ' + plat().n + ' for now.', 'warn');
+      log('Video relay not set up yet (' + r.reason + ')', 'warn');
+      renderVid();
+      return;
+    }
+    // Relay accepted the hello. Open camera if needed, then send a MediaRecorder of the preview.
+    if (!V.cam) { await camOn(true); }
+    if (!V.camStream || !V.camStream.getVideoTracks().some(t => t.readyState === 'live')) {
+      try { r.ws.close(); } catch (e) {}
+      setVidLcd('Camera is required to go live from this tab. Allow camera access, then try again — or use Open in OBS/Studio.', 'warn');
+      const obs = $('#podVidObs'); if (obs) { obs.hidden = false; obs.href = plat().studio; }
+      renderVid(); return;
+    }
+    let out = V.camStream;
+    try {
+      await audio();
+      if (P.dest && P.dest.stream && P.dest.stream.getAudioTracks().length) {
+        out = new MediaStream([...V.camStream.getVideoTracks(), ...P.dest.stream.getAudioTracks()]);
+      }
+    } catch (e) {}
+    const types = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+    const mime = (window.MediaRecorder && types.find(m => MediaRecorder.isTypeSupported(m))) || '';
+    if (!window.MediaRecorder) {
+      try { r.ws.close(); } catch (e) {}
+      setVidLcd('This browser cannot send video (MediaRecorder missing). Use Open in OBS/Studio.', 'warn');
+      renderVid(); return;
+    }
+    V.ws = r.ws;
+    V.bytes = 0; V.drops = 0; V.t0 = Date.now(); V.live = true;
+    try { V.ws.send(JSON.stringify({type: 'start', mime: mime || '', platform: V.platform, channel: V.channel})); } catch (e) {}
+    try {
+      V.rec = new MediaRecorder(out, mime ? {mimeType: mime, videoBitsPerSecond: 2500000} : {videoBitsPerSecond: 2500000});
+    } catch (e) {
+      try { V.rec = new MediaRecorder(out); } catch (er) {
+        endVidLive('Could not start the video encoder. Use Open in OBS/Studio.'); return;
+      }
+    }
+    V.rec.ondataavailable = ev => {
+      if (!ev.data || !ev.data.size || !V.ws || V.ws.readyState !== 1) { if (ev.data && ev.data.size) V.drops++; return; }
+      V.bytes += ev.data.size;
+      ev.data.arrayBuffer().then(buf => { try { V.ws.send(buf); } catch (e) { V.drops++; } }).catch(() => { V.drops++; });
+    };
+    V.rec.onerror = () => { V.drops++; };
+    V.ws.onclose = () => { if (V.live) endVidLive('Video relay disconnected'); };
+    V.ws.onerror = () => { if (V.live) endVidLive('Video relay error'); };
+    try { V.rec.start(500); } catch (e) { endVidLive('Could not start the video encoder. Use Open in OBS/Studio.'); return; }
+    setVidLcd('LIVE TO ' + plat().go + ' · ' + V.channel, 'live');
+    log('VIDEO live to ' + plat().n + ' / ' + V.channel, 'ok');
+    renderVid();
+  }
+  async function preflight() {
+    const lines = [];
+    const ok = (k, yes, detail) => { lines.push((yes ? 'OK  ' : 'WARN  ') + k + (detail ? ' · ' + detail : '')); return yes; };
+    let n = 0;
+    try { await audio(); n++; ok('Audio engine', A && A.ctx.state === 'running', A ? A.ctx.state : 'not armed — tap Arm audio'); }
+    catch (e) { ok('Audio engine', false, e.message || 'not armed — tap Arm audio'); }
+    const hosts = S.ch.slice(0, S.hosts).filter(c => c.on).length;
+    ok('Inputs', hosts > 0 || (S.deck && S.deck.on), (hosts ? hosts + ' host' + (hosts > 1 ? 's' : '') : 'no host mics') + (S.deck && S.deck.on ? ' · DECKS on' : ' · DECKS off'));
+    const mix = P.mastAn || P.podAn; const lvl = mix ? toDb(peak(mix)) : -90;
+    if (hosts || (S.deck && S.deck.on)) ok('Levels', lvl > -60 && !LU.clip, (lvl < -59 ? 'silent' : lvl.toFixed(1) + ' dB') + (LU.clip ? ' · CLIP' : '') + (LU.short > -70 ? ' · ' + LU.short.toFixed(1) + ' LUFS' : ''));
+    else ok('Levels', true, 'no input armed yet');
+    let camOk = !!(V.camStream && V.camStream.getVideoTracks().some(t => t.readyState === 'live'));
+    if (!camOk) {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({audio: false, video: true});
+        camOk = s.getVideoTracks().some(t => t.readyState === 'live');
+        s.getTracks().forEach(t => t.stop());
+        ok('Camera', camOk, 'reachable');
+      } catch (e) { ok('Camera', false, e.name === 'NotAllowedError' ? 'blocked — allow camera access' : (e.message || e.name)); }
+    } else ok('Camera', true, 'preview on');
+    ok('Channel', !!V.channel, V.channel ? (plat().n + ' / ' + V.channel) : 'none linked');
+    setVidLcd('CHECKING VIDEO RELAY…', '');
+    const r = await probeRelay(4000);
+    if (r.ws) { try { r.ws.close(); } catch (e) {} }
+    ok('Video relay', r.ok, r.ok ? 'reachable' : 'not set up yet');
+    const failed = lines.filter(l => l.indexOf('WARN') === 0).length;
+    const msg = 'PRE-FLIGHT · ' + (failed ? failed + ' warning' + (failed > 1 ? 's' : '') : 'all clear') + ' — ' + lines.join(' · ');
+    setVidLcd(msg, failed ? 'warn' : 'ok');
+    log(msg, failed ? 'warn' : 'ok');
+    const obs = $('#podVidObs'); if (obs && !r.ok) { obs.hidden = false; obs.href = plat().studio; }
+    renderVid();
+    toast(failed ? 'Pre-flight: ' + failed + ' warning' + (failed > 1 ? 's' : '') : 'Pre-flight: all clear');
+  }
+  function wireVid() {
+    const platSel = $('#podVidPlat'); if (platSel) platSel.onchange = () => { V.platform = platSel.value; saveVid(); V.lcd = ''; renderVid(); };
+    const inp = $('#podVidChan'); if (inp) { inp.value = V.channel || ''; inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); linkChannel(); } }); }
+    const lk = $('#podVidLink'); if (lk) lk.onclick = linkChannel;
+    const cl = $('#podVidClear'); if (cl) cl.onclick = clearChannel;
+    const cam = $('#podVidCamBtn'); if (cam) cam.onclick = () => camOn(!V.cam);
+    const go = $('#podVidGo'); if (go) go.onclick = goVidLive;
+    const pf = $('#podPreflight'); if (pf) pf.onclick = preflight;
+    $$('#podScenes [data-scene]').forEach(b => b.onclick = () => { V.scene = b.dataset.scene; saveVid(); renderVid(); });
+    setInterval(() => { if (S.tab === 'podcast') { if (V.scene === 'live') { const np = nowPlaying(); const t = $('#podL3T'); if (t && t.textContent !== np.title) renderVid(); } if (V.live) renderHealth(); } }, 1000);
+  }
+
+  wire(); wireDeck(); wireVid(); renderAll(); setTab(S.tab); scheduleScan('load');
   requestAnimationFrame(drawWave); requestAnimationFrame(drawMeters); tickTimers(); watch();
-  window.PODCAST = {S, P, R, setTab, chOn, log};
+  window.PODCAST = {S, P, R, V, setTab, chOn, log};
 })();
