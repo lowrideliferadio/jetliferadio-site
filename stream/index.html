@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <script>try{var u=localStorage.getItem("jlr.ui.size");if(u==="compact"||(!u&&innerWidth>900&&innerWidth<1900&&/Macintosh|Windows|Linux/.test(navigator.userAgent)&&!/Mobile/.test(navigator.userAgent)))document.documentElement.classList.add("ui-compact")}catch(e){}</script>
 <link rel="stylesheet" href="css/lrl-core.css?v=lrl3">
-<link rel="stylesheet" href="css/podcast.css?v=20261203-pod1">
+<link rel="stylesheet" href="css/podcast.css?v=20261203-pod2">
 <style id="bx-css">
 .bx-panel{display:flex;flex-direction:column;gap:.5rem;margin:.75rem 0}
 .bx-panel[hidden]{display:none}
@@ -346,12 +346,17 @@
 
           <div class="box plate pod-fix"><h3><i class="led" id="podFixLed"></i>AUTO-FIX<span style="flex:1"></span><span class="silk">FIXES <b class="digits glow-a" id="podFixN">0</b></span></h3>
             <div class="pod-fix-row">
-              <button class="sn-switch" id="podAuto" type="button" role="switch" aria-checked="true" aria-label="Auto-fix on or off">
-                <span class="sn-plate"><span class="sn-lbl on">ON</span><span class="sn-lbl off">OFF</span><span class="sn-rocker"><i></i></span></span>
-                <span class="sn-cap">AUTO-FIX</span></button>
+              <div class="pod-rockers">
+                <button class="sn-switch on" id="podDetect" type="button" role="switch" aria-checked="true" aria-label="Auto-detect on or off">
+                  <span class="sn-plate"><span class="sn-lbl on">ON</span><span class="sn-lbl off">OFF</span><span class="sn-rocker"><i></i></span></span>
+                  <span class="sn-cap">AUTO-DETECT</span></button>
+                <button class="sn-switch" id="podAuto" type="button" role="switch" aria-checked="true" aria-label="Auto-fix on or off">
+                  <span class="sn-plate"><span class="sn-lbl on">ON</span><span class="sn-lbl off">OFF</span><span class="sn-rocker"><i></i></span></span>
+                  <span class="sn-cap">AUTO-FIX</span></button>
+              </div>
               <div class="lcd pod-log" id="podLog" role="log" aria-live="polite"></div>
             </div>
-            <div class="sub2 pod-fix-note">Watches for audio engine asleep, stalled audio, mic unplugged, silence, clipping (backs the gain off) and the stream connection lagging or dropping.</div>
+            <div class="sub2 pod-fix-note">AUTO-DETECT names whatever you plug in and puts it on the next free host (or HOST 1 if that is still the built-in mic), and routes the monitor to new headphones. AUTO-FIX watches for audio engine asleep, stalled audio, mic unplugged, silence, clipping (backs the gain off) and the stream connection lagging or dropping.</div>
           </div>
         </div>
 
@@ -378,6 +383,7 @@
         </div>
 
         <div class="box plate pod-chans"><h3><i class="led on"></i>HOST CHANNELS<span style="flex:1"></span>
+            <label class="pod-sink" id="podSinkWrap" hidden><span class="silk">HEADPHONES</span><select class="input" id="podSink" aria-label="Monitor output"></select></label>
             <button type="button" class="cap" id="podMon" aria-pressed="false" title="Hear the podcast mix in your headphones">🎧 Monitor</button>
             <button type="button" class="cap red lit" id="podToAir" aria-pressed="true" title="Send the podcast mix to the studio AIR bus (goes out with GO LIVE)">To stream</button>
             <button type="button" class="cap red" id="podGoLive" title="Same GO LIVE as the Studio tab">● GO LIVE</button></h3>
@@ -700,7 +706,7 @@
 <script src="lr/bridge.js?v=lrl4"></script>
 <script src="lr/app.js?v=lrl4"></script>
 <script src="lr/onair.js?v=lrl3"></script>
-<script src="lr/podcast.js?v=20261203-pod1"></script>
+<script src="lr/podcast.js?v=20261203-pod2"></script>
 <script src="lr/schedule-edit.js?v=lrl3"></script>
 <script src="lr/videos.js?v=lrl3"></script>
 <script src="lr/boss-room.js?v=lrl3"></script>

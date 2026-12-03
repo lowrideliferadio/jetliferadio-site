@@ -1,7 +1,7 @@
 /* JET LIFE RADIO — PODCAST MODE tab (under ON AIR STUDIO on the stream page).
    Real mics → per-host channel strips (gain · high-pass · noise gate · compressor · EQ/de-esser · limiter)
    → podcast mix → the On Air Studio AIR bus (so the studio's GO LIVE sends it: MediaRecorder → /ws/live-source),
-   a local session recorder (LCD waveform + timer) and an AUTO-FIX watchdog. */
+   a local session recorder (LCD waveform + timer), AUTO-DETECT for plugged-in mics/headphones, and an AUTO-FIX watchdog. */
 (function () {
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -13,6 +13,7 @@
   const SS = (k, v) => { try { localStorage.setItem('jlr.pod.' + k, JSON.stringify(v)); } catch (e) {} };
   const toast = t => (window.toastCR ? window.toastCR(t) : console.log('[podcast]', t));
   const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const CAN_SINK = !!(window.AudioContext && AudioContext.prototype.setSinkId) || !!(window.webkitAudioContext && webkitAudioContext.prototype.setSinkId);
 
   /* ---------- mic presets: STANDARD → PRO ---------- */
   // dsp: browser echo cancel / noise suppression / auto gain. gain = digital make-up in dB.
@@ -37,13 +38,14 @@
 
   /* ---------- state ---------- */
   const mkCh = i => ({on: false, deviceId: '', input: 0, label: 'HOST ' + (i + 1), preset: 'builtin', trim: 0, mute: false, solo: false});
-  const S = Object.assign({tab: 'studio', preset: 'builtin', hosts: 2, deviceId: '', monitor: false, toAir: true, autofix: true, session: '', ch: []}, LS('state') || {});
+  const S = Object.assign({tab: 'studio', preset: 'builtin', hosts: 2, deviceId: '', sinkId: '', monitor: false, toAir: true, autofix: true, autodetect: true, session: '', ch: []}, LS('state') || {});
   S.ch = [0, 1, 2, 3].map(i => Object.assign(mkCh(i), (S.ch || [])[i] || {}));
+  if (S.autodetect !== false) S.autodetect = true;
   const save = () => { const {tab, ...k} = S; SS('state', k); };
 
   let A = null;                       // shared studio audio graph (window.OA.A) once armed
   const P = {bus: null, dest: null, podAn: null, mon: null, splits: new Map(), streams: new Map(), ch: [null, null, null, null],
-    wl: null, wlOk: false, devices: [], permAsked: false, fixes: 0, log: []};
+    wl: null, wlOk: false, devices: [], outputs: [], labels: {}, knownIn: new Set(), knownOut: new Set(), scannedOnce: false, permAsked: false, permPrompted: false, fixes: 0, log: []};
 
   /* ---------- worklet: noise gate + scrolling-waveform peaks (+ WAV capture) ---------- */
   const WORKLET = `class PodChan extends AudioWorkletProcessor{
@@ -84,6 +86,7 @@ registerProcessor('pod-chan',PodChan);`;
       P.podAn = ctx.createAnalyser(); P.podAn.fftSize = 1024; P.lim.connect(P.podAn);
       try { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], {type: 'application/javascript'}))); P.wlOk = true; }
       catch (e) { P.wlOk = false; }
+      if (CAN_SINK && S.sinkId && ctx.setSinkId) ctx.setSinkId(S.sinkId).catch(() => {});
       ctx.addEventListener('statechange', () => { if (S.autofix && ctx.state !== 'running' && ctx.state !== 'closed' && anyOn()) fixResume('Audio engine went ' + ctx.state); });
     }
     return A;
@@ -91,11 +94,196 @@ registerProcessor('pod-chan',PodChan);`;
   const anyOn = () => S.ch.slice(0, S.hosts).some(c => c.on);
 
   /* ---------- devices ---------- */
+  const REAL = d => d && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications';
+  const niceName = (d, fallback) => {
+    const raw = (typeof d === 'string' ? d : (d && d.label) || '') || '';
+    return raw.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').replace(/\s*\([^)]{0,8}\)\s*$/, '').trim() || fallback || 'Microphone';
+  };
+  function isBuiltinInput(d) {
+    const L = ((d && d.label) || '').toLowerCase();
+    if (!L) return false;
+    if (/yeti|mv7|at2020|usb|focusrite|scarlett|rodecaster|goxlr|volt|audient|motu|interface/.test(L)) return false;
+    return /default|communications|built-?in|internal mic|macbook|iphone microphone|ipad microphone|cmos mic|realtek/.test(L);
+  }
+  function isHeadphoneOut(d) {
+    const L = ((d && d.label) || '').toLowerCase();
+    if (/headphone|headset|airpods|air pods|earphone|earbuds?|\bbuds\b|beats|sony wh|bose |dac\b|usb audio|scarlett|focusrite|rodecaster|goxlr|volt\b|audient|\bmotu\b/.test(L)) return true;
+    if (/macbook|built-?in|internal|speaker|hdmi|displayport|\btv\b|nvidia|realtek|monitor speaker/.test(L) && !/headphone/.test(L)) return false;
+    return !!L;
+  }
+  function guessPreset(label, chCount) {
+    const L = (label || '').toLowerCase();
+    if (/airpods|air pods|headset|earbuds?|headphone|\bbuds\b|beats( |$)|galaxy buds/.test(L)) return 'builtin';
+    if (/focusrite|scarlett|rodecaster|rode.?caster|goxlr|go-?xlr|volt\b|audient|\bmotu\b|presonus|steinberg|ur-?22|ur-?44|clarett|apollo|behringer umc|zoom p|\b4i4\b|\b2i2\b|interface/.test(L) || (chCount && chCount > 2)) return 'interface';
+    if (/\b(sm58|sm7b|sm7d|re20|podmic|sm57)\b/.test(L) && !/usb/.test(L)) return 'dynamic';
+    if (/\b(nt1|c414|u87|condenser)\b/.test(L) && !/usb/.test(L)) return 'condenser';
+    if (/yeti|at2020|mv7|quadcast|snowball|nt-?usb|usb mic|blue yeti/.test(L)) return 'usb';
+    if (isBuiltinInput({label: label})) return 'builtin';
+    return 'usb'; // unknown physical input → USB
+  }
+  function hostIsBuiltin(c) {
+    if (!c || !c.deviceId) return true;
+    const d = P.devices.find(x => x.deviceId === c.deviceId);
+    if (!d) return true;
+    return isBuiltinInput(d) || guessPreset(d.label) === 'builtin';
+  }
   async function listDevices() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
-    try { const all = await navigator.mediaDevices.enumerateDevices(); P.devices = all.filter(d => d.kind === 'audioinput'); } catch (e) { P.devices = []; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return P.devices;
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      P.devices = all.filter(d => d.kind === 'audioinput');
+      P.outputs = all.filter(d => d.kind === 'audiooutput');
+      P.devices.concat(P.outputs).forEach(d => { if (d.deviceId && d.label) P.labels[d.deviceId] = d.label; });
+    } catch (e) {}
     return P.devices;
   }
+  async function ensureNamedDevices() {
+    if (P.devices.some(d => d.label) || P.outputs.some(d => d.label)) return true;
+    let state = '';
+    try { const perm = await navigator.permissions.query({name: 'microphone'}); state = perm.state; } catch (e) {}
+    if (state === 'granted' || P.permAsked) {
+      try { const s = await navigator.mediaDevices.getUserMedia({audio: true}); s.getTracks().forEach(t => t.stop()); P.permAsked = true; await listDevices(); return P.devices.some(d => d.label); } catch (e) {}
+    }
+    if (!P.permPrompted) {
+      P.permPrompted = true;
+      log('Allow mic access so I can name what is plugged in', 'warn');
+      toast('Allow mic access — then I can auto-detect your mics');
+      const b = $('#podPermit'); if (b) b.classList.add('pod-permit-need');
+      const n = $('#podPerm'); if (n) n.hidden = false;
+    }
+    return false;
+  }
+  function pickHostForInput() {
+    if (hostIsBuiltin(S.ch[0])) return 0;
+    for (let i = 0; i < S.hosts; i++) { if (hostIsBuiltin(S.ch[i]) || !S.ch[i].deviceId) return i; }
+    if (S.hosts < 4) { S.hosts += 1; return S.hosts - 1; }
+    return -1;
+  }
+  async function onNewInput(d, opt) {
+    opt = opt || {};
+    const name = niceName(d);
+    const i = pickHostForInput();
+    if (i < 0) { const m = 'Detected: ' + name + ' — all 4 host channels are in use'; log(m, 'warn'); if (!opt.quiet) toast(m); return; }
+    const c = S.ch[i], preset = guessPreset(d.label);
+    c.deviceId = d.deviceId; c.preset = preset; c.input = 0;
+    if (i === 0) S.preset = preset;
+    save();
+    let chN = 1;
+    const verb = opt.quiet ? 'Found' : 'Detected';
+    let msg = verb + ': ' + name + ' → HOST ' + (i + 1) + ' · ' + PRE(preset).n;
+    try {
+      if (preset === 'interface' || /focusrite|scarlett|rodecaster|goxlr|volt|audient|motu/.test((d.label || '').toLowerCase())) {
+        if (c.on) { await connectInput(i); chN = (P.ch[i] && P.ch[i].ent && P.ch[i].ent.channels) || 1; }
+        else {
+          try {
+            const st = await navigator.mediaDevices.getUserMedia({audio: {deviceId: {exact: d.deviceId}, channelCount: {ideal: 4}, echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+            chN = st.getAudioTracks()[0]?.getSettings?.().channelCount || 1;
+            st.getTracks().forEach(t => t.stop());
+          } catch (e) { chN = 1; }
+        }
+        if (chN > 1) {
+          const n = Math.min(chN, 4);
+          if (S.hosts < n) S.hosts = n;
+          for (let k = 0; k < n; k++) {
+            const h = S.ch[k];
+            if (k === i || hostIsBuiltin(h) || !h.deviceId || h.deviceId === d.deviceId) {
+              h.deviceId = d.deviceId; h.preset = 'interface'; h.input = k;
+            }
+          }
+          save();
+          msg = verb + ': ' + name + ' (' + chN + ' ch) → HOST 1–' + n + ' on IN 1–' + n + ' · ' + PRE('interface').n;
+        }
+      } else if (c.on) { await connectInput(i); }
+    } catch (e) { log('Could not open ' + name + ': ' + (e.name || e.message), 'warn'); }
+    applyPreset(i); routeStrip();
+    log(msg, 'ok'); toast(msg);
+    renderAll();
+  }
+  async function onGoneInput(id) {
+    const name = niceName(P.labels[id], 'mic');
+    log('Unplugged: ' + name, 'warn'); toast('Unplugged: ' + name);
+    let used = false;
+    for (let i = 0; i < 4; i++) {
+      const c = S.ch[i]; if (c.deviceId !== id) continue;
+      c.deviceId = ''; c.preset = 'builtin'; c.input = 0; used = used || c.on;
+    }
+    if (S.deviceId === id) S.deviceId = '';
+    save(); renderAll();
+    if (used && (S.autofix || S.autodetect)) await fixDevice('Unplugged: ' + name);
+  }
+  async function setMonitorSink(id, label, opt) {
+    opt = opt || {};
+    S.sinkId = id || ''; save();
+    const name = niceName(label, 'Default speakers');
+    if (!CAN_SINK) {
+      if (!opt.quiet && label) log('Headphones detected (' + name + ') — this browser cannot pick an output (no setSinkId). Use the system sound output.', 'warn');
+      return false;
+    }
+    try { await audio(); } catch (e) { return false; }
+    if (!A || !A.ctx.setSinkId) return false;
+    try {
+      await A.ctx.setSinkId(id || '');
+      const msg = 'Monitor → ' + name;
+      log(msg, 'ok'); if (!opt.quiet) toast(msg);
+      if (id && !S.monitor) { S.monitor = true; routeStrip(); }
+      renderSwitches(); renderDevices();
+      return true;
+    } catch (e) { log('Could not switch monitor to ' + name + ': ' + (e.message || e.name), 'warn'); return false; }
+  }
+  async function onNewOutput(d, opt) {
+    opt = opt || {};
+    if (!isHeadphoneOut(d)) { log('New output: ' + niceName(d) + ' (left as system default)', ''); return; }
+    await setMonitorSink(d.deviceId, d.label, opt);
+  }
+  async function scanDevices(reason) {
+    if (P.scanning) { P.scanAgain = reason || 'scan'; return; }
+    P.scanning = true;
+    try {
+      await listDevices();
+      if (!P.devices.some(d => d.label) && !P.outputs.some(d => d.label)) await ensureNamedDevices();
+      renderDevices();
+      const ins = P.devices.filter(REAL), outs = P.outputs.filter(REAL);
+      const first = !P.scannedOnce;
+      const quiet = first && (reason === 'load' || reason === 'tab');
+      for (const d of ins) {
+        if (P.knownIn.has(d.deviceId)) continue;
+        P.knownIn.add(d.deviceId);
+        if (!d.label || isBuiltinInput(d)) continue;
+        if (S.autodetect) await onNewInput(d, {quiet: quiet});
+      }
+      for (const id of [...P.knownIn]) {
+        if (ins.some(d => d.deviceId === id)) continue;
+        P.knownIn.delete(id);
+        await onGoneInput(id);
+      }
+      for (const d of outs) {
+        if (P.knownOut.has(d.deviceId)) continue;
+        P.knownOut.add(d.deviceId);
+        if (!d.label) continue;
+        if (S.autodetect && !first) await onNewOutput(d, {quiet: false});
+        else if (S.autodetect && first && isHeadphoneOut(d) && /headphone|headset|airpods/.test((d.label || '').toLowerCase()) && !S.sinkId)
+          await setMonitorSink(d.deviceId, d.label, {quiet: true});
+      }
+      if (S.sinkId && !P.outputs.some(d => d.deviceId === S.sinkId)) {
+        const name = niceName(P.labels[S.sinkId], 'headphones');
+        log('Headphones unplugged: ' + name + ' → default output', 'warn');
+        await setMonitorSink('', 'Default speakers', {quiet: false});
+      }
+      if (reason === 'enable' && S.autodetect) {
+        for (const d of ins) {
+          if (!d.label || isBuiltinInput(d)) continue;
+          if (!S.ch.some(c => c.deviceId === d.deviceId)) await onNewInput(d, {quiet: false});
+        }
+      }
+      P.scannedOnce = true;
+    } finally {
+      P.scanning = false;
+      if (P.scanAgain) { const r = P.scanAgain; P.scanAgain = null; scheduleScan(r); }
+    }
+  }
+  let scanT = 0;
+  function scheduleScan(reason) { clearTimeout(scanT); scanT = setTimeout(() => scanDevices(reason || 'scan'), 200); }
+
   function devConstraints(c) {
     const p = PRE(c.preset); const a = {echoCancellation: p.dsp, noiseSuppression: p.dsp, autoGainControl: p.dsp};
     if (!p.dsp && p.multi) a.channelCount = {ideal: 4};
@@ -206,7 +394,7 @@ registerProcessor('pod-chan',PodChan);`;
     const sec = $('#p-onair'); sec.classList.toggle('pod-on', S.tab === 'podcast');
     $$('#oaTabs [data-oatab]').forEach(b => { const on = b.dataset.oatab === S.tab; b.classList.toggle('lit', on); b.setAttribute('aria-selected', on); });
     $$('nav a[data-podgo]').forEach(a => { const on = S.tab === 'podcast' && $('#p-onair').classList.contains('on'); a.classList.toggle('on', on); a.querySelector('.led').classList.toggle('on', on); });
-    if (S.tab === 'podcast') { renderAll(); if (!P.devices.length) listDevices().then(renderDevices); }
+    if (S.tab === 'podcast') { renderAll(); scheduleScan('tab'); }
   }
   $$('#oaTabs [data-oatab]').forEach(b => b.onclick = () => setTab(b.dataset.oatab));
   $$('nav a[data-podgo]').forEach(a => a.addEventListener('click', () => setTimeout(() => { if (!$('#p-onair').classList.contains('on')) location.hash = 'onair'; setTab('podcast'); }, 0)));
@@ -366,6 +554,15 @@ registerProcessor('pod-chan',PodChan);`;
     const m = $('#podDev'); if (m) { m.innerHTML = optDevices(S.deviceId); }
     for (let i = 0; i < 4; i++) { const s = $('#podChDev' + i); if (s) s.innerHTML = '<option value="">Main input</option>' + P.devices.map((d, k) => `<option value="${esc(d.deviceId)}" ${d.deviceId === S.ch[i].deviceId ? 'selected' : ''}>${esc((d.label || 'Mic ' + (k + 1)).slice(0, 28))}</option>`).join(''); }
     const perm = $('#podPerm'); if (perm) perm.hidden = P.devices.some(d => d.label);
+    const wrap = $('#podSinkWrap'), sel = $('#podSink');
+    if (wrap && sel) {
+      wrap.hidden = !CAN_SINK;
+      if (CAN_SINK) {
+        const cur = S.sinkId || '';
+        sel.innerHTML = '<option value="">Default output</option>' + P.outputs.filter(REAL).map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === cur ? 'selected' : ''}>${esc(niceName(d).slice(0, 36))}</option>`).join('');
+        if (cur && !P.outputs.some(d => d.deviceId === cur)) sel.value = '';
+      }
+    }
   }
   function infoLines() {
     const ctx = A && A.ctx; const sr = ctx ? ctx.sampleRate : 0;
@@ -416,6 +613,7 @@ registerProcessor('pod-chan',PodChan);`;
   }
   function renderSwitches() {
     const af = $('#podAuto'); af.classList.toggle('on', S.autofix); af.setAttribute('aria-checked', S.autofix);
+    const ad = $('#podDetect'); if (ad) { ad.classList.toggle('on', S.autodetect); ad.setAttribute('aria-checked', S.autodetect); }
     $('#podMon').classList.toggle('lit', S.monitor); $('#podMon').setAttribute('aria-pressed', S.monitor);
     $('#podToAir').classList.toggle('lit', S.toAir); $('#podToAir').setAttribute('aria-pressed', S.toAir);
   }
@@ -427,10 +625,10 @@ registerProcessor('pod-chan',PodChan);`;
 
   /* ---------- wiring ---------- */
   function wire() {
-    $('#podPermit').onclick = async () => { try { const s = await navigator.mediaDevices.getUserMedia({audio: true}); s.getTracks().forEach(t => t.stop()); P.permAsked = true; await listDevices(); renderDevices(); log('Mic permission granted · ' + P.devices.length + ' input(s) found', 'ok'); }
+    $('#podPermit').onclick = async () => { try { const s = await navigator.mediaDevices.getUserMedia({audio: true}); s.getTracks().forEach(t => t.stop()); P.permAsked = true; $('#podPermit').classList.remove('pod-permit-need'); await scanDevices('permission'); log('Mic permission granted · ' + P.devices.filter(d => d.label).length + ' input(s) found', 'ok'); }
       catch (e) { toast('Microphone blocked — allow mic access for this site'); log('Mic permission denied', 'warn'); } };
     $('#podDev').onchange = async e => { S.deviceId = e.target.value; save(); for (let i = 0; i < 4; i++) if (S.ch[i].on && !S.ch[i].deviceId) { await connectInput(i).catch(er => log('Input change failed: ' + er.name, 'warn')); } renderInfo(); };
-    $('#podRefresh').onclick = async () => { await listDevices(); renderDevices(); };
+    $('#podRefresh').onclick = async () => { await scanDevices('refresh'); };
     $$('#podHosts [data-hosts]').forEach(b => b.onclick = async () => { const n = +b.dataset.hosts; for (let i = n; i < 4; i++) if (S.ch[i].on) await chOn(i, false); S.hosts = n; save(); renderChannels(); });
     $$('#podPresets').forEach(box => box.addEventListener('click', e => { const b = e.target.closest('[data-pre]'); if (!b) return;
       // master preset: sets every host (a host can still pick its own MIC TYPE on its strip)
@@ -453,13 +651,18 @@ registerProcessor('pod-chan',PodChan);`;
     $('#podSess').oninput = e => { S.session = e.target.value; save(); };
     $('#podSess').value = S.session || '';
     $('#podAuto').onclick = () => { S.autofix = !S.autofix; save(); renderSwitches(); log('AUTO-FIX ' + (S.autofix ? 'ON' : 'OFF'), S.autofix ? 'ok' : ''); };
+    $('#podDetect').onclick = () => { S.autodetect = !S.autodetect; save(); renderSwitches(); log('AUTO-DETECT ' + (S.autodetect ? 'ON' : 'OFF'), S.autodetect ? 'ok' : ''); if (S.autodetect) scheduleScan('enable'); };
+    if ($('#podSink')) $('#podSink').onchange = e => setMonitorSink(e.target.value, (P.outputs.find(d => d.deviceId === e.target.value) || {}).label, {quiet: false});
     $('#podGoLive').onclick = () => { const b = $('#oaGo'); if (b) b.click(); };
-    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', async () => { await listDevices(); renderDevices();
-      if (S.autofix && anyOn()) { for (let i = 0; i < 4; i++) { const s = P.ch[i]; if (S.ch[i].on && s && s.track && s.track.readyState !== 'live') return fixDevice('Audio devices changed'); } log('Audio devices changed'); } });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && S.autofix && A && A.ctx.state !== 'running' && (anyOn() || R.on)) fixResume('Back on screen, audio ' + A.ctx.state); });
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => scheduleScan('devicechange'));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      if (S.autofix && A && A.ctx.state !== 'running' && (anyOn() || R.on)) fixResume('Back on screen, audio ' + A.ctx.state);
+      scheduleScan('visible');
+    });
   }
 
-  wire(); renderAll(); setTab(S.tab);
+  wire(); renderAll(); setTab(S.tab); scheduleScan('load');
   requestAnimationFrame(drawWave); requestAnimationFrame(drawMeters); tickTimers(); watch();
   window.PODCAST = {S, P, R, setTab, chOn, log};
 })();

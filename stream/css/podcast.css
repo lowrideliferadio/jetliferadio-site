@@ -28,6 +28,7 @@
 
 /* auto-fix */
 .pod-fix-row{display:flex;gap:14px;align-items:stretch;flex:1;min-height:0}
+.pod-rockers{display:flex;gap:10px;flex:none;align-items:flex-start}
 .pod-fix .sn-plate{width:78px;height:112px}
 .pod-fix .sn-rocker{left:15px;right:15px}
 .pod-log{flex:1;min-width:0;padding:8px 10px;overflow:auto;display:flex;flex-direction:column;gap:3px;font:500 15px VT323,monospace;min-height:130px;max-height:190px}
@@ -67,6 +68,9 @@
 
 /* host channel strips */
 .pod-chans h3 .cap{padding:6px 10px}
+.pod-sink{display:flex;flex-direction:column;gap:2px;min-width:160px;max-width:240px;margin-right:4px}
+.pod-sink select{padding:5px 8px;font-size:12px}
+.pod-permit-need{animation:snPulse 1.2s infinite}
 .pod-strips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .pod-strip{position:relative;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;
   background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(0,0,0,.25)),#14161b;
