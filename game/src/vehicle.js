@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Undercarriage } from './undercarriage.js';
 
 const MASS = 1480;
 const STIFF = 36000;
@@ -10,6 +11,7 @@ const SAG = (MASS * 9.81) / (4 * STIFF);
 const EXT_MIN = -0.18;
 const EXT_MAX = 0.48;
 export const PAINTS = {
+  blue: { color: '#0a2fa8', sheen: '#6ab8ff' }, // deep candy blue, the default
   red: { color: '#a3000c', sheen: '#ff4040' }, // Ernie's '62 SS comes bright red
   purple: { color: '#42145f', sheen: '#e090ff' },
   green: { color: '#0b4a32', sheen: '#5dffc0' },
@@ -214,9 +216,9 @@ export class Lowrider {
       if (name === 'Glass' || name === 'Interior' || name === 'Carpet') o.castShadow = false;
     });
     this.paintSrc = paintSrc;
-    this.paintId = 'red';
+    this.paintId = 'blue';
     if (paintSrc) {
-      const hero = paintMaterial(paintSrc, PAINTS.red, this.flake);
+      const hero = paintMaterial(paintSrc, PAINTS.blue, this.flake);
       srcBody.traverse((o) => {
         if (o.isMesh && o.material && ((o.material.name || '').includes('UpCar') || o.material.name === 'Paint')) o.material = hero;
       });
@@ -242,6 +244,7 @@ export class Lowrider {
       this.root.add(w);
     }
 
+    this.under = new Undercarriage(this.root, meta, this.wheels, PAINTS.blue.color);
     this._buildBody();
     this._buildLamps();
     this._v = {
@@ -354,6 +357,7 @@ export class Lowrider {
     this.paintId = id;
     this.heroPaint.color.set(spec.color);
     this.heroPaint.sheenColor.set(spec.sheen);
+    if (this.under) this.under.setAccent(spec.color);
   }
 
   setHeadlights(night) {
@@ -532,9 +536,10 @@ export class Lowrider {
     let brake = input.brake || 0;
     if (input.reverse) {
       if (speed > 1.1) brake = Math.max(brake, 1);
-      else throttle = -0.72;
+      else { throttle = -0.72; brake = 0; }
     }
-    this.throttle += (throttle - this.throttle) * Math.min(1, dt * 5);
+    // Heavy '62 on 13s: the pedal builds slowly, lifts a bit faster.
+    this.throttle += (throttle - this.throttle) * Math.min(1, dt * (Math.abs(throttle) > Math.abs(this.throttle) ? 1.7 : 3.5));
     this.throttleOut = this.throttle;
 
     // Mild yaw damping so a hop doesn't become a spin.
@@ -626,9 +631,9 @@ export class Lowrider {
       let fLat = Math.max(-maxF, Math.min(maxF, -vLat * 4500));
       const driven = !front;
       let fLong = 0;
-      if (driven) fLong += this.throttle * 16000;
+      if (driven) fLong += this._driveForce(speed) * 0.5;
       if (Math.abs(vLong) > 0.4) fLong += -Math.sign(vLong) * brake * 9000;
-      fLong += -vLong * 180;
+      fLong += -vLong * 26;
       const mag = Math.hypot(fLat, fLong);
       if (mag > maxF && mag > 1) { const sc = maxF / mag; fLat *= sc; fLong *= sc; }
       v.force.set(fx * fLong + rx * fLat, fy * fLong + ry * fLat, fz * fLong + rz * fLat);
@@ -641,13 +646,6 @@ export class Lowrider {
     for (const gnd of grounded) if (!gnd.onGround) this.contacts[gnd.k] = null;
     this.groundedCount = grounded.filter((g) => g.onGround).length;
     this.debugFwd = { x: v.forward.x, y: v.forward.y, z: v.forward.z };
-    if (this.groundedCount > 0 && Math.abs(this.throttle) > 0.02) {
-      v.force.copy(v.forward);
-      v.force.scale(this.throttle * 11000, v.force);
-      v.rel.set(0, 0, 0);
-      body.applyForce(v.force, v.rel);
-    }
-
     // Keep a flipped car from staying on its roof.
     if (v.up.y < 0.15) this._upset = (this._upset || 0) + dt;
     else this._upset = 0;
@@ -655,6 +653,13 @@ export class Lowrider {
       this.reset(body.position.x, body.position.z, Math.atan2(v.forward.x, v.forward.z));
       this._upset = 0;
     }
+  }
+
+  // Engine pull in newtons, shaped like a big-block cruiser: strong off the line, fading toward ~50 mph.
+  _driveForce(speed) {
+    const t = this.throttle;
+    if (t >= 0) return t * 5400 * Math.max(0, 1 - (speed / 25) ** 2);
+    return t * 3600 * Math.max(0, 1 - (Math.max(0, -speed) / 7) ** 2);
   }
 
   postPhysics() {
@@ -685,7 +690,7 @@ export class Lowrider {
       this.root.worldToLocal(v.local);
       const w = this.wheels[k];
       w.position.copy(v.local);
-      w.rotation.order = 'YXZ';
+      w.rotation.order = 'ZYX';
       w.rotation.y = front ? -this.steer : 0;
       w.rotation.x = c.spin;
       const lift = contact && contact.point ? 0 : Math.max(0, v.axle.y - this.radius);
@@ -694,6 +699,8 @@ export class Lowrider {
       this.wheelLift[k] = clearance;
       bestLift = Math.max(bestLift, clearance);
     }
+    this.under.camber();
+    this.under.update();
     v.nose.set(0, 0.55, this.meta.bounds.max[2]);
     this.root.localToWorld(v.nose);
     if (this.restNose == null && Math.abs(b.position.y) < 0.35 && v.up.y > 0.9) this.restNose = v.nose.y;

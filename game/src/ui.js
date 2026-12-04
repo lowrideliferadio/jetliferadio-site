@@ -32,6 +32,9 @@ export function createUI() {
   function paint(state) {
     const contest = state.mode === 'contest';
     $('speed').textContent = String(Math.max(0, Math.round(Math.abs(state.speed) * 2.237)));
+    const rev = state.speed < -0.4 || ((touch.brake || keys.has('s') || keys.has('arrowdown')) && state.speed < 1.1 && (state.mode === 'cruise' || state.mode === 'contest'));
+    $('speed-label').textContent = rev ? 'R · REVERSE' : 'MPH';
+    $('speed-label').classList.toggle('rev', rev);
     $('inches').textContent = contest ? String(Math.round(roundBest)) : String(Math.round(state.liveInches));
     $('inches-label').textContent = contest ? 'BEST THIS RUN' : 'HOP';
     $('timer').textContent = contest ? format(state.timer) : '';
@@ -55,6 +58,7 @@ export function createUI() {
     $('title').hidden = playing;
     $('hud').hidden = state.mode === 'boot' || state.mode === 'title' || state.mode === 'credits';
     $('touch').hidden = !(playing && touchUi);
+    document.body.classList.toggle('touchui', playing && touchUi);
     document.body.classList.toggle('playing', state.mode === 'cruise' || state.mode === 'contest');
     if (state.mode === 'contest' && state.timer <= 0 && !state.resultShown) {
       state.resultShown = true;
@@ -74,7 +78,7 @@ export function createUI() {
     const right = keys.has('d') || keys.has('arrowright');
     input.throttle = (keys.has('w') || keys.has('arrowup') || touch.gas) ? 1 : 0;
     input.brake = (keys.has('shift') || touch.brake) ? 1 : 0;
-    input.reverse = keys.has('s') || keys.has('arrowdown');
+    input.reverse = keys.has('s') || keys.has('arrowdown') || touch.brake;
     const keySteer = (right ? 1 : 0) - (left ? 1 : 0);
     input.steer = Math.max(-1, Math.min(1, keySteer + touch.steer));
     input.dumpAll = keys.has('b') || touch.dumpAll;
@@ -169,6 +173,21 @@ export function createUI() {
     });
   });
   window.__setSwitchStyle = setStyle;
+  let swHidden = false;
+  try { swHidden = localStorage.getItem('lowride-sw-hidden') === '1'; } catch (err) { /* private mode */ }
+  const applySw = () => {
+    document.body.classList.toggle('sw-hidden', swHidden);
+    const b = $('sw-toggle');
+    if (b) { b.setAttribute('aria-pressed', swHidden ? 'false' : 'true'); b.classList.toggle('off', swHidden); }
+  };
+  applySw();
+  $('sw-toggle').addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    swHidden = !swHidden;
+    try { localStorage.setItem('lowride-sw-hidden', swHidden ? '1' : '0'); } catch (err) { /* ignore */ }
+    applySw();
+    if (swHidden) for (const k of Object.keys(touch.pump)) touch.pump[k] = false;
+  });
   bindHold($('gas'), () => { touch.gas = true; }, () => { touch.gas = false; });
   bindHold($('brake'), () => { touch.brake = true; }, () => { touch.brake = false; });
   bindHold($('dump'), () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });

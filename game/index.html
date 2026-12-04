@@ -50,6 +50,7 @@ h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4e
 .paints { display: inline-flex; gap: 8px; align-items: center; }
 .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(244,239,230,0.35); padding: 0; }
 .swatch.on { border-color: #f4efe6; box-shadow: 0 0 0 2px #e7c27a; }
+.swatch[data-paint="blue"] { background: #0a2fa8; }
 .swatch[data-paint="red"] { background: #8d1224; }
 .swatch[data-paint="purple"] { background: #42145f; }
 .swatch[data-paint="green"] { background: #0b4a32; }
@@ -162,6 +163,20 @@ body[data-sw="ball"] #switchbox .tog .glow { background: radial-gradient(ellipse
   #turn { display: flex; }
 }
 @media (pointer: fine) { .keys { display: block; } }
+
+/* ---- touch layout: switches shrink to the bottom right beside GAS/BRAKE, readouts sit above the thumbs ---- */
+#sw-toggle { background: rgba(7,6,10,0.55); border: 1px solid rgba(231,194,122,0.6); color: #e7c27a; letter-spacing: .14em; font-size: 11px; min-width: 74px; min-height: 30px; }
+#sw-toggle.off { color: #8c857a; border-color: rgba(244,239,230,0.25); text-decoration: line-through; }
+.pedals button#gas, .pedals button#brake { min-height: 46px; }
+body.sw-hidden #switch, body.sw-hidden #switchbox { display: none !important; }
+#switch { left: auto; right: calc(100px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); transform: scale(.62); transform-origin: 100% 100%; }
+#switchbox { left: auto; right: calc(100px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); transform: scale(.68); transform-origin: 100% 100%; }
+#switchbox .plate { width: 290px; }
+body.touchui .bottombar { bottom: 160px; padding-bottom: 0; pointer-events: none; }
+body.touchui .bottombar .readout { pointer-events: none; padding: 5px 10px; min-width: 64px; }
+body.touchui .readout b { font-size: 26px; }
+body.touchui #bars { display: none; }
+#speed-label.rev { color: #e7c27a; }
 </style>
 </head>
 <body>
@@ -196,7 +211,8 @@ body[data-sw="ball"] #switchbox .tog .glow { background: radial-gradient(ellipse
       <option value="ultra">Ultra</option>
     </select></label>
     <span class="paints" id="paints">
-      <button type="button" class="swatch on" data-paint="red" aria-label="Candy red"></button>
+      <button type="button" class="swatch on" data-paint="blue" aria-label="Candy blue"></button>
+      <button type="button" class="swatch" data-paint="red" aria-label="Candy red"></button>
       <button type="button" class="swatch" data-paint="purple" aria-label="Candy purple"></button>
       <button type="button" class="swatch" data-paint="green" aria-label="Candy green"></button>
     </span>
@@ -225,13 +241,14 @@ body[data-sw="ball"] #switchbox .tog .glow { background: radial-gradient(ellipse
   <div class="bottombar">
     <div class="readout"><small id="inches-label">HOP</small><b id="inches">0</b></div>
     <div id="bars" aria-hidden="true"></div>
-    <div class="readout"><small>MPH</small><b id="speed">0</b><small id="timer" hidden>0:45</small></div>
+    <div class="readout"><small id="speed-label">MPH</small><b id="speed">0</b><small id="timer" hidden>0:45</small></div>
   </div>
 </div>
 
 <div id="touch" hidden>
   <div id="steer" aria-label="Steering"></div>
   <div class="pedals">
+    <button id="sw-toggle" type="button" aria-pressed="true">SW</button>
     <button id="gas" type="button">GAS</button>
     <button id="brake" type="button">BRAKE</button>
   </div>
