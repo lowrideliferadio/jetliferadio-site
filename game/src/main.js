@@ -465,8 +465,7 @@ function setQuality(name) {
 function updateCamera(dt) {
   const root = car.root;
   root.getWorldDirection(forward);
-  // Object3D.getWorldDirection is the -Z axis. Our nose is +Z, so flip it.
-  forward.multiplyScalar(-1);
+  // Object3D.getWorldDirection on a mesh is its +Z axis, which is our nose.
   if (state.mode === 'title') {
     const t = performance.now() * 0.001;
     const ang = t * 0.18;
