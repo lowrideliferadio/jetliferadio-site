@@ -799,7 +799,7 @@
   renderSocials(C.socials);
 
   /* ---------------- owner settings (colours, text, decks, presets …) applied live ---------------- */
-  const HERO_DEF = 'assets/brand/jlr-full.webp';
+  const HERO_DEF = 'media/jlr-deck-pic.mp4';
   function heroIsVideo(url, mime) {
     if (mime && /^video\//i.test(mime)) return true;
     if (mime && /^image\//i.test(mime)) return false;
@@ -807,19 +807,25 @@
   }
   let heroObj = '', heroGen = 0;
   function dropHeroObj() { if (heroObj) { URL.revokeObjectURL(heroObj); heroObj = ''; } }
+  function armHeroVideo(v) {
+    if (!v) return;
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
+    v.setAttribute('muted', ''); v.setAttribute('autoplay', ''); v.setAttribute('loop', '');
+    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.setAttribute('preload', 'auto');
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+  }
+  armHeroVideo(document.querySelector('.jlr-hero video'));
   function applyHero(url, mime) {
     const box = $('.jlr-hero'); if (!box) return;
     const hu = url || HERO_DEF, alt = C.station || 'Jet Life Radio', video = heroIsVideo(hu, mime);
     const curVid = box.querySelector('video'), curImg = box.querySelector('img');
     if (video) {
-      if (curVid && curVid.dataset.hero === hu) return;
+      if (curVid && (curVid.dataset.hero === hu || (!curVid.dataset.hero && (curVid.getAttribute('src') || '') === hu))) { curVid.dataset.hero = hu; armHeroVideo(curVid); return; }
       const gen = ++heroGen;
       const mount = src => {
         if (gen !== heroGen) { if (src && src !== hu && src.startsWith('blob:')) URL.revokeObjectURL(src); return; }
         const v = document.createElement('video');
-        v.dataset.hero = hu; v.src = src; v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
-        v.setAttribute('autoplay', ''); v.setAttribute('muted', ''); v.setAttribute('loop', '');
-        v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+        v.dataset.hero = hu; v.src = src; armHeroVideo(v);
         v.setAttribute('aria-label', alt);
         v.onerror = () => { if (src !== hu && hu !== HERO_DEF) { dropHeroObj(); v.src = hu; v.play().catch(() => {}); } else if (hu !== HERO_DEF) applyHero(HERO_DEF); };
         box.replaceChildren(v); v.play().catch(() => {});
@@ -926,7 +932,7 @@
     if (c.seo) { document.title = c.seo.title; document.querySelector('meta[name=description]')?.setAttribute('content', c.seo.description); }
     $$('.jlr-word, .jlr-hero img').forEach(i => i.alt = c.station || C.station); C.station = c.station || C.station; C.tagline = c.tagline || C.tagline;
     if (c.logo) $$('.logo img, .foot img').forEach(i => i.src = c.logo);
-    { const hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;   // owner's deck picture (studio → Deck Pic): image or MP4/MOV/WebM
+    { const hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;   // a saved deck pic still wins; otherwise the default MP4
       applyHero(hu); }
     { const pu = ((c.socials || []).find(s => s && s.label === '_player' && s.url) || {}).url || '';   // studio → Player Logo: lock-screen MediaSession + sticky #mini
       if (pu !== PLAYER_ART) { PLAYER_ART = pu; applyMiniArt(); applyMediaArt(); } }
