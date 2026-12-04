@@ -1,0 +1,7 @@
+[out:json][timeout:90];
+(
+ way["building"]["height"](30.2560,-97.7520,30.2800,-97.7340);
+ way["building"]["building:levels"](30.2560,-97.7520,30.2800,-97.7340);
+ relation["building"]["height"](30.2560,-97.7520,30.2800,-97.7340);
+);
+out tags center;

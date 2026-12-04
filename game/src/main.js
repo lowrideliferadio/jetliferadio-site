@@ -11,6 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lowrider } from './vehicle.js';
 import { buildWorld } from './world.js';
+import { buildAustin, SUN_DIR } from './austin.js';
 import { createUI } from './ui.js';
 
 const PRESETS = {
@@ -61,6 +62,7 @@ function setBoot(t, label) {
 const state = {
   mode: 'boot',
   night: false,
+  area: 'block',
   quality: (new URLSearchParams(location.search).get('quality')) || autoPreset(),
   timer: 45,
   speed: 0,
@@ -71,13 +73,21 @@ const state = {
 };
 
 let renderer, scene, camera, composer, car, physics, sun, hemi, skyMat, world, contactBlob, gradePass;
-let sunsetEnv, nightEnv;
+let sunsetEnv, nightEnv, dayEnv, skyDome, austin = null, blockObjs = [];
 // Orbit camera. yaw/pitch are offsets from the default chase spot (behind the car);
 // zoom multiplies the chase distance. *T are targets, the rest is the damped value.
 const orbit = {
   yaw: 0, pitch: 0, zoom: 1, yawT: 0, pitchT: 0, zoomT: 1,
   held: 0, idle: 99, // pointers down on empty screen, seconds since the last touch
 };
+// Test hooks, only with ?debug in the URL.
+const DEBUG = /[?&]debug/.test(location.search);
+if (DEBUG) {
+  window.__orbit = orbit;
+  window.__marks = () => austin && austin.landmarks;
+  window.__tp = (sv, night) => { const p = austin.at(sv); car.reset(p.x + 4000 - p.tz * 3.6, p.z + p.tx * 3.6, Math.atan2(p.tx, p.tz)); snapCamera(); if (night !== undefined) { state.night = night; applyNight(); } };
+  window.__dbg = () => ({ cam: camera.position.toArray(), look: lookAt.toArray(), car: car.root.position.toArray(), q: car.chassis.quaternion.toArray(), mode: state.mode, camMode });
+}
 const ORBIT = { pitchMin: -0.23, pitchMax: 0.97, zoomMin: 0.42, zoomMax: 2.3 };
 let camMode = 'chase';
 const camPos = new THREE.Vector3(8, 3, 12);
@@ -167,22 +177,30 @@ function makeComposer() {
 
 function applyNight() {
   const night = state.night;
-  renderer.toneMappingExposure = night ? 0.78 : 1.12;
-  scene.environment = night ? nightEnv : sunsetEnv;
-  skyMat.uniforms.top.value.set(night ? '#07091a' : '#24365f');
-  skyMat.uniforms.horizon.value.set(night ? '#1a2040' : '#f0a36a');
-  skyMat.uniforms.bottom.value.set(night ? '#05060c' : '#c46a3a');
-  scene.fog.color.set(night ? '#121628' : '#e0b08a');
-  scene.fog.density = night ? 0.018 : 0.011;
-  sun.color.set(night ? '#9bb4e0' : '#ff9a45');
-  sun.intensity = night ? 0.16 : 4.2;
-  hemi.color.set(night ? '#1c2744' : '#ffd2a8');
-  hemi.groundColor.set(night ? '#07080c' : '#3a2a22');
-  hemi.intensity = night ? 0.35 : 0.55;
+  const atx = state.area === 'austin';
+  const sunny = atx && !night;
+  renderer.toneMappingExposure = night ? (atx ? 1.05 : 0.78) : atx ? 1.0 : 1.12;
+  scene.environment = night ? nightEnv : atx ? dayEnv : sunsetEnv;
+  skyMat.uniforms.top.value.set(night ? '#07091a' : sunny ? '#1f6fe0' : '#24365f');
+  skyMat.uniforms.horizon.value.set(night ? '#1a2040' : sunny ? '#bfe0fa' : '#f0a36a');
+  skyMat.uniforms.bottom.value.set(night ? '#05060c' : sunny ? '#b9c7cf' : '#c46a3a');
+  scene.fog.color.set(night ? (atx ? '#1b2442' : '#121628') : sunny ? '#c4def2' : '#e0b08a');
+  scene.fog.density = night ? (atx ? 0.009 : 0.018) : sunny ? 0.0048 : 0.011;
+  sun.color.set(night ? '#9bb4e0' : sunny ? '#fff4e0' : '#ff9a45');
+  sun.intensity = night ? (atx ? 0.8 : 0.16) : sunny ? 4.4 : 4.2;
+  hemi.color.set(night ? (atx ? '#5a70b0' : '#1c2744') : sunny ? '#bcdcff' : '#ffd2a8');
+  hemi.groundColor.set(night ? (atx ? '#241f2e' : '#07080c') : sunny ? '#8f8466' : '#3a2a22');
+  hemi.intensity = night ? (atx ? 1.5 : 0.35) : sunny ? 1.45 : 0.55;
+  const ext = atx ? 24 : 18;
+  const sc = sun.shadow.camera;
+  if (sc.right !== ext) {
+    sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext;
+    sc.updateProjectionMatrix();
+  }
   const preset = PRESETS[state.quality];
   const count = preset.shadow <= 512 ? 4 : world.lamps.length;
   world.lamps.forEach((lamp, i) => {
-    const on = night && i < count;
+    const on = night && !atx && i < count;
     lamp.spot.visible = on;
     lamp.spot.intensity = on ? 22 : 0;
     lamp.spot.angle = 0.85;
@@ -193,13 +211,89 @@ function applyNight() {
   world.glassMat.emissiveIntensity = night ? 1.15 : 0.015;
   if (world.poolMat) world.poolMat.opacity = night ? 0.7 : 0;
   if (world.neons) world.neons.forEach((m) => { m.emissiveIntensity = night ? 3.2 : 0.35; });
+  if (austin) {
+    austin.neons.forEach((m) => { m.emissiveIntensity = night ? 1.9 : 0.1; });
+    austin.setNight(night);
+  }
   if (gradePass) {
     const u = gradePass.uniforms;
-    u.warmth.value = night ? 0.012 : 0.05;
-    u.saturation.value = night ? 0.9 : 1.16;
-    u.contrast.value = night ? 1.1 : 1.07;
+    u.warmth.value = night ? 0.012 : sunny ? 0.015 : 0.05;
+    u.saturation.value = night ? 0.9 : sunny ? 1.12 : 1.16;
+    u.contrast.value = night ? 1.1 : sunny ? 1.05 : 1.07;
   }
   if (car) car.setHeadlights(night);
+}
+
+function makeDayEnv() {
+  const s = new THREE.Scene();
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      top: { value: new THREE.Color('#2f78e0') },
+      horizon: { value: new THREE.Color('#cfe6f7') },
+      bottom: { value: new THREE.Color('#8f8a7a') },
+    },
+    vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false,
+  });
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), m));
+  const sunBall = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.95, 0.86).multiplyScalar(55) }));
+  sunBall.position.copy(SUN_DIR).multiplyScalar(40);
+  s.add(sunBall);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromScene(s, 0.015).texture;
+  pmrem.dispose();
+  m.dispose();
+  return env;
+}
+
+function snapCamera() {
+  const p = car.chassis.position;
+  const f = new THREE.Vector3(0, 0, 1).applyQuaternion(car.chassis.quaternion);
+  f.y = 0;
+  f.normalize();
+  camPos.set(p.x - f.x * 8.5, p.y + 2.6, p.z - f.z * 8.5);
+  lookAt.set(p.x + f.x * 1.4, p.y + 0.7, p.z + f.z * 1.4);
+  orbit.yaw = orbit.yawT = 0; orbit.pitch = orbit.pitchT = 0;
+}
+
+function spawnPoint(area) {
+  if (area === 'austin' && austin) return austin.spawn;
+  return { x: -8, z: 17, yaw: Math.PI / 2 };
+}
+
+async function setArea(area, respawn = true) {
+  if (area === 'austin' && !austin) {
+    bootEl.hidden = false;
+    setBoot(0.2, 'Rolling up South 1st');
+    await new Promise((r) => requestAnimationFrame(r));
+    austin = await buildAustin({ scene, physics, mats: world.mats, groundMat: world.groundMat });
+    setBoot(0.8, 'Hanging the neon');
+    if (state.quality !== 'low') {
+      for (const [s, side, tint] of [[300, 1, '#0b4a32'], [560, -1, '#42145f']]) {
+        const pt = austin.at(s);
+        const g = car.makeParked(tint);
+        const o = 5.1 * side;
+        g.position.set(pt.x - pt.tz * o, 0, pt.z + pt.tx * o);
+        g.rotation.y = Math.atan2(pt.tx * side, pt.tz * side);
+        austin.root.add(g);
+        austin.solid(g.position.x, 0.6, g.position.z, 1.05, 0.6, 2.5, g.rotation.y);
+      }
+    }
+    bootEl.hidden = true;
+    if (DEBUG) window.__austin = austin;
+  }
+  state.area = area;
+  const atx = area === 'austin';
+  blockObjs.forEach((o) => { o.visible = !atx; });
+  if (austin) austin.root.visible = austin.sky3d.visible = atx;
+  applyNight();
+  if (respawn) {
+    const sp = spawnPoint(area);
+    car.hopInches = 0;
+    car.reset(sp.x, sp.z, sp.yaw);
+    snapCamera();
+  }
+  const b = document.getElementById('btn-area');
+  if (b) b.textContent = atx ? 'THE BLOCK' : 'AUSTIN';
 }
 
 async function loadHDR(url) {
@@ -216,7 +310,7 @@ async function boot() {
   if (!PRESETS[state.quality]) state.quality = autoPreset();
   makeRenderer(state.quality);
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 280);
+  camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 280);
   scene.fog = new THREE.FogExp2('#e0b08a', 0.011);
 
   skyMat = new THREE.ShaderMaterial({
@@ -230,8 +324,9 @@ async function boot() {
     side: THREE.BackSide,
     depthWrite: false,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 20), skyMat);
-  scene.add(sky);
+  skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 20), skyMat);
+  skyDome.frustumCulled = false;
+  scene.add(skyDome);
 
   sun = new THREE.DirectionalLight('#ffb15a', 3.6);
   sun.position.set(28, 18, 12);
@@ -271,6 +366,7 @@ async function boot() {
   scene.environment = sunsetEnv;
   setBoot(0.62, 'Pouring the street');
 
+  const keepKids = new Set(scene.children);
   world = await buildWorld(scene, physics, loader);
   setBoot(0.88, 'Bleeding the lines');
   car = new Lowrider(gltf, meta, physics);
@@ -307,6 +403,8 @@ async function boot() {
     world.solid(p.x, 0.6, p.z, along ? 2.5 : 1.05, 0.6, along ? 1.05 : 2.5);
   }
 
+  blockObjs = scene.children.filter((o) => !keepKids.has(o) && o !== car.root && o !== contactBlob);
+  dayEnv = makeDayEnv();
   makeComposer();
   applyNight();
   setBoot(1, 'South Side');
@@ -318,16 +416,19 @@ async function boot() {
 }
 
 function bindMenus() {
-  const start = (mode, ev, withAudio = true) => {
+  const start = async (mode, ev, withAudio = true, area = 'block') => {
     if (ev) ev.preventDefault();
     if (withAudio) ui.startRadio();
     ui.resetRound();
     state.resultShown = false;
     state.timer = 45;
+    if (area !== state.area || (area === 'austin' && !austin)) await setArea(area, false);
     state.mode = mode;
     car.hopInches = 0;
     car.restNose = null;
-    car.reset(-8, 17, Math.PI / 2);
+    const sp = spawnPoint(state.area);
+    car.reset(sp.x, sp.z, sp.yaw);
+    snapCamera();
     if (document.getElementById('q-select').value) {
       const q = document.getElementById('q-select').value;
       if (q !== state.quality) setQuality(q);
@@ -337,6 +438,12 @@ function bindMenus() {
     const el = document.getElementById(id);
     el.addEventListener('pointerdown', (e) => start(mode, e));
   }
+  document.getElementById('go-austin').addEventListener('pointerdown', (e) => start('cruise', e, true, 'austin'));
+  document.getElementById('btn-area').addEventListener('pointerdown', async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    await setArea(state.area === 'austin' ? 'block' : 'austin', true);
+  });
   document.getElementById('go-credits').addEventListener('pointerdown', (e) => {
     e.preventDefault();
     document.getElementById('credits').hidden = false;
@@ -360,7 +467,7 @@ function bindMenus() {
     const next = order[(order.indexOf(state.quality) + 1) % order.length];
     setQuality(next);
   });
-  window.__startMode = (mode) => start(mode, null, false);
+  window.__startMode = (mode, area) => start(mode, null, false, area || 'block');
   document.querySelectorAll('[data-paint]').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -387,7 +494,8 @@ function bindMenus() {
     if (state.mode !== 'cruise' && state.mode !== 'contest') return;
     if (e.key.toLowerCase() === 'c') camMode = camMode === 'chase' ? 'hood' : camMode === 'hood' ? 'bumper' : 'chase';
     if (e.key.toLowerCase() === 'n') { state.night = !state.night; applyNight(); }
-    if (e.key.toLowerCase() === 'r') car.reset(-8, 17, Math.PI / 2);
+    if (e.key.toLowerCase() === 'r') { const sp = spawnPoint(state.area); car.reset(sp.x, sp.z, sp.yaw); }
+    if (e.key.toLowerCase() === 't') setArea(state.area === 'austin' ? 'block' : 'austin', true);
   });
 }
 
@@ -562,12 +670,19 @@ function frame(now) {
     contactBlob.position.z = car.root.position.z;
     contactBlob.material.opacity = state.night ? 0.35 : 0.5;
   }
+  if (state.area === 'austin' && austin && car && state.mode !== 'title') {
+    const b = austin.checkBounds(car.root.position.x, car.root.position.z);
+    if (b) { car.reset(b.x, b.z, b.yaw); snapCamera(); }
+  }
   updateCamera(dt);
+  skyDome.position.copy(camera.position);
+  if (austin && state.area === 'austin') austin.update(dt, camera);
   const p = PRESETS[state.quality];
   const map = p.shadow;
   sun.shadow.mapSize.set(map, map);
   const follow = car ? car.root.position : new THREE.Vector3();
-  sun.position.set(follow.x + (state.night ? -16 : 22), state.night ? 22 : 16, follow.z + (state.night ? -10 : 8));
+  if (state.area === 'austin' && !state.night) sun.position.set(follow.x + SUN_DIR.x * 26, SUN_DIR.y * 26, follow.z + SUN_DIR.z * 26);
+  else sun.position.set(follow.x + (state.night ? -16 : 22), state.night ? 22 : 16, follow.z + (state.night ? -10 : 8));
   sun.target.position.set(follow.x, 0.5, follow.z);
   sun.target.updateMatrixWorld();
 
@@ -599,6 +714,7 @@ function frame(now) {
     mode: state.mode,
     quality: state.quality,
     night: state.night,
+    area: state.area,
     pos: car ? { x: car.root.position.x, y: car.root.position.y, z: car.root.position.z } : null,
     speed: state.speed,
     vel: car ? { x: car.chassis.velocity.x, y: car.chassis.velocity.y, z: car.chassis.velocity.z } : null,

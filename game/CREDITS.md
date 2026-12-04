@@ -41,6 +41,10 @@ Houses, the taqueria, the market, palms, curbs, wires, and signs are original ge
 
 Shipped as the Fontsource WOFF2 cuts.
 
+## Austin strip
+
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). From the Overpass API: S 1st St and Oltorf street layout and names, building footprints and heights, shop names (Taqueria Arandas, Kelly's Irish Pub, Phoebe's Diner and others), and downtown tower heights and positions. `tools/prepare-austin.mjs` turns the raw extract into `assets/austin.json` (the raw extract and the Overpass queries are not committed; the query text is in `tools/osm/*.overpass`). The Texas Capitol dome is added by hand. Murals, shop signs on filler storefronts and the "South Side Rims & Tires" shop are made up for the game. The skyline is compressed to fit the draw distance, with its height exaggerated.
+
 ## Radio
 
 The car stereo plays the station's public Icecast mount, read from the live site rather than guessed:

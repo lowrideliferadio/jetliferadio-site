@@ -31,7 +31,7 @@ async function pbr(loader, name, repeat, tint, withRough = true) {
   });
 }
 
-function canvasTex(draw, w, h) {
+export function canvasTex(draw, w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -58,7 +58,7 @@ function gable(w, d, rise) {
   return g;
 }
 
-function label(text, sub, bg, fg) {
+export function label(text, sub, bg, fg) {
   return canvasTex((g, w, h) => {
     g.fillStyle = bg;
     g.fillRect(0, 0, w, h);
@@ -78,7 +78,7 @@ function label(text, sub, bg, fg) {
   }, 1024, 256);
 }
 
-function frondMap() {
+export function frondMap() {
   return canvasTex((g, w, h) => {
     g.clearRect(0, 0, w, h);
     const mid = w / 2;
@@ -686,5 +686,6 @@ export async function buildWorld(scene, physics, loader) {
     groundMat,
     chassisMat,
     solid,
+    mats: { asphalt, concrete, stucco, brick, wood, sidewalk, roof, iron, bark, ground, glassMat },
   };
 }

@@ -1,0 +1,9 @@
+[out:json][timeout:90];
+(
+ way["highway"~"^(secondary|tertiary|residential|service)$"](30.2368,-97.7650,30.2500,-97.7525);
+ way["building"](30.2368,-97.7650,30.2500,-97.7525);
+ node["shop"](30.2368,-97.7650,30.2500,-97.7525);
+ node["amenity"~"^(restaurant|cafe|pub|bar|fuel|fast_food)$"](30.2368,-97.7650,30.2500,-97.7525);
+ node["natural"="tree"](30.2368,-97.7650,30.2500,-97.7525);
+);
+out body geom;
