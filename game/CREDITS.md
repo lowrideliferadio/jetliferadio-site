@@ -4,15 +4,11 @@ Stage 1 of the South Side lowrider, served at `/game/`. Every asset below is fre
 
 ## Car
 
-**Chevrolet Impala 1967** by [Eques_inferno](https://sketchfab.com/Eques_inferno).  
-Source: https://sketchfab.com/3d-models/chevrolet-impala-1967-bce35ef0c10d41fdb3f7d8c4225144d2  
-License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+**1962 Chevrolet Impala SS** — Ernie's own model file (a Cinema 4D glTF export he supplied for the game). Kept as he sent it: its own candy-red body, gold wire wheels with knock-offs, whitewalls, chrome, glass, white interior, engine bay and frame.
 
-Required credit:
+What changed for the game (`tools/prepare-impala62.mjs`): the posed three-wheel scene was baked flat into the car's own frame, loose rear-axle helper shapes (spheres, tubes, cylinders and boxes posed with the tilt) and empty C4D null boxes were dropped, the materials were grouped into a small palette, the mesh was welded and simplified from about 1.06 million to about 198 thousand triangles, the doors, hood and trunk were kept as their own pivoted nodes, one of its four wheels became a shared spinning wheel, and the file was meshopt-compressed to about 1 MB. Candy clearcoat and flake are applied in the engine. The same body is reused, in solid candy colors, for the parked cars.
 
-> This work is based on "Chevrolet Impala 1967" (https://sketchfab.com/3d-models/chevrolet-impala-1967-bce35ef0c10d41fdb3f7d8c4225144d2) by Eques_inferno (https://sketchfab.com/Eques_inferno) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
-
-What changed for the game: node transforms were baked, the four wheels were split into separate spinning meshes, the model was scaled to a 5.35 m / 119 in wheelbase, textures were resized and encoded as WebP, and the mesh was compressed with EXT_meshopt_compression. The candy clearcoat and metal-flake coat are applied in the engine on top of the original maps. The same body is instanced, in solid candy colors, for the parked cars.
+The source file is not committed.
 
 ## Light
 
