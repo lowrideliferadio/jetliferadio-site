@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
-    "prepare-model": "node tools/prepare-model.mjs"
+    "prepare-model": "node tools/prepare-model.mjs",
+    "prepare-impala62": "node tools/prepare-impala62.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

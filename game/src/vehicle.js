@@ -10,7 +10,7 @@ const SAG = (MASS * 9.81) / (4 * STIFF);
 const EXT_MIN = -0.18;
 const EXT_MAX = 0.48;
 export const PAINTS = {
-  red: { color: '#8d1224', sheen: '#ff4d66' },
+  red: { color: '#a3000c', sheen: '#ff4040' }, // Ernie's '62 SS comes bright red
   purple: { color: '#42145f', sheen: '#e090ff' },
   green: { color: '#0b4a32', sheen: '#5dffc0' },
 };
@@ -85,9 +85,41 @@ function chromeMaterial(src) {
   });
 }
 
+function goldMaterial(src) {
+  return new THREE.MeshPhysicalMaterial({
+    name: src.name,
+    color: '#ffd27a',
+    metalness: 1,
+    roughness: 0.1,
+    envMapIntensity: 2.4,
+  });
+}
+
 function tuneMaterial(mat) {
   const name = mat.name || '';
-  if (name.includes('Window')) {
+  if (name === 'Glass') {
+    mat.transparent = true;
+    mat.depthWrite = false;
+    mat.roughness = 0.02;
+    mat.metalness = 0.2;
+    mat.envMapIntensity = 2.3;
+    mat.opacity = 0.42;
+    mat.color.set('#0a1218');
+  } else if (name === 'Rubber') {
+    mat.envMapIntensity = 0.6;
+  } else if (name === 'Whitewall') {
+    mat.envMapIntensity = 0.7;
+  } else if (name === 'Interior' || name === 'Carpet') {
+    mat.envMapIntensity = 0.55;
+  } else if (name === 'RedLens') {
+    mat.emissive = new THREE.Color('#ff1a1a');
+    mat.emissiveIntensity = 0.12;
+    mat.envMapIntensity = 1.6;
+  } else if (name === 'HeadLamp') {
+    mat.transparent = false;
+    mat.emissive = new THREE.Color('#fff1c4');
+    mat.emissiveIntensity = 0.35;
+  } else if (name.includes('Window')) {
     mat.transparent = true;
     mat.depthWrite = false;
     mat.roughness = 0.02;
@@ -175,22 +207,24 @@ export class Lowrider {
       o.castShadow = true;
       o.receiveShadow = true;
       const name = o.material && o.material.name || '';
-      if (name.includes('UpCar')) paintSrc = o.material;
+      if (name.includes('UpCar') || name === 'Paint') paintSrc = o.material;
       else if (name.includes('Chrome') || name.includes('FrontChromes')) o.material = chromeMaterial(o.material);
+      else if (name === 'Gold') o.material = goldMaterial(o.material);
       else tuneMaterial(o.material);
+      if (name === 'Glass' || name === 'Interior' || name === 'Carpet') o.castShadow = false;
     });
     this.paintSrc = paintSrc;
     this.paintId = 'red';
     if (paintSrc) {
       const hero = paintMaterial(paintSrc, PAINTS.red, this.flake);
       srcBody.traverse((o) => {
-        if (o.isMesh && o.material && (o.material.name || '').includes('UpCar')) o.material = hero;
+        if (o.isMesh && o.material && ((o.material.name || '').includes('UpCar') || o.material.name === 'Paint')) o.material = hero;
       });
       this.heroPaint = hero;
     }
 
     for (const k of KEYS) {
-      const w = gltf.scene.getObjectByName('Wheel' + k);
+      const w = gltf.scene.getObjectByName('wheel_' + k) || gltf.scene.getObjectByName('Wheel' + k);
       const p = meta.wheels[k].position;
       w.position.set(p[0], p[1], p[2]);
       w.rotation.order = 'YXZ';
@@ -198,9 +232,12 @@ export class Lowrider {
         if (!o.isMesh) return;
         o.castShadow = true;
         o.receiveShadow = true;
-        tuneMaterial(o.material);
+        if (o.material && o.material.name === 'Gold') o.material = goldMaterial(o.material);
+        else if (o.material && o.material.name === 'Chrome') o.material = chromeMaterial(o.material);
+        else tuneMaterial(o.material);
       });
-      dressWheel(w, this.radius);
+      // The '62 SS ships its own gold wire wheels and whitewalls; only the old car needed stand-ins.
+      if (!meta.realWheels) dressWheel(w, this.radius);
       this.wheels[k] = w;
       this.root.add(w);
     }
@@ -252,9 +289,31 @@ export class Lowrider {
 
   _buildLamps() {
     const b = this.meta.bounds;
-    const z = b.max[2] - 0.12;
-    const y = 0.64;
-    const x = 0.70;
+    const head = this.meta.lamps && this.meta.lamps.head;
+    const real = !!head;
+    const z = real ? head[2] : b.max[2] - 0.12;
+    const y = real ? head[1] : 0.64;
+    const x = real ? head[0] : 0.70;
+    // Real lamp glass on the model: glow its own lens materials instead of adding bulbs.
+    this.lensMats = { head: [], tail: [] };
+    if (real) {
+      const box = new THREE.Box3();
+      this.bodyMesh.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        if (o.material.name === 'HeadLamp') {
+          if (!this.lensMats.head.includes(o.material)) this.lensMats.head.push(o.material);
+        } else if (o.material.name === 'RedLens') {
+          // Only the rear lenses glow at night; the hood/brand reds stay paint-like.
+          o.geometry.computeBoundingBox();
+          o.updateWorldMatrix(true, false);
+          box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+          if (box.getCenter(new THREE.Vector3()).z < b.min[2] + 0.9) {
+            o.material = o.material.clone();
+            this.lensMats.tail.push(o.material);
+          }
+        }
+      });
+    }
     this.lamps = [];
     this.spots = [];
     for (const s of [-1, 1]) {
@@ -271,6 +330,7 @@ export class Lowrider {
       );
       bulb.position.set(s * x, y, z);
       bulb.castShadow = false;
+      bulb.visible = !real;
       this.bodyMesh.add(bulb);
       const spot = new THREE.SpotLight('#fff4dd', 0, 30, 0.55, 0.45, 1.1);
       spot.position.set(s * x, y, z + 0.1);
@@ -281,7 +341,7 @@ export class Lowrider {
       this.spots.push(spot);
     }
     const tailMat = new THREE.MeshStandardMaterial({ color: '#3a0000', emissive: '#ff1a1a', emissiveIntensity: 0.35 });
-    for (const s of [-1, 1]) {
+    for (const s of (real ? [] : [-1, 1])) {
       const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.04), tailMat);
       tail.position.set(s * 0.72, 0.7, b.min[2] + 0.04);
       this.bodyMesh.add(tail);
@@ -302,6 +362,8 @@ export class Lowrider {
       s.intensity = night ? 16 : 0;
     }
     for (const b of this.lamps) b.material.emissiveIntensity = night ? 2.4 : 0.35;
+    for (const m of this.lensMats.head) m.emissiveIntensity = night ? 2.2 : 0.35;
+    for (const m of this.lensMats.tail) m.emissiveIntensity = night ? 1.6 : 0.12;
   }
 
   /** Solid candy clones for the curb. Geometry is shared; paint is not. */
@@ -312,6 +374,9 @@ export class Lowrider {
     body.traverse((o) => {
       if (o.isLight) drop.push(o);
       if (!o.isMesh) return;
+      // Parked cars are scenery: skip the cabin, carpet and engine bay to save the phone.
+      const mn = (o.material && o.material.name) || '';
+      if (/^(Interior|Carpet|EngineMetal|Accent)/.test(mn)) { o.visible = false; return; }
       o.castShadow = true;
       o.receiveShadow = true;
         if (o.material && o.material.userData && o.material.userData.paint && this.paintSrc) {
