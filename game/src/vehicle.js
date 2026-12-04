@@ -1,13 +1,19 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MASS = 1480;
 const STIFF = 36000;
 const DAMP = 4200;
-const REST = 0.55;
+const REST = 0.36;
 const SAG = (MASS * 9.81) / (4 * STIFF);
-const EXT_MIN = -0.20;
-const EXT_MAX = 0.42;
+const EXT_MIN = -0.18;
+const EXT_MAX = 0.48;
+export const PAINTS = {
+  red: { color: '#8d1224', sheen: '#ff4d66' },
+  purple: { color: '#42145f', sheen: '#e090ff' },
+  green: { color: '#0b4a32', sheen: '#5dffc0' },
+};
 const KEYS = ['FL', 'FR', 'RL', 'RR'];
 
 const GROUND = 1;
@@ -39,53 +45,97 @@ function flakeTexture() {
   return t;
 }
 
-function paintMaterial(src, tint, flake, solid) {
-  const color = new THREE.Color(tint);
+function paintMaterial(src, spec, flake) {
+  const color = new THREE.Color(spec.color);
   const m = new THREE.MeshPhysicalMaterial({
     name: 'UpCar_M1',
-    map: solid ? null : src.map,
-    normalMap: src.normalMap,
-    normalScale: src.normalScale ? src.normalScale.clone() : new THREE.Vector2(1, 1),
-    roughnessMap: solid ? null : src.roughnessMap,
-    metalnessMap: solid ? null : src.metalnessMap,
+    normalMap: src && src.normalMap,
+    normalScale: src && src.normalScale ? src.normalScale.clone() : new THREE.Vector2(0.65, 0.65),
     color,
-    metalness: solid ? 0.72 : 1,
-    roughness: solid ? 0.32 : 0.48,
+    metalness: 0.86,
+    roughness: 0.18,
     clearcoat: 1,
-    clearcoatRoughness: 0.07,
-    sheen: 0.42,
-    sheenRoughness: 0.35,
-    sheenColor: color.clone().lerp(new THREE.Color('#fff4ea'), 0.45),
-    envMapIntensity: 1.35,
+    clearcoatRoughness: 0.03,
+    sheen: 0.62,
+    sheenRoughness: 0.22,
+    sheenColor: new THREE.Color(spec.sheen),
+    iridescence: 0.22,
+    iridescenceIOR: 1.45,
+    envMapIntensity: 2.15,
     clearcoatNormalMap: flake,
-    clearcoatNormalScale: new THREE.Vector2(0.42, 0.42),
+    clearcoatNormalScale: new THREE.Vector2(0.72, 0.72),
   });
   m.userData.paint = true;
   return m;
 }
 
+function chromeMaterial(src) {
+  return new THREE.MeshPhysicalMaterial({
+    name: src.name,
+    map: src.map,
+    normalMap: src.normalMap,
+    roughnessMap: src.roughnessMap,
+    metalnessMap: src.metalnessMap,
+    color: '#f5f7f8',
+    metalness: 1,
+    roughness: 0.07,
+    envMapIntensity: 2.6,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.04,
+  });
+}
+
 function tuneMaterial(mat) {
   const name = mat.name || '';
-  if (name.includes('Chrome') || name.includes('FrontChromes')) {
-    mat.metalness = 1;
-    mat.roughness = Math.min(mat.roughness ?? 0.4, 0.42);
-    mat.envMapIntensity = 1.7;
-    mat.side = THREE.FrontSide;
-  } else if (name.includes('Window')) {
+  if (name.includes('Window')) {
     mat.transparent = true;
     mat.depthWrite = false;
-    mat.roughness = 0.04;
-    mat.metalness = 0;
-    mat.envMapIntensity = 1.5;
-    mat.opacity = 0.55;
-    mat.color.multiply(new THREE.Color('#9ec7d6'));
+    mat.roughness = 0.02;
+    mat.metalness = 0.35;
+    mat.envMapIntensity = 2.3;
+    mat.opacity = 0.72;
+    mat.color.set('#071018');
   } else if (name.includes('wheel')) {
-    mat.envMapIntensity = 1.15;
-    mat.metalness = Math.max(mat.metalness ?? 0.4, 0.55);
+    mat.envMapIntensity = 1.35;
+    mat.metalness = Math.max(mat.metalness ?? 0.4, 0.75);
+    mat.roughness = Math.min(mat.roughness ?? 0.5, 0.32);
   } else if (name.includes('Indoor')) {
-    mat.envMapIntensity = 0.6;
+    mat.envMapIntensity = 0.55;
   }
   return mat;
+}
+
+function dressWheel(wheel, radius) {
+  const chrome = new THREE.MeshPhysicalMaterial({
+    color: '#f2f4f6', metalness: 1, roughness: 0.12, envMapIntensity: 2.4,
+  });
+  const wall = new THREE.Mesh(
+    new THREE.TorusGeometry(radius * 0.74, 0.034, 8, 32),
+    new THREE.MeshStandardMaterial({ color: '#f6f3ec', roughness: 0.5, metalness: 0 })
+  );
+  wall.rotation.y = Math.PI / 2;
+  wall.position.x = radius * 0.16;
+  wall.castShadow = false;
+  wheel.add(wall);
+  const spokeGeo = new THREE.CylinderGeometry(0.007, 0.007, radius * 0.7, 5);
+  const up = new THREE.Vector3(0, 1, 0);
+  const parts = [];
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    const dir = new THREE.Vector3(0, Math.sin(a), Math.cos(a));
+    const g = spokeGeo.clone();
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir));
+    const p = dir.clone().multiplyScalar(radius * 0.36);
+    g.translate(radius * 0.14, p.y, p.z);
+    parts.push(g);
+  }
+  const spokes = new THREE.Mesh(mergeGeometries(parts), chrome);
+  spokes.castShadow = false;
+  wheel.add(spokes);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.12, 12, 10), chrome);
+  cap.scale.x = 0.45;
+  cap.position.x = radius * 0.2;
+  wheel.add(cap);
 }
 
 export class Lowrider {
@@ -96,7 +146,7 @@ export class Lowrider {
     this.flake = flakeTexture();
     this.corners = {};
     for (const k of KEYS) {
-      this.corners[k] = { ext: -0.05, vel: 0, target: -0.05, prev: REST, spin: 0 };
+      this.corners[k] = { ext: -0.14, vel: 0, target: -0.14, prev: REST, spin: 0 };
     }
     this.steer = 0;
     this.throttle = 0;
@@ -124,15 +174,15 @@ export class Lowrider {
       if (!o.isMesh) return;
       o.castShadow = true;
       o.receiveShadow = true;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach((mat) => {
-        if ((mat.name || '').includes('UpCar')) paintSrc = mat;
-        tuneMaterial(mat);
-      });
+      const name = o.material && o.material.name || '';
+      if (name.includes('UpCar')) paintSrc = o.material;
+      else if (name.includes('Chrome') || name.includes('FrontChromes')) o.material = chromeMaterial(o.material);
+      else tuneMaterial(o.material);
     });
     this.paintSrc = paintSrc;
+    this.paintId = 'red';
     if (paintSrc) {
-      const hero = paintMaterial(paintSrc, '#ffe6cc', this.flake, false);
+      const hero = paintMaterial(paintSrc, PAINTS.red, this.flake);
       srcBody.traverse((o) => {
         if (o.isMesh && o.material && (o.material.name || '').includes('UpCar')) o.material = hero;
       });
@@ -148,9 +198,9 @@ export class Lowrider {
         if (!o.isMesh) return;
         o.castShadow = true;
         o.receiveShadow = true;
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        mats.forEach(tuneMaterial);
+        tuneMaterial(o.material);
       });
+      dressWheel(w, this.radius);
       this.wheels[k] = w;
       this.root.add(w);
     }
@@ -238,8 +288,19 @@ export class Lowrider {
     }
   }
 
+  setPaint(id) {
+    const spec = PAINTS[id];
+    if (!spec || !this.heroPaint) return;
+    this.paintId = id;
+    this.heroPaint.color.set(spec.color);
+    this.heroPaint.sheenColor.set(spec.sheen);
+  }
+
   setHeadlights(night) {
-    for (const s of this.spots) s.intensity = night ? 18 : 0;
+    for (const s of this.spots) {
+      s.visible = night;
+      s.intensity = night ? 16 : 0;
+    }
     for (const b of this.lamps) b.material.emissiveIntensity = night ? 2.4 : 0.35;
   }
 
@@ -253,15 +314,16 @@ export class Lowrider {
       if (!o.isMesh) return;
       o.castShadow = true;
       o.receiveShadow = true;
-      if (o.material && o.material.userData && o.material.userData.paint && this.paintSrc) {
-        o.material = paintMaterial(this.paintSrc, tint, this.flake, true);
-      }
+        if (o.material && o.material.userData && o.material.userData.paint && this.paintSrc) {
+          const spec = typeof tint === 'string' ? { color: tint, sheen: '#ffe4ea' } : tint;
+          o.material = paintMaterial(this.paintSrc, spec, this.flake);
+        }
     });
     for (const light of drop) {
       if (light.target && light.target.parent) light.target.parent.remove(light.target);
       if (light.parent) light.parent.remove(light);
     }
-    body.position.y = -0.10;
+    body.position.y = -0.16;
     g.add(body);
     for (const k of KEYS) {
       const w = this.wheels[k].clone(true);
@@ -280,7 +342,7 @@ export class Lowrider {
     this.chassis.quaternion.setFromEuler(0, yaw, 0);
     for (const k of KEYS) {
       const c = this.corners[k];
-      c.ext = -0.06; c.vel = 0; c.target = -0.06;
+      c.ext = -0.14; c.vel = 0; c.target = -0.14;
     }
     this.charge = 0;
     this.hopInches = 0;
@@ -298,7 +360,7 @@ export class Lowrider {
 
   _parade(t) {
     const s = Math.sin(t * 0.55);
-    const lift = (v) => 0.02 + Math.max(0, v) * 0.2;
+    const lift = (v) => -0.12 + Math.max(0, v) * 0.06;
     this.corners.FL.target = lift(s);
     this.corners.RL.target = lift(s);
     this.corners.FR.target = lift(-s);

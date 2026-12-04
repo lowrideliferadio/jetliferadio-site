@@ -47,6 +47,12 @@ h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4e
 .menu button:active, .pad button:active { transform: translateY(1px); }
 .subrow { margin-top: 14px; display: flex; gap: 14px; align-items: center; pointer-events: auto; color: #9a9286; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
 .subrow select, .subrow button { background: transparent; border: 0; color: #f4efe6; letter-spacing: 0.14em; font-size: 12px; text-transform: uppercase; }
+.paints { display: inline-flex; gap: 8px; align-items: center; }
+.swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(244,239,230,0.35); padding: 0; }
+.swatch.on { border-color: #f4efe6; box-shadow: 0 0 0 2px #e7c27a; }
+.swatch[data-paint="red"] { background: #8d1224; }
+.swatch[data-paint="purple"] { background: #42145f; }
+.swatch[data-paint="green"] { background: #0b4a32; }
 .keys { margin-top: 16px; color: #6f685e; font-size: 12px; letter-spacing: 0.08em; }
 
 #hud { z-index: 12; pointer-events: none; }
@@ -129,6 +135,11 @@ h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4e
       <option value="high">High</option>
       <option value="ultra">Ultra</option>
     </select></label>
+    <span class="paints" id="paints">
+      <button type="button" class="swatch on" data-paint="red" aria-label="Candy red"></button>
+      <button type="button" class="swatch" data-paint="purple" aria-label="Candy purple"></button>
+      <button type="button" class="swatch" data-paint="green" aria-label="Candy green"></button>
+    </span>
     <span id="best">NO RECORD YET</span>
   </div>
   <p class="keys">WASD drive · I J K L switches · Q E Z X corners · Space hop · G three-wheel · B lay frame · C camera · N night</p>

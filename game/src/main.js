@@ -8,15 +8,16 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lowrider } from './vehicle.js';
 import { buildWorld } from './world.js';
 import { createUI } from './ui.js';
 
 const PRESETS = {
   low: { dpr: 1, shadow: 512, ssao: false, bloom: false, aa: false },
-  medium: { dpr: 1.15, shadow: 1024, ssao: false, bloom: true, bloomStrength: 0.22, aa: true },
-  high: { dpr: 1.5, shadow: 2048, ssao: true, bloom: true, bloomStrength: 0.32, aa: true },
-  ultra: { dpr: 1.85, shadow: 4096, ssao: true, bloom: true, bloomStrength: 0.38, aa: true },
+  medium: { dpr: 1.15, shadow: 1024, ssao: false, bloom: true, bloomStrength: 0.34, aa: true },
+  high: { dpr: 1.5, shadow: 2048, ssao: true, bloom: true, bloomStrength: 0.46, aa: true },
+  ultra: { dpr: 1.75, shadow: 2048, ssao: true, bloom: true, bloomStrength: 0.52, aa: true },
 };
 
 const skyVert = `
@@ -69,7 +70,7 @@ const state = {
   resultShown: false,
 };
 
-let renderer, scene, camera, composer, car, physics, sun, hemi, skyMat, world;
+let renderer, scene, camera, composer, car, physics, sun, hemi, skyMat, world, contactBlob, gradePass;
 let sunsetEnv, nightEnv;
 let lookX = 0, lookY = 0, lookVX = 0, lookVY = 0;
 let camMode = 'chase';
@@ -127,23 +128,48 @@ function makeComposer() {
     composer.addPass(ssao);
   }
   if (p.bloom) {
-    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), p.bloomStrength, 0.4, 0.86);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w >> 1, h >> 1), p.bloomStrength, 0.62, 0.68);
     composer.addPass(bloom);
   }
+  const grade = new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      warmth: { value: state.night ? 0.015 : 0.045 },
+      contrast: { value: state.night ? 1.08 : 1.06 },
+      saturation: { value: state.night ? 0.92 : 1.14 },
+    },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform float warmth, contrast, saturation;
+      varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D(tDiffuse, vUv);
+        c.rgb = (c.rgb - 0.5) * contrast + 0.5;
+        float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+        c.rgb = mix(vec3(l), c.rgb, saturation);
+        c.r += warmth;
+        c.b -= warmth * 0.65;
+        gl_FragColor = vec4(max(c.rgb, 0.0), c.a);
+      }
+    `,
+  });
+  composer.addPass(grade);
   composer.addPass(new OutputPass());
+  gradePass = grade;
 }
 
 function applyNight() {
   const night = state.night;
-  renderer.toneMappingExposure = night ? 0.7 : 1.02;
+  renderer.toneMappingExposure = night ? 0.78 : 1.12;
   scene.environment = night ? nightEnv : sunsetEnv;
   skyMat.uniforms.top.value.set(night ? '#07091a' : '#24365f');
   skyMat.uniforms.horizon.value.set(night ? '#1a2040' : '#f0a36a');
   skyMat.uniforms.bottom.value.set(night ? '#05060c' : '#c46a3a');
   scene.fog.color.set(night ? '#121628' : '#e0b08a');
   scene.fog.density = night ? 0.018 : 0.011;
-  sun.color.set(night ? '#9bb4e0' : '#ffb15a');
-  sun.intensity = night ? 0.18 : 3.6;
+  sun.color.set(night ? '#9bb4e0' : '#ff9a45');
+  sun.intensity = night ? 0.16 : 4.2;
   hemi.color.set(night ? '#1c2744' : '#ffd2a8');
   hemi.groundColor.set(night ? '#07080c' : '#3a2a22');
   hemi.intensity = night ? 0.35 : 0.55;
@@ -151,10 +177,22 @@ function applyNight() {
   const count = preset.shadow <= 512 ? 4 : world.lamps.length;
   world.lamps.forEach((lamp, i) => {
     const on = night && i < count;
-    lamp.spot.intensity = on ? 8 : 0;
+    lamp.spot.visible = on;
+    lamp.spot.intensity = on ? 22 : 0;
+    lamp.spot.angle = 0.85;
+    lamp.spot.penumbra = 0.65;
+    lamp.spot.distance = 28;
     lamp.head.material.emissiveIntensity = night ? 1.6 : 0.02;
   });
-  world.glassMat.emissiveIntensity = night ? 0.85 : 0.04;
+  world.glassMat.emissiveIntensity = night ? 1.15 : 0.015;
+  if (world.poolMat) world.poolMat.opacity = night ? 0.7 : 0;
+  if (world.neons) world.neons.forEach((m) => { m.emissiveIntensity = night ? 3.2 : 0.35; });
+  if (gradePass) {
+    const u = gradePass.uniforms;
+    u.warmth.value = night ? 0.012 : 0.05;
+    u.saturation.value = night ? 0.9 : 1.16;
+    u.contrast.value = night ? 1.1 : 1.07;
+  }
   if (car) car.setHeadlights(night);
 }
 
@@ -232,11 +270,27 @@ async function boot() {
   car = new Lowrider(gltf, meta, physics);
   car.chassis.material = world.chassisMat;
   scene.add(car.root);
+  const blobCanvas = document.createElement('canvas');
+  blobCanvas.width = blobCanvas.height = 128;
+  const bg = blobCanvas.getContext('2d');
+  const grd = bg.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(0,0,0,0.55)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  bg.fillStyle = grd;
+  bg.fillRect(0, 0, 128, 128);
+  const blobTex = new THREE.CanvasTexture(blobCanvas);
+  contactBlob = new THREE.Mesh(
+    new THREE.CircleGeometry(1.8, 20),
+    new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.55 })
+  );
+  contactBlob.rotation.x = -Math.PI / 2;
+  contactBlob.position.y = 0.04;
+  scene.add(contactBlob);
 
   const parked = [
-    { x: -24, z: 14.15, yaw: Math.PI / 2, tint: '#c81d25' },
-    { x: 6, z: 14.15, yaw: Math.PI / 2, tint: '#f2c14e' },
-    { x: 22, z: -14.15, yaw: -Math.PI / 2, tint: '#2f6fed' },
+    { x: -24, z: 14.15, yaw: Math.PI / 2, tint: '#42145f' },
+    { x: 6, z: 14.15, yaw: Math.PI / 2, tint: '#0b4a32' },
+    { x: 22, z: -14.15, yaw: -Math.PI / 2, tint: '#8d1224' },
   ];
   for (const p of parked) {
     const g = car.makeParked(p.tint);
@@ -301,6 +355,15 @@ function bindMenus() {
     setQuality(next);
   });
   window.__startMode = (mode) => start(mode, null, false);
+  document.querySelectorAll('[data-paint]').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      document.querySelectorAll('.swatch').forEach((s) => s.classList.remove('on'));
+      btn.classList.add('on');
+      if (car) car.setPaint(btn.dataset.paint);
+    });
+  });
   document.getElementById('result-ok').addEventListener('pointerdown', (e) => {
     e.preventDefault();
     state.mode = 'cruise';
@@ -429,6 +492,11 @@ function frame(now) {
   }
   if ((state.mode === 'cruise' || state.mode === 'contest') && car) ui.remember(car.hopInches);
 
+  if (contactBlob && car) {
+    contactBlob.position.x = car.root.position.x;
+    contactBlob.position.z = car.root.position.z;
+    contactBlob.material.opacity = state.night ? 0.35 : 0.5;
+  }
   updateCamera(dt);
   const p = PRESETS[state.quality];
   const map = p.shadow;

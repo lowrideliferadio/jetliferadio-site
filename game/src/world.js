@@ -8,7 +8,7 @@ function tex(loader, url, repeat, colorSpace) {
   return loader.loadAsync(url).then((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(repeat[0], repeat[1]);
-    t.anisotropy = 8;
+    t.anisotropy = 4;
     t.colorSpace = colorSpace;
     return t;
   });
@@ -81,35 +81,47 @@ function label(text, sub, bg, fg) {
 function frondMap() {
   return canvasTex((g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.translate(w / 2, 8);
-    for (let i = -3; i <= 3; i++) {
-      g.save();
-      g.rotate(i * 0.09);
-      const grd = g.createLinearGradient(0, 0, 0, h);
-      grd.addColorStop(0, '#3f8f4a');
-      grd.addColorStop(0.45, '#1d5a30');
-      grd.addColorStop(1, '#0e3a1c');
-      g.fillStyle = grd;
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.quadraticCurveTo(70, h * 0.45, 8, h - 10);
-      g.quadraticCurveTo(0, h * 0.5, 0, 0);
-      g.fill();
-      g.restore();
+    const mid = w / 2;
+    g.strokeStyle = '#1a4a24';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(mid, 6);
+    g.lineTo(mid, h - 4);
+    g.stroke();
+    for (let i = 0; i < 18; i++) {
+      const y = 16 + i * ((h - 30) / 18);
+      const len = 18 + (1 - i / 18) * (w * 0.42);
+      const lean = 0.55 + i * 0.03;
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(mid, y);
+        g.quadraticCurveTo(mid + s * len * 0.4, y + 8, mid + s * len, y + len * lean * 0.15);
+        g.lineWidth = 7 - i * 0.2;
+        const shade = 70 + i * 6;
+        g.strokeStyle = `rgb(${18 + i}, ${shade + 40}, ${28 + i})`;
+        g.stroke();
+      }
     }
-  }, 256, 512);
+  }, 512, 1024);
 }
 
 export async function buildWorld(scene, physics, loader) {
-  const [asphalt, concrete, plaster, roof, iron, bark, ground] = await Promise.all([
+  const [asphalt, concrete, stucco, roof, iron, bark, ground, brick, wood, sidewalk] = await Promise.all([
     pbr(loader, 'asphalt', [8, 8]),
     pbr(loader, 'concrete', [4, 4], '#d9d3c8'),
-    pbr(loader, 'plaster', [2, 2]),
-    pbr(loader, 'roof', [3, 2], '#a24b32', false),
-    pbr(loader, 'iron', [2, 1], '#b7c0c6'),
+    pbr(loader, 'stucco', [2.2, 2.2]),
+    pbr(loader, 'roof', [3.2, 2.4], '#a24b32', false),
+    pbr(loader, 'iron', [2, 1], '#c5ced4'),
     pbr(loader, 'bark', [1, 3], '#8a6a45', false),
     pbr(loader, 'ground', [12, 12], '#c2a57a'),
+    pbr(loader, 'brick', [1.7, 1.7]),
+    pbr(loader, 'wood', [2.4, 1.1], '#e7d3b0'),
+    pbr(loader, 'walk', [6, 6], '#e4ddd2'),
   ]);
+  brick.envMapIntensity = 0.35;
+  stucco.envMapIntensity = 0.28;
+  wood.envMapIntensity = 0.3;
+  sidewalk.envMapIntensity = 0.25;
   asphalt.roughness = 0.92;
   ground.roughness = 1;
 
@@ -172,7 +184,7 @@ export async function buildWorld(scene, physics, loader) {
   const wp = walkGeo.attributes.position;
   for (let i = 0; i < wp.count; i++) wuv.setXY(i, wp.getX(i) * 0.16, wp.getY(i) * 0.16);
   walkGeo.rotateX(-Math.PI / 2);
-  const walk = new THREE.Mesh(walkGeo, concrete);
+  const walk = new THREE.Mesh(walkGeo, sidewalk);
   walk.position.y = 0.07;
   walk.receiveShadow = true;
   scene.add(walk);
@@ -222,90 +234,111 @@ export async function buildWorld(scene, physics, loader) {
   stripe(0, -12.5, 54, 0.12, paint);
 
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: '#1c242c',
-    roughness: 0.08,
-    metalness: 0,
+    color: '#b7c9d4',
+    roughness: 0.035,
+    metalness: 0.08,
     transparent: true,
-    opacity: 0.72,
-    envMapIntensity: 1.1,
-    emissive: new THREE.Color('#ffb15a'),
-    emissiveIntensity: 0.05,
+    opacity: 0.42,
+    envMapIntensity: 2.1,
+    emissive: new THREE.Color('#ffc48a'),
+    emissiveIntensity: 0.02,
   });
-  const doorMat = new THREE.MeshStandardMaterial({ color: '#4a3428', roughness: 0.7 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: '#f7f3ea', roughness: 0.55 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: '#3d2a22', roughness: 0.62, metalness: 0.05 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: '#f4efe4', roughness: 0.48 });
   const windowGroup = [];
+  const neons = [];
 
-  function stucco(color) {
-    const m = plaster.clone();
-    m.color = new THREE.Color(color);
-    m.roughness = 0.92;
+  function wallMat(style, tint) {
+    const src = style === 'brick' ? brick : style === 'wood' ? wood : stucco;
+    const m = src.clone();
+    m.color = new THREE.Color(tint);
+    m.envMapIntensity = 0.32;
     return m;
   }
 
-  function house({ x, z, w, d, h, rot = 0, color, porch = true, bars = false, roofColor }) {
+  function addWindow(g, x, y, z, bars) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.42, 0.14), trimMat);
+    frame.position.set(x, y, z);
+    frame.castShadow = false;
+    g.add(frame);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.08, 0.28), concrete);
+    sill.position.set(x, y - 0.72, z + 0.08);
+    sill.castShadow = true;
+    g.add(sill);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.12), glassMat);
+    pane.position.set(x, y, z + 0.08);
+    g.add(pane);
+    windowGroup.push(pane);
+    if (bars) {
+      for (let i = -1; i <= 1; i++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.2, 0.03), iron);
+        bar.position.set(x + i * 0.24, y, z + 0.12);
+        g.add(bar);
+      }
+    }
+  }
+
+  function house({ x, z, w, d, h, rot = 0, color, style = 'stucco', porch = true, bars = false }) {
     const g = new THREE.Group();
-    const wall = stucco(color);
+    const wall = wallMat(style, color);
     const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall);
-    body.position.y = 0.28 + h / 2;
+    body.position.y = 0.32 + h / 2;
     body.castShadow = true;
     body.receiveShadow = true;
     g.add(body);
-    const found = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.28, d + 0.3), concrete);
-    found.position.y = 0.14;
+    const found = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, 0.36, d + 0.18), concrete);
+    found.position.y = 0.18;
     found.receiveShadow = true;
     found.castShadow = true;
     g.add(found);
-    const rf = gable(w + 0.4, d + 0.35, h * 0.38);
-    const roofMesh = new THREE.Mesh(rf, roof.clone());
-    if (roofColor) roofMesh.material = roof.clone(), roofMesh.material.color = new THREE.Color(roofColor);
-    roofMesh.position.y = 0.28 + h;
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.1, d + 0.08), trimMat);
+    belt.position.y = 0.36;
+    g.add(belt);
+    const rf = gable(w + 0.55, d + 0.5, Math.max(1.15, h * 0.42));
+    const roofMesh = new THREE.Mesh(rf, roof);
+    roofMesh.position.y = 0.32 + h;
     roofMesh.castShadow = true;
     roofMesh.receiveShadow = true;
     g.add(roofMesh);
+    const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.85, 0.1, d + 0.7), wood);
+    eave.position.y = 0.32 + h - 0.02;
+    eave.castShadow = true;
+    g.add(eave);
 
-    const faceZ = d / 2 + 0.02;
+    const faceZ = d / 2 + 0.04;
     if (porch) {
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 0.08, 1.3), concrete);
-      slab.position.set(0, 0.36, faceZ + 0.4);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 0.1, 1.55), wood);
+      slab.position.set(0, 0.42, faceZ + 0.55);
       slab.castShadow = true;
+      slab.receiveShadow = true;
       g.add(slab);
-      const awn = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 0.06, 1.5), iron);
-      awn.position.set(0, 0.28 + h * 0.62, faceZ + 0.55);
-      awn.rotation.x = 0.12;
+      const awn = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 0.07, 1.7), iron);
+      awn.position.set(0, 0.32 + h * 0.72, faceZ + 0.7);
+      awn.rotation.x = 0.14;
       awn.castShadow = true;
       g.add(awn);
       for (const s of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, h * 0.62, 8), trimMat);
-        post.position.set(s * w * 0.30, 0.36 + h * 0.31, faceZ + 0.85);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, h * 0.7, 10), trimMat);
+        post.position.set(s * w * 0.32, 0.42 + h * 0.35, faceZ + 1.05);
         post.castShadow = true;
         g.add(post);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.28, 0.08, 0.06), wood);
+        rail.position.set(s * w * 0.16, 0.95, faceZ + 1.05);
+        g.add(rail);
       }
     }
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.9, 0.08), doorMat);
-    door.position.set(porch ? -w * 0.12 : 0, 0.28 + 0.95, faceZ);
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.15, 0.12), trimMat);
+    doorFrame.position.set(porch ? -w * 0.12 : 0, 0.32 + 1.05, faceZ);
+    g.add(doorFrame);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.95, 0.08), doorMat);
+    door.position.set(porch ? -w * 0.12 : 0, 0.32 + 1.02, faceZ + 0.04);
     door.castShadow = true;
     g.add(door);
 
-    const wins = porch ? [-w * 0.28, w * 0.22] : [-w * 0.22, w * 0.22];
-    for (const wx of wins) {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.25, 0.08), trimMat);
-      frame.position.set(wx, 0.28 + h * 0.48, faceZ);
-      g.add(frame);
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.05), glassMat);
-      pane.position.set(wx, 0.28 + h * 0.48, faceZ + 0.05);
-      g.add(pane);
-      windowGroup.push(pane);
-      if (bars) {
-        for (let i = -1; i <= 1; i++) {
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.15, 0.03), iron);
-          bar.position.set(wx + i * 0.22, 0.28 + h * 0.48, faceZ + 0.08);
-          g.add(bar);
-        }
-      }
-    }
-    // Window unit on the side, the way South Austin rentals wear them.
-    const ac = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.38, 0.32), iron);
-    ac.position.set(w / 2 + 0.1, 0.28 + h * 0.55, 0);
+    const wins = porch ? [-w * 0.30, w * 0.22] : [-w * 0.24, w * 0.24];
+    for (const wx of wins) addWindow(g, wx, 0.32 + h * 0.55, faceZ, bars);
+    const ac = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.36), iron);
+    ac.position.set(w / 2 + 0.12, 0.32 + h * 0.58, 0);
     ac.castShadow = true;
     g.add(ac);
 
@@ -313,34 +346,38 @@ export async function buildWorld(scene, physics, loader) {
     g.rotation.y = rot;
     scene.add(g);
     const yaw90 = Math.abs(Math.sin(rot)) > 0.5;
-    solid(x, (0.28 + h) / 2, z, (yaw90 ? d : w) / 2, (0.28 + h) / 2, (yaw90 ? w : d) / 2);
+    solid(x, (0.32 + h) / 2, z, (yaw90 ? d : w) / 2, (0.32 + h) / 2, (yaw90 ? w : d) / 2);
     return g;
   }
 
-  const colors = ['#f3e6d0', '#e07a5f', '#f2cc8f', '#7fbfa4', '#f6f1e7', '#d4574a', '#8fb4d6', '#e6b89c', '#efe2cf', '#d4a574'];
-  const row = [
-    [-30, 27, 0], [-18, 27.2, 1], [-6, 26.6, 2], [8, 27.4, 3], [20, 26.8, 4], [32, 27, 5],
-    [-30, -27, 6], [-16, -27.3, 7], [-2, -26.7, 8], [12, -27.2, 0], [26, -26.9, 2],
+  const styles = [
+    ['stucco', '#f4e2c4'], ['brick', '#ffffff'], ['wood', '#f0d7b0'],
+    ['stucco', '#e7c2a4'], ['brick', '#f3e6dc'], ['stucco', '#efe6d4'],
+    ['wood', '#e8c99a'], ['stucco', '#f7d7c4'], ['brick', '#ffffff'],
   ];
-  row.forEach(([x, z, ci], i) => {
-    const north = z > 0;
+  const row = [
+    [-30, 27], [-18, 27.2], [-6, 26.6], [8, 27.4], [20, 26.8], [32, 27],
+    [-30, -27], [-16, -27.3], [-2, -26.7], [12, -27.2], [26, -26.9],
+  ];
+  row.forEach(([x, z], i) => {
+    const [style, color] = styles[i % styles.length];
     house({
-      x, z, w: 8.2 + (i % 3) * 0.4, d: 7.2, h: 3.3 + (i % 2) * 0.35,
-      rot: north ? Math.PI : 0,
-      color: colors[ci % colors.length],
+      x, z, w: 8.4 + (i % 3) * 0.35, d: 7.4, h: 3.35 + (i % 2) * 0.4,
+      rot: z > 0 ? Math.PI : 0,
+      color, style,
       bars: i % 2 === 0,
       porch: i % 3 !== 1,
     });
   });
-  house({ x: 46, z: 8, w: 7.4, d: 9, h: 3.5, rot: -Math.PI / 2, color: colors[4], bars: true });
-  house({ x: 46.2, z: -8, w: 7.2, d: 8.4, h: 3.2, rot: -Math.PI / 2, color: colors[1], porch: true });
-  house({ x: -46, z: 6, w: 7.6, d: 8.6, h: 3.4, rot: Math.PI / 2, color: colors[5], bars: true });
-  house({ x: -46.2, z: -9, w: 8, d: 8, h: 3.6, rot: Math.PI / 2, color: colors[8] });
+  house({ x: 46, z: 8, w: 7.6, d: 9.2, h: 3.6, rot: -Math.PI / 2, color: '#ffffff', style: 'brick', bars: true });
+  house({ x: 46.2, z: -8, w: 7.4, d: 8.6, h: 3.3, rot: -Math.PI / 2, color: '#f6e0c8', style: 'stucco', porch: true });
+  house({ x: -46, z: 6, w: 7.8, d: 8.8, h: 3.5, rot: Math.PI / 2, color: '#ead2a4', style: 'wood', bars: true });
+  house({ x: -46.2, z: -9, w: 8.1, d: 8.2, h: 3.7, rot: Math.PI / 2, color: '#ffffff', style: 'brick' });
 
   // Taqueria on the inside corner, facing the south cruise lane.
   const tacoSign = label('TAQUERIA SOL', 'SOUTH SIDE', '#8e1d1d', '#f6e27a');
   const taco = new THREE.Group();
-  const tacoWall = stucco('#f6e7c1');
+  const tacoWall = wallMat('stucco', '#f6e7c1');
   const tacoBody = new THREE.Mesh(new THREE.BoxGeometry(11, 3.4, 7), tacoWall);
   tacoBody.position.y = 1.7;
   tacoBody.castShadow = true;
@@ -357,11 +394,13 @@ export async function buildWorld(scene, physics, loader) {
   awning.rotation.x = 0.18;
   awning.castShadow = true;
   taco.add(awning);
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.35, 0.12), new THREE.MeshStandardMaterial({ map: tacoSign, roughness: 0.45, emissive: '#3a120c', emissiveIntensity: 0.15, emissiveMap: tacoSign }));
+  const tacoMat = new THREE.MeshStandardMaterial({ map: tacoSign, roughness: 0.4, emissive: '#ffb15a', emissiveIntensity: 0.45, emissiveMap: tacoSign });
+  neons.push(tacoMat);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.35, 0.12), tacoMat);
   sign.position.set(0, 4.15, 3.4);
   sign.castShadow = true;
   taco.add(sign);
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(6, 1.05, 0.7), stucco('#efe6d4'));
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(6, 1.05, 0.7), wallMat('stucco', '#efe6d4'));
   counter.position.set(-1.5, 0.7, 4.7);
   taco.add(counter);
   for (const s of [-2.2, 0, 2.2]) {
@@ -380,13 +419,15 @@ export async function buildWorld(scene, physics, loader) {
 
   const marketSign = label('SOUTH SIDE MARKET', 'OPEN LATE', '#142033', '#f4efe6');
   const market = new THREE.Group();
-  const mWall = stucco('#e7eef2');
+  const mWall = wallMat('brick', '#f4efe8');
   const mBody = new THREE.Mesh(new THREE.BoxGeometry(12, 4.1, 8), mWall);
   mBody.position.y = 2.05;
   mBody.castShadow = true;
   mBody.receiveShadow = true;
   market.add(mBody);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.15, 0.12), new THREE.MeshStandardMaterial({ map: marketSign, emissive: '#0d1824', emissiveIntensity: 0.2, emissiveMap: marketSign, roughness: 0.4 }));
+  const marketMat = new THREE.MeshStandardMaterial({ map: marketSign, emissive: '#7fd0ff', emissiveIntensity: 0.55, emissiveMap: marketSign, roughness: 0.35 });
+  neons.push(marketMat);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.15, 0.12), marketMat);
   band.position.set(0, 3.5, 4.06);
   market.add(band);
   const storeGlass = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.1), glassMat);
@@ -401,7 +442,14 @@ export async function buildWorld(scene, physics, loader) {
   solid(12, 2.1, 2, 6, 2.1, 4);
 
   // One inside house so the block isn't a parking lot.
-  house({ x: -2, z: 4, w: 8, d: 7, h: 3.4, rot: Math.PI, color: '#f2cc8f', bars: true });
+  house({ x: -2, z: 4, w: 8, d: 7, h: 3.4, rot: Math.PI, color: '#ffffff', style: 'brick', bars: true });
+  const tireSignMap = label('LLANTAS', 'TIRE SHOP', '#102018', '#7dffb0');
+  const tireMat = new THREE.MeshStandardMaterial({ map: tireSignMap, emissive: '#39ff88', emissiveIntensity: 0.7, emissiveMap: tireSignMap, roughness: 0.3 });
+  neons.push(tireMat);
+  const tireSign = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.05, 0.1), tireMat);
+  tireSign.position.set(-46.2, 4.3, -9);
+  tireSign.rotation.y = Math.PI / 2;
+  scene.add(tireSign);
 
   // Street blades.
   function blade(text, x, z, yaw) {
@@ -439,15 +487,17 @@ export async function buildWorld(scene, physics, loader) {
     trunk.receiveShadow = true;
     g.add(trunk);
     const crown = new THREE.Group();
-    crown.position.set(lean * 0.8, h / 2 - 0.1, 0);
-    for (let i = 0; i < 9; i++) {
-      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.8), frondMat);
-      leaf.position.y = 0.2;
-      leaf.rotation.y = (i / 9) * Math.PI * 2;
-      leaf.rotation.x = 0.7 + (i % 3) * 0.12;
-      leaf.translateY(1.1);
-      leaf.castShadow = true;
-      crown.add(leaf);
+    crown.position.set(lean * 0.8, h / 2 - 0.15, 0);
+    for (let layer = 0; layer < 2; layer++) {
+      const n = layer ? 7 : 10;
+      for (let i = 0; i < n; i++) {
+        const leaf = new THREE.Mesh(new THREE.PlaneGeometry(layer ? 0.85 : 1.15, layer ? 2.2 : 3.1), frondMat);
+        leaf.rotation.y = (i / n) * Math.PI * 2 + layer * 0.2;
+        leaf.rotation.x = (layer ? 1.05 : 0.62) + (i % 3) * 0.08;
+        leaf.translateY(layer ? 0.7 : 1.15);
+        leaf.castShadow = false;
+        crown.add(leaf);
+      }
     }
     g.add(crown);
     g.position.set(x, h / 2, z);
@@ -496,7 +546,19 @@ export async function buildWorld(scene, physics, loader) {
     if (Math.abs(poles[i].z - poles[i + 1].z) < 2) wire(poles[i], poles[i + 1]);
   }
 
-  // Street lamps. Spots stay off until night.
+  const poolTex = canvasTex((g, w, h) => {
+    const grd = g.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, w / 2);
+    grd.addColorStop(0, 'rgba(255,214,150,0.95)');
+    grd.addColorStop(0.45, 'rgba(255,170,80,0.35)');
+    grd.addColorStop(1, 'rgba(255,140,40,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, w, h);
+  }, 256, 256);
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: poolTex, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: 0,
+  });
+  // Street lamps. Spots and asphalt pools stay off until night.
   const lamps = [];
   function lamp(x, z, yaw) {
     const poleM = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.4, 8), iron);
@@ -513,7 +575,11 @@ export async function buildWorld(scene, physics, loader) {
     spot.target.position.set(x + Math.sin(yaw) * 4, 0, z + Math.cos(yaw) * 4);
     scene.add(spot);
     scene.add(spot.target);
-    lamps.push({ head, spot });
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(3.4, 24), poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(x + Math.sin(yaw) * 1.6, 0.045, z + Math.cos(yaw) * 1.6);
+    scene.add(pool);
+    lamps.push({ head, spot, pool });
     solid(x, 2.7, z, 0.12, 2.7, 0.12);
   }
   [[-20, 23.8, Math.PI], [6, 23.8, Math.PI], [28, 23.8, Math.PI], [-22, -23.8, 0], [8, -23.8, 0], [30, -23.8, 0], [39.2, 0, -Math.PI / 2], [-39.2, 0, Math.PI / 2]].forEach(([x, z, yaw]) => lamp(x, z, yaw));
@@ -558,17 +624,63 @@ export async function buildWorld(scene, physics, loader) {
     }
   }, 256, 128);
   fenceTex.wrapS = fenceTex.wrapT = THREE.RepeatWrapping;
-  fenceTex.repeat.set(6, 1);
-  const fence = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.3), new THREE.MeshStandardMaterial({
-    map: fenceTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0.4, roughness: 0.5,
-  }));
-  fence.position.set(-14, 0.7, 6.2);
-  scene.add(fence);
+  fenceTex.repeat.set(8, 1);
+  function yardFence(x, z, len, yaw) {
+    const g = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.35), new THREE.MeshStandardMaterial({
+      map: fenceTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, metalness: 0.55, roughness: 0.35, color: '#d5dde2',
+    }));
+    mesh.position.y = 0.75;
+    g.add(mesh);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, 0.06), iron);
+    rail.position.y = 1.42;
+    g.add(rail);
+    const posts = Math.ceil(len / 2.2);
+    for (let i = 0; i <= posts; i++) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.6, 0.07), iron);
+      post.position.set(-len / 2 + (len / posts) * i, 0.8, 0);
+      post.castShadow = true;
+      g.add(post);
+    }
+    g.position.set(x, 0, z);
+    g.rotation.y = yaw;
+    scene.add(g);
+  }
+  yardFence(-14, 7.4, 16, 0);
+  yardFence(24, -24.2, 12, 0);
+
+  // Sidewalk cracks, drawn once and scattered along the parkway.
+  const crack = canvasTex((g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(40,32,24,0.85)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(w * 0.1, h * 0.5);
+    g.lineTo(w * 0.4, h * 0.46);
+    g.lineTo(w * 0.55, h * 0.62);
+    g.lineTo(w * 0.9, h * 0.4);
+    g.stroke();
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(w * 0.55, h * 0.62);
+    g.lineTo(w * 0.7, h * 0.85);
+    g.stroke();
+  }, 256, 128);
+  const crackMat = new THREE.MeshBasicMaterial({ map: crack, transparent: true, depthWrite: false, opacity: 0.65 });
+  [[-20, 23.5, 1.6], [4, 23.6, 1.2], [18, -23.5, 1.4], [-8, -23.4, 1.1], [36, 4, 0.9]].forEach(([x, z, s], i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4 * s, 0.7 * s), crackMat);
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = i * 0.4;
+    m.position.set(x, 0.09, z);
+    scene.add(m);
+  });
 
   return {
     lamps,
     windows: windowGroup,
     glassMat,
+    neons,
+    poolMat,
     sign,
     band,
     groundMat,

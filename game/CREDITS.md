@@ -27,7 +27,10 @@ Poly Haven textures, CC0, resized to WebP:
 
 - [asphalt 02](https://polyhaven.com/a/asphalt_02) — the street
 - [concrete floor worn 001](https://polyhaven.com/a/concrete_floor_worn_001) — sidewalks and curbs
-- [plastered wall 04](https://polyhaven.com/a/plastered_wall_04) — stucco, tinted per house
+- [white plaster 02](https://polyhaven.com/a/white_plaster_02) — stucco walls
+- [red brick 03](https://polyhaven.com/a/red_brick_03) — brick houses and the market
+- [wood cabinet worn long](https://polyhaven.com/a/wood_cabinet_worn_long) — porches, eaves, wood-sided houses
+- [concrete layers 02](https://polyhaven.com/a/concrete_layers_02) — sidewalks
 - [roof tiles 14](https://polyhaven.com/a/roof_tiles_14) — roofs
 - [corrugated iron 02](https://polyhaven.com/a/corrugated_iron_02) — awnings, lamps, AC units
 - [bark willow 02](https://polyhaven.com/a/bark_willow_02) — palm trunks and power poles
