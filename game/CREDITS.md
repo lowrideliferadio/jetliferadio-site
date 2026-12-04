@@ -1,0 +1,56 @@
+# Lowride Life — credits
+
+Stage 1 of the South Side lowrider, served at `/game/`. Every asset below is free to use. Nothing here was purchased.
+
+## Car
+
+**Chevrolet Impala 1967** by [Eques_inferno](https://sketchfab.com/Eques_inferno).  
+Source: https://sketchfab.com/3d-models/chevrolet-impala-1967-bce35ef0c10d41fdb3f7d8c4225144d2  
+License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Required credit:
+
+> This work is based on "Chevrolet Impala 1967" (https://sketchfab.com/3d-models/chevrolet-impala-1967-bce35ef0c10d41fdb3f7d8c4225144d2) by Eques_inferno (https://sketchfab.com/Eques_inferno) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+What changed for the game: node transforms were baked, the four wheels were split into separate spinning meshes, the model was scaled to a 5.35 m / 119 in wheelbase, textures were resized and encoded as WebP, and the mesh was compressed with EXT_meshopt_compression. The candy clearcoat and metal-flake coat are applied in the engine on top of the original maps. The same body is instanced, in solid candy colors, for the parked cars.
+
+## Light
+
+Both are Poly Haven HDRIs, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). They light the scene (reflections on the paint and chrome). The visible sky is a gradient matched to them so the block does not show a photograph of somewhere else.
+
+- [Venice Sunset](https://polyhaven.com/a/venice_sunset) — 1k HDR, daytime / sunset
+- [Dikhololo Night](https://polyhaven.com/a/dikhololo_night) — 1k HDR, night
+
+## Surfaces
+
+Poly Haven textures, CC0, resized to WebP:
+
+- [asphalt 02](https://polyhaven.com/a/asphalt_02) — the street
+- [concrete floor worn 001](https://polyhaven.com/a/concrete_floor_worn_001) — sidewalks and curbs
+- [plastered wall 04](https://polyhaven.com/a/plastered_wall_04) — stucco, tinted per house
+- [roof tiles 14](https://polyhaven.com/a/roof_tiles_14) — roofs
+- [corrugated iron 02](https://polyhaven.com/a/corrugated_iron_02) — awnings, lamps, AC units
+- [bark willow 02](https://polyhaven.com/a/bark_willow_02) — palm trunks and power poles
+- [brown mud dry](https://polyhaven.com/a/brown_mud_dry) — yards and the lot
+
+Houses, the taqueria, the market, palms, curbs, wires, and signs are original geometry textured with those maps. Signs and the wall painting were drawn for this game.
+
+## Type
+
+- [Bebas Neue](https://fonts.google.com/specimen/Bebas+Neue) by Dharma Type, SIL Open Font License
+- [Barlow](https://fonts.google.com/specimen/Barlow) by Jeremy Tribby, SIL Open Font License
+
+Shipped as the Fontsource WOFF2 cuts.
+
+## Radio
+
+The car stereo plays the station's public Icecast mount, read from the live site rather than guessed:
+
+- Player config on https://lowrideliferadio.com/js/config.js publishes `https://stream.lowrideliferadio.com/stream` (MP3) and `https://stream.lowrideliferadio.com/stream.aac`.
+- Icecast `status-json.xsl` on that same host lists the mount as Lowride Life Radio, `audio/mpeg`, 320 kbps. A direct GET returns `icy-name: Lowride Life Radio`.
+
+Now-playing text is the `title` field from that status JSON.
+
+## Engine
+
+Three.js and cannon-es, both MIT, bundled into `js/game.js`. Meshopt decoder is the three.js build of the meshoptimizer runtime (MIT).

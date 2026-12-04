@@ -1,0 +1,15 @@
+{
+  "name": "Lowride Life",
+  "short_name": "Lowride",
+  "description": "A South Side of Austin lowrider. Cruise, hop, and ride with Lowride Life Radio.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#07060a",
+  "theme_color": "#07060a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

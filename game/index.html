@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lowride Life">
+<meta name="theme-color" content="#07060a">
+<title>Lowride Life</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face { font-family: "Bebas Neue"; src: url("assets/fonts/bebas-neue-400.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Barlow; src: url("assets/fonts/barlow-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Barlow; src: url("assets/fonts/barlow-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #07060a; color: #f4efe6; font-family: Barlow, sans-serif; overflow: hidden; touch-action: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button, select { font-family: inherit; color: inherit; }
+button { cursor: pointer; }
+
+#boot, #title, #hud, #credits, #result, #turn { position: fixed; inset: 0; }
+#boot { display: flex; align-items: flex-end; padding: 8vh 8vw; background: #07060a; z-index: 30; }
+#boot[hidden] { display: none; }
+#boot .mark { font-family: "Bebas Neue", Impact, sans-serif; font-size: 64px; letter-spacing: 0.12em; line-height: 0.9; }
+#boot small { display: block; letter-spacing: 0.42em; color: #e7c27a; margin-bottom: 10px; }
+#boot-track { margin-top: 22px; width: min(420px, 70vw); height: 2px; background: #2a261f; }
+#boot-bar { height: 100%; width: 0; background: linear-gradient(90deg, #e7c27a, #f4efe6); }
+#boot-label { margin-top: 10px; color: #9a9286; letter-spacing: 0.18em; font-size: 12px; text-transform: uppercase; }
+
+#title { z-index: 20; display: flex; flex-direction: column; justify-content: flex-end; padding: 6vh 7vw 7vh; pointer-events: none;
+  background: linear-gradient(to top, rgba(7,6,10,0.92) 0%, rgba(7,6,10,0.55) 34%, rgba(7,6,10,0) 62%); }
+#title[hidden] { display: none; }
+.eyebrow { letter-spacing: 0.48em; font-size: 12px; color: #e7c27a; margin: 0 0 8px; }
+h1 { font-family: "Bebas Neue", Impact, sans-serif; font-weight: 400; font-size: clamp(72px, 12vw, 148px); letter-spacing: 0.06em; line-height: 0.82; margin: 0; }
+h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4efe6; }
+.rule { width: 120px; height: 1px; background: #e7c27a; margin: 18px 0; }
+.menu { display: flex; flex-wrap: wrap; gap: 12px; pointer-events: auto; align-items: center; }
+.menu button, .ghost {
+  background: transparent; border: 1px solid rgba(231,194,122,0.7); color: #f4efe6;
+  letter-spacing: 0.22em; padding: 14px 22px; font-size: 13px; text-transform: uppercase;
+}
+.menu button.primary { background: #e7c27a; color: #1a1208; border-color: #e7c27a; font-weight: 600; }
+.menu button:active, .pad button:active { transform: translateY(1px); }
+.subrow { margin-top: 14px; display: flex; gap: 14px; align-items: center; pointer-events: auto; color: #9a9286; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
+.subrow select, .subrow button { background: transparent; border: 0; color: #f4efe6; letter-spacing: 0.14em; font-size: 12px; text-transform: uppercase; }
+.keys { margin-top: 16px; color: #6f685e; font-size: 12px; letter-spacing: 0.08em; }
+
+#hud { z-index: 12; pointer-events: none; }
+#hud[hidden] { display: none; }
+.topbar, .bottombar { position: absolute; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-end; padding: calc(12px + env(safe-area-inset-top)) 18px 0; gap: 12px; }
+.bottombar { top: auto; bottom: 0; padding: 0 18px calc(14px + env(safe-area-inset-bottom)); align-items: flex-end; }
+.pill, .readout { pointer-events: auto; background: rgba(7,6,10,0.55); border: 1px solid rgba(244,239,230,0.16); backdrop-filter: blur(8px); }
+.pill { display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-width: min(420px, 56vw); }
+.pill button, #btn-night, #btn-cam, #q-cycle, #fs {
+  background: transparent; border: 1px solid rgba(231,194,122,0.55); color: #e7c27a; letter-spacing: 0.16em; font-size: 11px; padding: 8px 10px;
+}
+#np { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.08em; font-size: 13px; }
+#vol { width: 80px; accent-color: #e7c27a; }
+.live { color: #e23b3b; letter-spacing: 0.2em; font-size: 11px; }
+.readout { padding: 8px 12px; min-width: 86px; }
+.readout b { display: block; font-family: "Bebas Neue", Impact, sans-serif; font-size: 34px; letter-spacing: 0.04em; line-height: 0.9; }
+.readout small { color: #9a9286; letter-spacing: 0.18em; font-size: 10px; }
+#bars { display: flex; gap: 4px; align-items: flex-end; height: 36px; pointer-events: none; }
+#bars i { width: 7px; height: 36px; background: rgba(255,255,255,0.08); display: block; position: relative; }
+#bars b { position: absolute; left: 0; right: 0; bottom: 0; background: #e7c27a; }
+.cluster { display: flex; gap: 8px; align-items: flex-end; pointer-events: auto; }
+
+#touch { position: fixed; inset: 0; z-index: 14; pointer-events: none; }
+#touch[hidden] { display: none; }
+#steer, .pedals, #switch { pointer-events: auto; position: absolute; }
+#steer { left: calc(16px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom)); width: 128px; height: 128px; border-radius: 50%; border: 1px solid rgba(231,194,122,0.45); background: radial-gradient(circle at 50% 50%, rgba(231,194,122,0.16), rgba(7,6,10,0.35) 62%); }
+#steer::after { content: ""; position: absolute; left: 50%; top: 18px; width: 2px; height: 92px; background: rgba(244,239,230,0.35); transform: translateX(-50%); }
+.pedals { right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+.pedals button, #switch button {
+  background: rgba(7,6,10,0.45); border: 1px solid rgba(244,239,230,0.28); color: #f4efe6;
+  letter-spacing: 0.14em; font-size: 12px; min-width: 74px; min-height: 52px;
+}
+#gas { background: rgba(226,59,59,0.35); border-color: rgba(226,59,59,0.8); }
+#switch { left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 58px); gap: 6px; }
+#switch .wide { grid-column: span 1; }
+#hop { background: rgba(231,194,122,0.2); border-color: #e7c27a; color: #e7c27a; }
+
+#credits, #result { z-index: 24; background: rgba(7,6,10,0.88); display: flex; align-items: center; justify-content: center; padding: 24px; }
+#credits[hidden], #result[hidden] { display: none; }
+.sheet { max-width: 640px; max-height: min(80vh, 640px); overflow: auto; border: 1px solid rgba(231,194,122,0.4); padding: 28px 28px 22px; background: #100e12; }
+.sheet h2 { font-family: "Bebas Neue", Impact, sans-serif; letter-spacing: 0.14em; font-size: 42px; margin: 0 0 8px; }
+.sheet p, .sheet li { color: #d9d0c4; line-height: 1.45; font-size: 14px; }
+.sheet a { color: #e7c27a; }
+#result .num { font-family: "Bebas Neue", Impact, sans-serif; font-size: 84px; letter-spacing: 0.04em; margin: 8px 0; }
+
+#turn { display: none; z-index: 40; background: #07060a; align-items: center; justify-content: center; text-align: center; letter-spacing: 0.22em; }
+@media (orientation: portrait) and (pointer: coarse) {
+  #turn { display: flex; }
+}
+@media (pointer: fine) { .keys { display: block; } }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<audio id="radio" playsinline webkit-playsinline preload="none"></audio>
+
+<div id="boot">
+  <div>
+    <small>LOWRIDE LIFE RADIO</small>
+    <div class="mark">LOWRIDE<br>LIFE</div>
+    <div id="boot-track"><div id="boot-bar"></div></div>
+    <div id="boot-label">South Side</div>
+  </div>
+</div>
+
+<div id="title">
+  <p class="eyebrow">SOUTH SIDE OF AUSTIN</p>
+  <h1>LOWRIDE<span>LIFE</span></h1>
+  <div class="rule"></div>
+  <div class="menu">
+    <button class="primary" id="go-cruise" type="button">Cruise</button>
+    <button id="go-contest" type="button">Hop Contest</button>
+    <button id="go-credits" type="button">Credits</button>
+  </div>
+  <div class="subrow">
+    <label>Picture <select id="q-select">
+      <option value="">Auto</option>
+      <option value="low">Low</option>
+      <option value="medium">Medium</option>
+      <option value="high">High</option>
+      <option value="ultra">Ultra</option>
+    </select></label>
+    <span id="best">NO RECORD YET</span>
+  </div>
+  <p class="keys">WASD drive · I J K L switches · Q E Z X corners · Space hop · G three-wheel · B lay frame · C camera · N night</p>
+</div>
+
+<div id="hud" hidden>
+  <div class="topbar">
+    <div class="pill">
+      <span class="live">LIVE</span>
+      <button id="btn-play" type="button">PLAY</button>
+      <span id="np">Lowride Life Radio</span>
+      <input id="vol" type="range" min="0" max="1" step="0.01" value="0.7" aria-label="Volume">
+    </div>
+    <div class="cluster">
+      <button id="btn-cam" type="button">CAM</button>
+      <button id="btn-night" type="button">NIGHT</button>
+      <button id="q-cycle" type="button"><span id="q-label">HIGH</span></button>
+      <button id="fs" type="button">FULL</button>
+    </div>
+  </div>
+  <div class="bottombar">
+    <div class="readout"><small id="inches-label">HOP</small><b id="inches">0</b></div>
+    <div id="bars" aria-hidden="true"></div>
+    <div class="readout"><small>MPH</small><b id="speed">0</b><small id="timer" hidden>0:45</small></div>
+  </div>
+</div>
+
+<div id="touch" hidden>
+  <div id="steer" aria-label="Steering"></div>
+  <div class="pedals">
+    <button id="gas" type="button">GAS</button>
+    <button id="brake" type="button">BRAKE</button>
+  </div>
+  <div id="switch" aria-label="Hydraulics">
+    <button type="button" data-pump="FL">FL</button>
+    <button type="button" data-pump="F">FRONT</button>
+    <button type="button" data-pump="FR">FR</button>
+    <button type="button" data-pump="L">LEFT</button>
+    <button type="button" id="hop">HOP</button>
+    <button type="button" data-pump="R">RIGHT</button>
+    <button type="button" data-pump="RL">RL</button>
+    <button type="button" data-pump="B">BACK</button>
+    <button type="button" data-pump="RR">RR</button>
+    <button type="button" id="three">3 WHEEL</button>
+    <button type="button" id="dump">LAY</button>
+  </div>
+</div>
+
+<div id="credits" hidden>
+  <div class="sheet">
+    <h2>CREDITS</h2>
+    <p>Lowride Life is a South Side cruise built for Ernie and Lowride Life Radio. The full list, with licenses, is in CREDITS.md.</p>
+    <ul>
+      <li>Car: “Chevrolet Impala 1967” by <a href="https://sketchfab.com/Eques_inferno">Eques_inferno</a>, CC BY 4.0. Wheels split, scaled, and compressed for the phone.</li>
+      <li>Sunset and night light: Poly Haven HDRIs “Venice Sunset” and “Dikhololo Night”, CC0.</li>
+      <li>Street, plaster, roofs, iron, bark, and yard: Poly Haven textures, CC0.</li>
+      <li>Type: Bebas Neue and Barlow, SIL Open Font License.</li>
+      <li>Radio: the live Icecast mount at stream.lowrideliferadio.com/stream.</li>
+    </ul>
+    <button id="credits-close" class="ghost" type="button">Close</button>
+  </div>
+</div>
+
+<div id="result" hidden>
+  <div class="sheet">
+    <p class="eyebrow">HOP CONTEST</p>
+    <h2>THAT'S THE HOP</h2>
+    <div class="num" id="result-num">0 IN</div>
+    <p id="best-line">Saved on this phone.</p>
+    <button id="result-ok" class="primary" type="button" style="background:#e7c27a;color:#1a1208;border:0;letter-spacing:0.2em;padding:12px 18px;">KEEP CRUISING</button>
+  </div>
+</div>
+
+<div id="turn">TURN THE PHONE SIDEWAYS</div>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+const STREAM = 'https://stream.lowrideliferadio.com/stream';
+const STATUS = 'https://stream.lowrideliferadio.com/status-json.xsl';
+const BEST_KEY = 'lowridelife-hop-best';
+
+export function createUI() {
+  const $ = (id) => document.getElementById(id);
+  const audio = $('radio');
+  const input = {
+    throttle: 0, brake: 0, steer: 0, reverse: false,
+    pump: { F: false, B: false, L: false, R: false, FL: false, FR: false, RL: false, RR: false },
+    dump: {},
+    dumpAll: false,
+    hop: false,
+    three: false,
+  };
+  const keys = new Set();
+  const touch = { gas: false, brake: false, steer: 0, pump: {}, dumpAll: false };
+  let best = Number(localStorage.getItem(BEST_KEY) || 0) || 0;
+  let roundBest = 0;
+  let mode = 'boot';
+  let volume = 0.7;
+
+  function remember(inches) {
+    const n = Math.round(inches);
+    if (n > best) {
+      best = n;
+      try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* private mode */ }
+    }
+    if (inches > roundBest) roundBest = inches;
+  }
+
+  function paint(state) {
+    const contest = state.mode === 'contest';
+    $('speed').textContent = String(Math.max(0, Math.round(Math.abs(state.speed) * 2.237)));
+    $('inches').textContent = contest ? String(Math.round(roundBest)) : String(Math.round(state.liveInches));
+    $('inches-label').textContent = contest ? 'BEST THIS RUN' : 'HOP';
+    $('timer').textContent = contest ? format(state.timer) : '';
+    $('timer').hidden = !contest;
+    $('best').textContent = best ? `RECORD ${best} IN` : 'NO RECORD YET';
+    $('np').textContent = state.np || 'Lowride Life Radio';
+    $('q-label').textContent = (state.quality || 'high').toUpperCase();
+    $('btn-night').textContent = state.night ? 'DAY' : 'NIGHT';
+    $('btn-night').setAttribute('aria-pressed', state.night ? 'true' : 'false');
+    $('btn-play').setAttribute('aria-pressed', audio.paused ? 'false' : 'true');
+    $('btn-play').textContent = audio.paused ? 'PLAY' : 'PAUSE';
+    const bars = $('bars');
+    if (state.rams) {
+      bars.innerHTML = ['FL', 'FR', 'RL', 'RR'].map((k) => {
+        const t = Math.max(0, Math.min(1, (state.rams[k] + 0.2) / 0.62));
+        return `<i data-k="${k}"><b style="height:${Math.round(t * 100)}%"></b></i>`;
+      }).join('');
+    }
+    const playing = state.mode === 'cruise' || state.mode === 'contest';
+    const touchUi = /iPhone|iPad|Android/i.test(navigator.userAgent) || window.matchMedia('(pointer: coarse)').matches;
+    $('title').hidden = playing;
+    $('hud').hidden = state.mode === 'boot' || state.mode === 'title' || state.mode === 'credits';
+    $('touch').hidden = !(playing && touchUi);
+    document.body.classList.toggle('playing', state.mode === 'cruise' || state.mode === 'contest');
+    if (state.mode === 'contest' && state.timer <= 0 && !state.resultShown) {
+      state.resultShown = true;
+      $('result').hidden = false;
+      $('result-num').textContent = `${Math.round(roundBest)} IN`;
+    }
+    if (state.mode !== 'contest') $('result').hidden = true;
+  }
+
+  function format(s) {
+    const n = Math.max(0, Math.ceil(s));
+    return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+  }
+
+  function sample() {
+    const left = keys.has('a') || keys.has('arrowleft');
+    const right = keys.has('d') || keys.has('arrowright');
+    input.throttle = (keys.has('w') || keys.has('arrowup') || touch.gas) ? 1 : 0;
+    input.brake = (keys.has('shift') || touch.brake) ? 1 : 0;
+    input.reverse = keys.has('s') || keys.has('arrowdown');
+    const keySteer = (right ? 1 : 0) - (left ? 1 : 0);
+    input.steer = Math.max(-1, Math.min(1, keySteer + touch.steer));
+    input.dumpAll = keys.has('b') || touch.dumpAll;
+    const pump = input.pump;
+    for (const k of Object.keys(pump)) pump[k] = false;
+    if (keys.has('i')) pump.F = true;
+    if (keys.has('k')) pump.B = true;
+    if (keys.has('j')) pump.L = true;
+    if (keys.has('l')) pump.R = true;
+    if (keys.has('q')) pump.FL = true;
+    if (keys.has('e')) pump.FR = true;
+    if (keys.has('z')) pump.RL = true;
+    if (keys.has('x')) pump.RR = true;
+    for (const [k, v] of Object.entries(touch.pump)) if (v) pump[k] = true;
+    return input;
+  }
+
+  // iOS only unlocks audio when play() runs inside the gesture, with no await before it.
+  function startRadio() {
+    // Set the mount and call play() in this same turn. WebKit crashes if the
+    // live Icecast URL is on the element before a gesture, and iOS ignores
+    // play() that waits on a promise.
+    if (!audio.getAttribute('src')) audio.src = STREAM;
+    audio.volume = volume;
+    const pending = audio.play();
+    if (pending && pending.catch) pending.catch(() => {});
+  }
+  function toggleRadio() {
+    if (audio.paused) startRadio();
+    else audio.pause();
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT') return;
+    keys.add(e.key.toLowerCase());
+    if (e.code === 'Space') { input.hop = true; e.preventDefault(); }
+    if (e.key.toLowerCase() === 'g') input.three = true;
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+
+  function bindHold(el, onDown, onUp) {
+    const down = (e) => { e.preventDefault(); e.stopPropagation(); onDown(); };
+    const up = (e) => { e.preventDefault(); onUp(); };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+  }
+
+  document.querySelectorAll('[data-pump]').forEach((el) => {
+    const k = el.dataset.pump;
+    bindHold(el, () => { touch.pump[k] = true; }, () => { touch.pump[k] = false; });
+  });
+  bindHold($('gas'), () => { touch.gas = true; }, () => { touch.gas = false; });
+  bindHold($('brake'), () => { touch.brake = true; }, () => { touch.brake = false; });
+  bindHold($('dump'), () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
+  $('hop').addEventListener('pointerdown', (e) => { e.preventDefault(); input.hop = true; startRadio(); });
+  $('three').addEventListener('pointerdown', (e) => { e.preventDefault(); input.three = true; });
+
+  const steer = $('steer');
+  let steerId = null;
+  let steerX = 0;
+  steer.addEventListener('pointerdown', (e) => {
+    steer.setPointerCapture(e.pointerId);
+    steerId = e.pointerId;
+    steerX = e.clientX;
+  });
+  steer.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== steerId) return;
+    touch.steer = Math.max(-1, Math.min(1, (e.clientX - steerX) / 70));
+  });
+  const steerEnd = () => { steerId = null; touch.steer = 0; };
+  steer.addEventListener('pointerup', steerEnd);
+  steer.addEventListener('pointercancel', steerEnd);
+
+  $('vol').addEventListener('input', (e) => {
+    volume = Number(e.target.value);
+    audio.volume = volume;
+  });
+  $('btn-play').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleRadio(); });
+
+  async function pollNowPlaying() {
+    try {
+      const res = await fetch(STATUS, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const sources = [].concat(data.icestats?.source || []);
+      const live = sources.find((s) => (s.server_name || '').includes('Lowride') && s.title) || sources.find((s) => s.title);
+      if (live && live.title) $('np').dataset.title = live.title;
+    } catch (e) { /* station status is optional */ }
+  }
+  pollNowPlaying();
+  setInterval(pollNowPlaying, 20000);
+
+  function goFullscreen() {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) {
+      const p = req.call(el);
+      if (p && p.catch) p.catch(() => {});
+    }
+    try {
+      if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+    } catch (e) { /* iOS ignores orientation.lock outside a home-screen app */ }
+  }
+  $('fs').addEventListener('pointerdown', (e) => { e.preventDefault(); goFullscreen(); });
+
+  return {
+    input, audio, sample, startRadio, paint, remember,
+    get best() { return best; },
+    resetRound() { roundBest = 0; },
+    npTitle() { return $('np').dataset.title || ''; },
+  };
+}

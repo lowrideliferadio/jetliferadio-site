@@ -1,0 +1,21 @@
+{
+  "name": "lowride-life",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "prepare-model": "node tools/prepare-model.mjs"
+  },
+  "dependencies": {
+    "cannon-es": "^0.20.0",
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.1.3",
+    "@gltf-transform/extensions": "^4.1.3",
+    "@gltf-transform/functions": "^4.1.3",
+    "esbuild": "^0.24.2",
+    "meshoptimizer": "^0.21.0",
+    "sharp": "^0.33.5"
+  }
+}
