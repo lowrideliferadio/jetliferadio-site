@@ -72,7 +72,13 @@ const state = {
 
 let renderer, scene, camera, composer, car, physics, sun, hemi, skyMat, world, contactBlob, gradePass;
 let sunsetEnv, nightEnv;
-let lookX = 0, lookY = 0, lookVX = 0, lookVY = 0;
+// Orbit camera. yaw/pitch are offsets from the default chase spot (behind the car);
+// zoom multiplies the chase distance. *T are targets, the rest is the damped value.
+const orbit = {
+  yaw: 0, pitch: 0, zoom: 1, yawT: 0, pitchT: 0, zoomT: 1,
+  held: 0, idle: 99, // pointers down on empty screen, seconds since the last touch
+};
+const ORBIT = { pitchMin: -0.23, pitchMax: 0.97, zoomMin: 0.42, zoomMax: 2.3 };
 let camMode = 'chase';
 const camPos = new THREE.Vector3(8, 3, 12);
 const lookAt = new THREE.Vector3();
@@ -370,26 +376,77 @@ function bindMenus() {
     state.resultShown = false;
   });
 
-  let dragging = false;
-  let lx = 0, ly = 0;
-  canvas.addEventListener('pointerdown', (e) => {
-    if (e.target !== canvas) return;
-    dragging = true;
-    lx = e.clientX; ly = e.clientY;
+  document.getElementById('btn-recenter').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    orbit.yawT = 0; orbit.pitchT = 0; orbit.zoomT = 1;
+    camMode = 'chase';
   });
-  window.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    lookVX += (e.clientX - lx) * 0.005;
-    lookVY += (e.clientY - ly) * 0.003;
-    lx = e.clientX; ly = e.clientY;
-  });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  bindOrbit(canvas);
   window.addEventListener('keydown', (e) => {
     if (state.mode !== 'cruise' && state.mode !== 'contest') return;
     if (e.key.toLowerCase() === 'c') camMode = camMode === 'chase' ? 'hood' : camMode === 'hood' ? 'bumper' : 'chase';
     if (e.key.toLowerCase() === 'n') { state.night = !state.night; applyNight(); }
     if (e.key.toLowerCase() === 'r') car.reset(-8, 17, Math.PI / 2);
   });
+}
+
+function bindOrbit(canvas) {
+  const ptrs = new Map();
+  let pinch = 0, moved = 0;
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.target !== canvas || state.mode === 'boot') return;
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    orbit.held = ptrs.size;
+    orbit.idle = 0;
+    if (ptrs.size === 1) moved = 0;
+    if (ptrs.size === 2) pinch = dist();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = ptrs.get(e.pointerId);
+    if (!p) return;
+    e.preventDefault();
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    orbit.idle = 0;
+    if (ptrs.size >= 2) {
+      const d = dist();
+      if (pinch > 0 && d > 0) orbit.zoomT = Math.max(ORBIT.zoomMin, Math.min(ORBIT.zoomMax, orbit.zoomT * (pinch / d)));
+      pinch = d;
+      return;
+    }
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (moved < 4 && state.mode !== 'title') return; // ignore taps
+    if (state.mode === 'title') return;
+    if (camMode !== 'chase') camMode = 'chase'; // dragging always means "let me look around"
+    // Drag right: the car swings right, so the camera moves left around it.
+    orbit.yawT = wrap(orbit.yawT - dx * 0.009);
+    orbit.pitchT = Math.max(ORBIT.pitchMin, Math.min(ORBIT.pitchMax, orbit.pitchT + dy * 0.006));
+  });
+  const up = (e) => {
+    if (!ptrs.delete(e.pointerId)) return;
+    orbit.held = ptrs.size;
+    orbit.idle = 0;
+    pinch = ptrs.size === 2 ? dist() : 0;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
+  };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('lostpointercapture', up);
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    orbit.zoomT = Math.max(ORBIT.zoomMin, Math.min(ORBIT.zoomMax, orbit.zoomT * Math.exp(e.deltaY * 0.0012)));
+    orbit.idle = 0;
+  }, { passive: false });
+  // iOS Safari: stop pinch from zooming the page and drags from rubber-banding it.
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault());
+  canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 }
 
 function setQuality(name) {
@@ -422,16 +479,20 @@ function updateCamera(dt) {
     camera.updateProjectionMatrix();
     return;
   }
-  lookX += lookVX;
-  lookY += lookVY;
-  lookVX = 0; lookVY = 0;
-  lookX = Math.max(-1.2, Math.min(1.2, lookX));
-  lookY = Math.max(-0.25, Math.min(0.55, lookY));
-  if (camMode !== 'chase') { lookX *= 0.9; lookY *= 0.9; }
-  else {
-    lookX *= Math.exp(-dt * 1.4);
-    lookY *= Math.exp(-dt * 1.4);
+  // Damped orbit. While driving it eases back behind the car after the finger lifts;
+  // parked or hopping it stays exactly where it was left.
+  orbit.idle += dt;
+  const driving = Math.abs(car.speed) > 2;
+  if (!orbit.held && driving && orbit.idle > 1.0) {
+    const back = Math.exp(-dt * 2.2);
+    orbit.yawT *= back; orbit.pitchT *= back;
+    if (Math.abs(orbit.yawT) < 0.002) orbit.yawT = 0;
+    if (Math.abs(orbit.pitchT) < 0.002) orbit.pitchT = 0;
   }
+  const od = 1 - Math.exp(-dt * 12);
+  orbit.yaw += Math.atan2(Math.sin(orbit.yawT - orbit.yaw), Math.cos(orbit.yawT - orbit.yaw)) * od;
+  orbit.pitch += (orbit.pitchT - orbit.pitch) * od;
+  orbit.zoom += (orbit.zoomT - orbit.zoom) * od;
 
   if (camMode === 'hood' || camMode === 'bumper') {
     const p = camMode === 'hood' ? new THREE.Vector3(0, 1.12, 0.85) : new THREE.Vector3(0, 0.48, 2.25);
@@ -448,15 +509,20 @@ function updateCamera(dt) {
   const speed = Math.abs(car.speed);
   const back = forward.clone().multiplyScalar(-1);
   const side = new THREE.Vector3().crossVectors(up, back).normalize();
+  const el = Math.max(0.04, Math.min(1.3, 0.279 + orbit.pitch));
+  const dist = (8.53 + speed * 0.08) * orbit.zoom;
+  const flat = Math.cos(el) * dist;
   desired.copy(root.position)
-    .addScaledVector(back, 8.2 + speed * 0.08)
-    .addScaledVector(up, 2.35)
-    .addScaledVector(side, lookX * 2.4);
-  desired.y += lookY * 1.4;
-  const k = 1 - Math.exp(-dt * 3.4);
+    .addScaledVector(back, Math.cos(orbit.yaw) * flat)
+    .addScaledVector(side, Math.sin(orbit.yaw) * flat);
+  desired.y = Math.max(root.position.y + Math.sin(el) * dist, 0.4);
+  const manual = orbit.held || Math.abs(orbit.yaw - orbit.yawT) + Math.abs(orbit.pitch - orbit.pitchT) + Math.abs(orbit.zoom - orbit.zoomT) > 0.004;
+  const k = 1 - Math.exp(-dt * (manual ? 14 : 3.4));
   camPos.lerp(desired, k);
-  const focus = root.position.clone().addScaledVector(forward, 1.4).addScaledVector(up, 0.7);
-  lookAt.lerp(focus, 1 - Math.exp(-dt * 6));
+  // Look just ahead of the nose when behind the car, at the car's middle when orbiting around it.
+  const ahead = 1.4 * Math.max(0, Math.cos(orbit.yaw));
+  const focus = root.position.clone().addScaledVector(forward, ahead).addScaledVector(up, 0.7);
+  lookAt.lerp(focus, 1 - Math.exp(-dt * (manual ? 14 : 6)));
   camera.position.copy(camPos);
   camera.lookAt(lookAt);
   if (Math.abs(camera.fov - 52) > 0.1) {
@@ -541,6 +607,7 @@ function frame(now) {
     roll: car ? car.root.rotation.z : 0,
     rams: state.rams,
     wheelLift: car ? { ...car.wheelLift } : null,
+    cam: { yaw: +orbit.yaw.toFixed(3), pitch: +orbit.pitch.toFixed(3), zoom: +orbit.zoom.toFixed(3), yawT: +orbit.yawT.toFixed(3), mode: camMode },
     hopInches: car ? car.hopInches : 0,
     grounded: car ? car.groundedCount : 0,
     fwd: car ? car.debugFwd : null,
