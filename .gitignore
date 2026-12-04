@@ -5,3 +5,6 @@ Thumbs.db
 # Python
 __pycache__/
 *.pyc
+
+# Raw OpenStreetMap extracts (big; re-fetch with game/tools/osm/*.overpass)
+game/tools/osm/*.json
