@@ -131,6 +131,44 @@ export function createUI() {
     const k = el.dataset.pump;
     bindHold(el, () => { touch.pump[k] = true; }, () => { touch.pump[k] = false; });
   });
+  // Switch boxes: classic buttons, blue billet, ball-tip. One saved choice, same hydraulic inputs.
+  const STYLES = ['classic', 'billet', 'ball'];
+  let style = 'classic';
+  try { style = localStorage.getItem('lowride-switch') || 'classic'; } catch (err) { /* private mode */ }
+  if (!STYLES.includes(style)) style = 'classic';
+  const setStyle = (name) => {
+    style = name;
+    document.body.dataset.sw = name;
+    try { localStorage.setItem('lowride-switch', name); } catch (err) { /* ignore */ }
+  };
+  setStyle(style);
+  const togs = {};
+  document.querySelectorAll('[data-pump2]').forEach((el) => {
+    const k = el.dataset.pump2;
+    togs[k] = el;
+    const on = () => { touch.pump[k] = true; el.classList.add('on'); };
+    const off = () => { touch.pump[k] = false; el.classList.remove('on'); };
+    bindHold(el, on, off);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+  const TOGKEYS = { F: 'i', B: 'k', L: 'j', R: 'l' };
+  window.setInterval(() => {
+    for (const [k, key] of Object.entries(TOGKEYS)) {
+      const el = togs[k];
+      if (el) el.classList.toggle('on', keys.has(key) || !!touch.pump[k]);
+    }
+  }, 50);
+  document.querySelectorAll('[data-act]').forEach((el) => {
+    const act = el.dataset.act;
+    if (act === 'dump') bindHold(el, () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
+    else el.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (act === 'hop') { input.hop = true; startRadio(); }
+      else if (act === 'three') input.three = true;
+      else if (act === 'style') setStyle(STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]);
+    });
+  });
+  window.__setSwitchStyle = setStyle;
   bindHold($('gas'), () => { touch.gas = true; }, () => { touch.gas = false; });
   bindHold($('brake'), () => { touch.brake = true; }, () => { touch.brake = false; });
   bindHold($('dump'), () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });

@@ -88,6 +88,65 @@ h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4e
 #gas { background: rgba(226,59,59,0.35); border-color: rgba(226,59,59,0.8); }
 #switch { left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 58px); gap: 6px; }
 #switch .wide { grid-column: span 1; }
+
+/* ---- hydraulic switch boxes (classic buttons, blue billet, black ball-tip) ---- */
+body[data-sw="classic"] #switchbox, body:not([data-sw]) #switchbox { display: none; }
+body[data-sw="billet"] #switch, body[data-sw="ball"] #switch { display: none; }
+#switchbox { pointer-events: auto; position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#switchbox .plate { position: relative; width: min(330px, 44vw); height: 66px; border-radius: 9px; margin-top: 62px; }
+#switchbox .plate::before { content: ""; position: absolute; inset: 0; border-radius: 9px; pointer-events: none; }
+#switchbox .screw { position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fff, #b8bec8 45%, #5b616c 100%); box-shadow: 0 1px 1px rgba(0,0,0,.6); }
+#switchbox .screw::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%; height: 1.5px; background: #3a3f48; transform: rotate(35deg); }
+#switchbox .screw.l { left: 9px; } #switchbox .screw.r { right: 9px; }
+#switchbox .tog { position: absolute; bottom: 0; width: 44px; height: 112px; margin-left: -22px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; outline: none; }
+#switchbox .tog .nut { position: absolute; left: 50%; bottom: 17px; width: 40px; height: 18px; margin-left: -20px; pointer-events: none;
+  background: linear-gradient(180deg, #fafbfd 0%, #aab1bc 30%, #eef1f5 48%, #7d8591 70%, #d4d9e0 100%);
+  clip-path: polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%); filter: drop-shadow(0 2px 1px rgba(0,0,0,.55)); }
+#switchbox .tog .washer { position: absolute; left: 50%; bottom: 13px; width: 44px; height: 8px; margin-left: -22px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 30%, #fff 0%, #aab1bc 55%, #596070 100%); box-shadow: 0 2px 3px rgba(0,0,0,.6); }
+#switchbox .tog .lever { position: absolute; left: 50%; bottom: 30px; width: 24px; height: 70px; margin-left: -12px; transform-origin: 50% 100%; pointer-events: none;
+  transform: perspective(160px) rotateX(-52deg) scaleY(.86); transition: transform 90ms cubic-bezier(.2,.9,.3,1.2); }
+#switchbox .tog.on .lever { transform: perspective(160px) rotateX(0deg) scaleY(1.06); }
+#switchbox .lever .body, #switchbox .lever .tip, #switchbox .lever .sheen { position: absolute; left: 0; right: 0; }
+#switchbox .lever .body { bottom: 0; height: 48px; border-radius: 1px 1px 3px 3px; }
+#switchbox .lever .tip { bottom: 47px; height: 26px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+#switchbox .lever .sheen { bottom: 0; height: 72px; pointer-events: none;
+  clip-path: polygon(50% 0, 100% 36%, 100% 100%, 0 100%, 0 36%);
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.55) 30%, rgba(255,255,255,0) 44%, rgba(0,0,0,.0) 60%, rgba(0,0,0,.35) 100%); mix-blend-mode: soft-light; }
+#switchbox .lever .grooves { position: absolute; left: 0; right: 0; bottom: 28px; height: 11px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,.65) 0 1.5px, rgba(255,255,255,.35) 1.5px 3px, transparent 3px 7px, rgba(0,0,0,.65) 7px 8.5px, rgba(255,255,255,.35) 8.5px 10px, transparent 10px); }
+#switchbox .lever .hole { position: absolute; left: 50%; bottom: 12px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 50% 60%, #000 0 45%, rgba(255,255,255,.35) 60%, transparent 70%); }
+#switchbox .tog .lbl { position: absolute; left: 0; right: 0; bottom: -17px; text-align: center; font-size: 8.5px; letter-spacing: .16em; pointer-events: none; }
+#switchbox .tog .glow { position: absolute; left: 50%; bottom: 8px; width: 44px; height: 14px; margin-left: -22px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity 90ms; }
+#switchbox .tog.on .glow { opacity: 1; }
+#switchbox .row { display: flex; gap: 6px; margin-top: 18px; }
+#switchbox .row button { background: rgba(7,6,10,0.5); border: 1px solid rgba(244,239,230,0.28); color: #f4efe6; letter-spacing: .12em; font-size: 10px; min-width: 62px; min-height: 34px; padding: 0 8px; }
+
+/* blue billet on mirror chrome */
+body[data-sw="billet"] #switchbox .plate {
+  background:
+    linear-gradient(115deg, rgba(255,255,255,0) 0 18%, rgba(255,255,255,.65) 24%, rgba(255,255,255,0) 32% 62%, rgba(255,255,255,.4) 68%, rgba(255,255,255,0) 76%),
+    linear-gradient(180deg, #ffffff 0%, #d6dbe2 6%, #7d8592 20%, #3f4550 34%, #aab2bf 48%, #f3f6fa 56%, #9aa2af 72%, #5b626e 88%, #c9ced6 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.9), inset 0 0 0 3px #7a818c, inset 0 -3px 5px rgba(0,0,0,.4), 0 8px 14px rgba(0,0,0,.65), 0 1px 0 #fff; }
+body[data-sw="billet"] #switchbox .lever .body { background: linear-gradient(90deg, #04134f 0%, #0d3cc4 16%, #4f8dff 32%, #cfe0ff 40%, #2b69f0 52%, #0f3bc2 74%, #071a73 100%); }
+body[data-sw="billet"] #switchbox .lever .tip { background: linear-gradient(90deg, #04134f 0%, #1448d6 24%, #8db4ff 46%, #2b69f0 62%, #0a2a9c 100%); }
+body[data-sw="billet"] #switchbox .lever .hole { background: radial-gradient(circle at 50% 60%, #000 0 45%, rgba(190,215,255,.6) 62%, transparent 72%); }
+body[data-sw="billet"] #switchbox .tog .lbl { color: #2a303a; text-shadow: 0 1px 0 rgba(255,255,255,.8); }
+body[data-sw="billet"] #switchbox .tog .glow { background: radial-gradient(ellipse, rgba(80,140,255,.9), rgba(80,140,255,0) 70%); }
+
+/* black plate, chrome ball-tip toggles */
+body[data-sw="ball"] #switchbox .plate {
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, rgba(0,0,0,.05) 1px 3px), linear-gradient(180deg, #2b2d33 0%, #0e0f12 18%, #060607 60%, #17181c 100%);
+  box-shadow: inset 0 0 0 1px #5b5e66, inset 0 0 0 3px #0a0a0c, inset 0 1px 0 3px rgba(255,255,255,.07), 0 8px 14px rgba(0,0,0,.65); }
+body[data-sw="ball"] #switchbox .lever .body { width: 10px; left: 7px; right: auto; height: 62px; background: linear-gradient(90deg, #4b515b 0%, #cfd5de 28%, #ffffff 40%, #8f97a3 58%, #3c424c 100%); }
+body[data-sw="ball"] #switchbox .lever .tip { clip-path: circle(50% at 50% 50%); width: 22px; height: 22px; left: 1px; right: auto; bottom: 50px;
+  background: radial-gradient(circle at 34% 28%, #fff 0 12%, #dfe4ea 22%, #7e8692 55%, #2a2e36 100%); }
+body[data-sw="ball"] #switchbox .lever .sheen, body[data-sw="ball"] #switchbox .lever .grooves, body[data-sw="ball"] #switchbox .lever .hole { display: none; }
+body[data-sw="ball"] #switchbox .tog .nut { background: linear-gradient(180deg, #ff6b6b 0%, #b3141f 40%, #ff5a5a 52%, #5e0a12 100%); }
+body[data-sw="ball"] #switchbox .tog .lbl { color: #cfd3da; }
+body[data-sw="ball"] #switchbox .tog .glow { background: radial-gradient(ellipse, rgba(255,70,70,.85), rgba(255,70,70,0) 70%); }
 #hop { background: rgba(231,194,122,0.2); border-color: #e7c27a; color: #e7c27a; }
 
 #credits, #result { z-index: 24; background: rgba(7,6,10,0.88); display: flex; align-items: center; justify-content: center; padding: 24px; }
@@ -176,6 +235,21 @@ h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4e
     <button id="gas" type="button">GAS</button>
     <button id="brake" type="button">BRAKE</button>
   </div>
+  <div id="switchbox" aria-label="Hydraulics switch box">
+    <div class="plate">
+      <i class="screw l"></i><i class="screw r"></i>
+      <button type="button" class="tog" data-pump2="F" style="left:16%" aria-label="Front"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">FRONT</span></button>
+      <button type="button" class="tog" data-pump2="B" style="left:38.7%" aria-label="Back"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">BACK</span></button>
+      <button type="button" class="tog" data-pump2="L" style="left:61.4%" aria-label="Left"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">LEFT</span></button>
+      <button type="button" class="tog" data-pump2="R" style="left:84%" aria-label="Right"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">RIGHT</span></button>
+    </div>
+    <div class="row">
+      <button type="button" data-act="hop">HOP</button>
+      <button type="button" data-act="three">3 WHEEL</button>
+      <button type="button" data-act="dump">LAY</button>
+      <button type="button" data-act="style">STYLE</button>
+    </div>
+  </div>
   <div id="switch" aria-label="Hydraulics">
     <button type="button" data-pump="FL">FL</button>
     <button type="button" data-pump="F">FRONT</button>
@@ -188,6 +262,7 @@ h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4e
     <button type="button" data-pump="RR">RR</button>
     <button type="button" id="three">3 WHEEL</button>
     <button type="button" id="dump">LAY</button>
+    <button type="button" data-act="style">STYLE</button>
   </div>
 </div>
 
