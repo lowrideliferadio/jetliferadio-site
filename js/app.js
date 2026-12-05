@@ -776,20 +776,66 @@
     }
     return { list, current, next, clock };
   }
-  function renderSchedule(d) { const days = {mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'};
-    const {list, current, next} = pickShow(d), el = $('#shows'); el.className = 'shows';
-    el.innerHTML = list.length ? list.map(s => {
-      const on = current && current.id === s.id, up = !on && next && next.id === s.id;
-      return `<li class="show${on ? ' now' : ''}${up ? ' next' : ''}" style="--c:${esc(s.color || '#C9A24A')}"><b>${esc(s.name)}</b><span>${String(s.days).split(',').length === 7 ? 'Daily' : String(s.days).split(',').map(x => days[x] || x).join(' · ')} · ${hhmm(s.start_min)}–${hhmm(s.end_min)} CT</span><small>${esc(s.host || 'Auto DJ')}</small>${s.description ? `<em class="show-desc">${esc(s.description)}</em>` : ''}</li>`;
-    }).join('') : '<li>Schedule coming soon.</li>';
-    let tz = document.getElementById('schedTz');
-    if (!tz) { tz = document.createElement('p'); tz.id = 'schedTz'; tz.className = 'muted sched-tz'; el.after(tz); }
-    tz.textContent = 'Times in Central Time, Monday through Friday.';
-    tz.hidden = !list.length;
+  let schedSel = 0, schedTouched = false, schedData = null;
+  function bindSchedLcd() {
+    const root = $('#schedLcd');
+    if (!root || root.dataset.bound) return;
+    root.dataset.bound = '1';
+    root.tabIndex = 0;
+    root.addEventListener('click', e => {
+      const b = e.target.closest('[data-sched]');
+      if (!b || !schedData) return;
+      const {list} = pickShow(schedData);
+      if (!list.length) return;
+      const a = b.dataset.sched;
+      if (a === 'prev') schedSel = (schedSel + list.length - 1) % list.length;
+      else if (a === 'next') schedSel = (schedSel + 1) % list.length;
+      else { const i = +a; if (i < 0 || i >= list.length) return; schedSel = i; }
+      schedTouched = true;
+      renderSchedule(schedData);
+    });
+    root.addEventListener('keydown', e => {
+      if (!schedData) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      const {list} = pickShow(schedData);
+      if (!list.length) return;
+      e.preventDefault();
+      schedSel = (schedSel + list.length + ((e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 1)) % list.length;
+      schedTouched = true;
+      renderSchedule(schedData);
+    });
+  }
+  function dayBits(s) {
+    const days = {mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'};
+    const raw = String(s.days || '').split(',').map(x => x.trim()).filter(Boolean);
+    return raw.length === 7 ? 'Daily' : raw.map(x => days[x] || x).join(' · ');
+  }
+  function renderSchedule(d) {
+    schedData = d;
+    bindSchedLcd();
+    const {list, current, next} = pickShow(d), el = $('#shows');
+    if (!el) return;
+    el.className = 'sched-lcd-screen';
+    const oldTz = document.getElementById('schedTz');
+    if (oldTz) oldTz.remove();
+    if (!list.length) {
+      el.innerHTML = '<p class="sched-lcd-empty">SCHEDULE COMING SOON</p><p class="sched-lcd-foot">TIMES IN CENTRAL TIME</p>';
+      return;
+    }
+    let i = schedTouched ? Math.max(0, Math.min(schedSel, list.length - 1)) : list.findIndex(s => current && current.id === s.id);
+    if (i < 0) i = list.findIndex(s => next && next.id === s.id);
+    if (i < 0) i = 0;
+    schedSel = i;
+    const s = list[i];
+    const on = current && current.id === s.id, up = !on && next && next.id === s.id;
+    const status = on ? 'ON AIR' : (up ? 'UP NEXT' : 'SCHEDULED');
+    const n = String(i + 1).padStart(3, '0');
+    const desc = s.description ? esc(s.description) : '—';
+    el.innerHTML = `<div class="sched-lcd-hd"><button type="button" data-sched="prev" aria-label="Previous show">◀</button><div class="sched-lcd-title"><b>${n}: ${esc(s.name)}</b><em>${status}</em></div><button type="button" data-sched="next" aria-label="Next show">▶</button></div><div class="sched-lcd-body"><ul class="sched-lcd-list">${list.map((x, k) => `<li><button type="button" data-sched="${k}" class="${k === i ? 'on' : ''}" aria-current="${k === i ? 'true' : 'false'}"><i class="chk" aria-hidden="true"></i><span class="nm">${esc(x.name)}</span></button></li>`).join('')}</ul><dl class="sched-lcd-fields"><div class="sched-lcd-field"><dt>DAYS</dt><dd>${esc(dayBits(s))}</dd></div><div class="sched-lcd-field"><dt>TIME CT</dt><dd>${hhmm(s.start_min)}–${hhmm(s.end_min)}</dd></div><div class="sched-lcd-field"><dt>HOST</dt><dd>${esc(s.host || 'Auto DJ')}</dd></div><div class="sched-lcd-field"><dt>STATUS</dt><dd>${status}</dd></div><div class="sched-lcd-field sched-lcd-desc"><dt>DESCRIPTION</dt><dd>${desc}</dd></div></dl></div><p class="sched-lcd-foot">TIMES IN CENTRAL TIME, MONDAY THROUGH FRIDAY.</p>`;
   }
   function scheduleFallback() { return fetch('assets/schedule/latest.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject('no fallback')); }
   function loadShows() {   // station API schedule (names from the control room), committed JSON as the fallback
-    const fail = () => { $('#shows').innerHTML = '<li>Schedule coming soon.</li>'; };
+    const fail = () => { renderSchedule({shows: []}); };
     if (PRE) return scheduleFallback().then(renderSchedule).catch(() => get('/api/schedule').then(renderSchedule).catch(fail));
     get('/api/schedule').then(renderSchedule).catch(() => scheduleFallback().then(renderSchedule).catch(fail));
   }
