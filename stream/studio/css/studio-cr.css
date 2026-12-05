@@ -331,7 +331,7 @@ code{display:block;word-break:break-all;font:700 15px ui-monospace,monospace;bac
 
 /* settings: editor + live preview side by side; save bar is a column footer, never overlaps the form */
 .studio-cr .sttabs{flex-wrap:wrap;flex:none}.studio-cr .sttabs .seg{flex:1 0 22%}
-.studio-cr .savebar{position:static;flex:none;z-index:3;display:flex;gap:8px;align-items:center;margin:8px 0 0;padding:8px;border-radius:9px;border:0;
+.studio-cr .savebar{flex-wrap:wrap;position:static;flex:none;z-index:3;display:flex;gap:8px;align-items:center;margin:8px 0 0;padding:8px;border-radius:9px;border:0;
   background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.35)),#14161a;box-shadow:0 0 0 1px #000,inset 0 1px 0 rgba(255,255,255,.14)}
 .studio-cr .savebar .key{flex:1 1 auto}
 .studio-cr .savebar select#hist{flex:0 1 140px;width:auto;min-width:110px;max-width:180px;color:#e8ecf3;background-color:#0b0d10;color-scheme:dark}
@@ -436,3 +436,7 @@ code{display:block;word-break:break-all;font:700 15px ui-monospace,monospace;bac
 .studio-cr .kill.arm .cover,.studio-cr .kill:hover .cover,.studio-cr .kill:focus-visible .cover{transform:translateY(-62%) scaleY(.22)}
 .studio-cr .kill-row .kill{margin-bottom:18px}
 .studio-cr [data-view=set2] .settings > [data-st-view]{padding-bottom:8px}
+
+.studio-cr .savestat{flex:0 0 100%;order:-1;font:700 12px/1.2 var(--font-body,inherit);letter-spacing:.04em;padding:6px 10px;border-radius:8px;align-self:center;color:#9aa3b5}
+.studio-cr .savestat:empty{display:none}.studio-cr .savestat.ok{color:#7dffa6}.studio-cr .savestat.warn{color:#ffd37a}.studio-cr .savestat.bad{color:#ff9aa8}.studio-cr .savestat.work{color:#8fc3ff}
+.studio-cr #save:disabled{opacity:.6;cursor:progress}

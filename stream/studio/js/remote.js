@@ -606,7 +606,45 @@
   $('#tickAdd') && ($('#tickAdd').onclick = () => { if (!S.draft) return; ensureTicker(S.draft); S.draft.ticker.items.push(''); renderTickItems(); changed(); });
   $('#tickItems') && ($('#tickItems').onclick = e => { const b = e.target.closest('[data-tdel]'); if (!b || !S.draft || !S.draft.ticker) return; S.draft.ticker.items.splice(+b.dataset.tdel, 1); if (!S.draft.ticker.items.length) S.draft.ticker.items = ['JET LIFE RADIO']; renderTickItems(); renderTickPreview(); changed(); });
   $('#tickReset') && ($('#tickReset').onclick = () => { if (!S.draft) return; S.draft.ticker = JSON.parse(JSON.stringify(TICKER_DEF)); fillForm(); changed(); toast('Ticker reset to JET LIFE RADIO + now playing — SAVE to keep it'); });
-  $('#save').onclick = async () => { try { S.draft.socials = S.draft.socials.filter(s => s.label); ensureTicker(S.draft); if (S.draft.ticker && Array.isArray(S.draft.ticker.items)) S.draft.ticker.items = S.draft.ticker.items.map(s => String(s || '').trim()).filter(Boolean); const extras = {fonts: deep(S.draft.fonts), labels: deep(S.draft.labels), borders: deep(S.draft.borders), chrome: {ink:S.draft.theme.ink,mute:S.draft.theme.mute,link:S.draft.theme.link,foot:S.draft.theme.foot,line:S.draft.theme.line,line_op:S.draft.theme.line_op}, ticker: deep(S.draft.ticker)}; const saved = await api('/api/site', {method: 'PUT', json: S.draft}); $('#save').classList.remove('dirty'); const keepFonts = !saved.fonts; const keepTicker = !saved.ticker; writeTickLocal(extras.ticker); if (keepFonts || keepTicker) { if (keepFonts) { ensureEditor(S.draft, S.defaults); S.draft.fonts = extras.fonts; S.draft.labels = extras.labels; S.draft.borders = extras.borders; Object.assign(S.draft.theme, extras.chrome); } S.draft.ticker = extras.ticker; fillForm(); pushPreview(); const bits = []; if (keepFonts) bits.push('Fonts, wording and borders show in preview — publishing those needs a one-time studio engine refresh.'); if (keepTicker) bits.push('Ticker is saved on this device. Publishing it to every visitor needs etb-api to keep a ticker object on GET/PUT /api/site and GET /api/public/site.'); toast(bits.join(' ') + ' Tell me when to update the studio engine.'); } else { toast(window.DW_LR.demo ? 'DEMO: saved in this browser only, nothing was published' : 'Published — the homepage updates instantly'); loadSettings(); } } catch (e) { toast(e.message, true); } };
+  // ---- SAVE & PUBLISH: every outcome is spelled out on screen, nothing fails silently ----
+  function saveStat(t, cls) { const e = $('#saveStat'); if (!e) return; e.textContent = t || ''; e.className = 'savestat' + (cls ? ' ' + cls : ''); }
+  function say(t, bad, ms) { toast(t, bad); const e = $('#toast'); if (e) { clearTimeout(e._t); e._t = setTimeout(() => e.className = 'toast', ms || Math.min(15000, 3200 + t.length * 60)); } }
+  async function publishedCopy() { try { const r = await fetch(API_PUBLIC('/api/public/site') + '?_=' + Date.now(), {cache: 'no-store', credentials: 'omit'}); return r.ok ? await r.json() : null; } catch (_) { return null; } }
+  function API_PUBLIC(path) { return (window.DW_STATION && DW_STATION.API_BASE ? DW_STATION.API_BASE.replace(/\/api$/, '') : '') + path; }
+  $('#save').onclick = async () => {
+    const btn = $('#save'); if (btn.disabled || !S.draft) return;
+    const label = btn.textContent; btn.disabled = true; btn.textContent = 'SAVING…'; saveStat('Saving…', 'work');
+    try {
+      S.draft.socials = S.draft.socials.filter(s => s.label); ensureTicker(S.draft);
+      if (S.draft.ticker && Array.isArray(S.draft.ticker.items)) S.draft.ticker.items = S.draft.ticker.items.map(s => String(s || '').trim()).filter(Boolean);
+      const extras = {fonts: deep(S.draft.fonts), labels: deep(S.draft.labels), borders: deep(S.draft.borders), chrome: {ink: S.draft.theme.ink, mute: S.draft.theme.mute, link: S.draft.theme.link, foot: S.draft.theme.foot, line: S.draft.theme.line, line_op: S.draft.theme.line_op}, ticker: deep(S.draft.ticker)};
+      const want = {tagline: S.draft.tagline, station: S.draft.station};
+      let saved;
+      try { saved = await api('/api/site', {method: 'PUT', json: S.draft}); }
+      catch (e) {
+        if (e instanceof TypeError || /load failed|failed to fetch|networkerror/i.test(e.message || '')) throw new Error('NOT SAVED — can’t reach the stream server (stream.jetliferadio.com). Check your signal and tap SAVE again. Your edits are still here.');
+        if (e.message === 'signed out') throw new Error('NOT SAVED — you got signed out. Sign back in, then tap SAVE again. Your edits are still here.');
+        throw new Error('NOT SAVED — ' + e.message + '. Your edits are still here.');
+      }
+      btn.classList.remove('dirty'); writeTickLocal(extras.ticker);
+      const keepFonts = !saved.fonts, keepTicker = !saved.ticker;
+      if (keepFonts) { ensureEditor(S.draft, S.defaults); S.draft.fonts = extras.fonts; S.draft.labels = extras.labels; S.draft.borders = extras.borders; Object.assign(S.draft.theme, extras.chrome); }
+      if (keepTicker) S.draft.ticker = extras.ticker;
+      if (keepFonts || keepTicker) { fillForm(); pushPreview(); }
+      if (window.DW_LR && DW_LR.demo) { saveStat('Demo: saved in this browser only', 'warn'); say('DEMO: saved in this browser only, nothing was published'); return; }
+      const pub = await publishedCopy();   // read it back from what the public website actually loads
+      const live = pub && pub.tagline === want.tagline && pub.station === want.station;
+      const partial = [];
+      if (keepTicker) partial.push('the TICKER was NOT published (the server keeps it only on this device; it needs the ticker update on the stream server)');
+      if (keepFonts) partial.push('fonts, wording and borders were NOT published (server needs the studio engine update)');
+      const hhmm = new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+      if (!live) { saveStat('Saved, but not confirmed live', 'warn'); say('SAVED on the server, but I could not confirm jetliferadio.com is serving it yet. Refresh the site in a few seconds' + (partial.length ? '; also ' + partial.join('; and ') : '') + '.', true); }
+      else if (partial.length) { saveStat('Published at ' + hhmm + ' — but ' + (keepTicker ? 'ticker' : 'fonts') + ' not published', 'warn'); say('PUBLISHED, except ' + partial.join('; and ') + '.', true); }
+      else { saveStat('Published at ' + hhmm + ' — live on jetliferadio.com', 'ok'); say('Published and confirmed live on jetliferadio.com'); }
+      loadSettings();
+    } catch (e) { saveStat('NOT SAVED', 'bad'); say(e.message, true, 15000); }
+    finally { btn.disabled = false; btn.textContent = label; }
+  };
   const resetType = () => { S.draft.fonts = deep((S.defaults && S.defaults.fonts) || FONT_DEF); fillForm(); changed(); toast('Fonts reset to today’s look — SAVE to publish'); };
   const resetWords = () => { S.draft.labels = deep((S.defaults && S.defaults.labels) || LABEL_DEF); fillForm(); changed(); toast('Wording reset to today’s look — SAVE to publish'); };
   const resetChrome = () => { Object.assign(S.draft.theme, deep(CHROME_DEF)); S.draft.borders = deep((S.defaults && S.defaults.borders) || BORDER_DEF); fillForm(); changed(); toast('Text colours and borders reset to today’s look — SAVE to publish'); };

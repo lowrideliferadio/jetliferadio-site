@@ -8,7 +8,7 @@
 <meta name="referrer" content="same-origin">
 <title>Studio · Jet Life Radio (DEMO · NOT CONNECTED)</title>
 <link rel="icon" href="../assets/favicon-32.png"><link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="../css/lrl-core.css?v=20261203-fix6"><link rel="stylesheet" href="../css/dw-skin.css?v=lrl3"><link rel="stylesheet" href="css/studio-cr.css?v=20261205-cr2">
+<link rel="stylesheet" href="../css/lrl-core.css?v=20261203-fix6"><link rel="stylesheet" href="../css/dw-skin.css?v=lrl3"><link rel="stylesheet" href="css/studio-cr.css?v=20261205-save1">
 <script src="../js/theme.js" data-theme-url="../../theme.json"></script>
 </head>
 <body class="theme-et studio-cr">
@@ -472,7 +472,7 @@
               </label>
             </fieldset>
             <button class="key sm ghost" type="button" id="tickReset">RESET TO JET LIFE RADIO + NOW PLAYING</button>
-            <small class="muted" id="tickNote">SAVE keeps a copy on this device. Publishing the ticker to every visitor needs a one-time etb-api update so the site-settings API stores a ticker object.</small>
+            <small class="muted" id="tickNote">SAVE & PUBLISH sends the ticker to the stream server. If the server has not been updated to keep it yet, you will see “ticker NOT published” after saving and it only shows on this device.</small>
           </div>
 
           <div data-st-view="player" hidden>
@@ -507,7 +507,7 @@
             <button class="key sm" id="pkAdd">ADD A PASSKEY ON THIS DEVICE</button>
             <button class="key sm ghost" id="logout">SIGN OUT</button>
           </div>
-          <div class="savebar"><button class="key blue" id="save">SAVE &amp; PUBLISH</button><button class="key ghost" id="undo">UNDO</button><select id="hist"></select></div>
+          <div class="savebar"><button class="key blue" id="save">SAVE &amp; PUBLISH</button><span id="saveStat" class="savestat" role="status" aria-live="polite"></span><button class="key ghost" id="undo">UNDO</button><select id="hist"></select></div>
         </div>
         <div class="preview"><div class="pv-head">LIVE PREVIEW <small>(draft — not published until you save)</small></div><div class="pv-box"><iframe id="pv" title="Homepage preview" loading="lazy"></iframe></div></div>
       </div>
@@ -518,6 +518,6 @@
 <div id="toast" class="toast" role="status"></div>
 <script src="../config.js?v=live2"></script><script src="../lr/demo-core.js?v=lrl3"></script><script src="../lr/mock.js?v=lrl3"></script><script src="../lr/bridge.js?v=lrl4"></script>
 <script src="js/identity.js?v=std2"></script><script src="js/vfd.js?v=std2"></script><script src="../../js/ticker.js?v=20261203-ticker"></script>
-<script src="js/remote.js?v=20261205-cr2"></script>
+<script src="js/remote.js?v=20261205-save1"></script>
 </body>
 </html>
