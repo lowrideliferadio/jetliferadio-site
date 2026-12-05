@@ -18,7 +18,8 @@
 <link rel="preload" href="assets/Orbitron.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/Rajdhani-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="assets/bg/night-sky-d.webp">
-<link rel="stylesheet" href="css/site.css?v=20261205-revert">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+<link rel="stylesheet" href="css/site.css?v=20261205-lcd">
 <link rel="stylesheet" href="css/deck-selector.css?v=20261203-fix5">
 <link rel="stylesheet" href="css/decks-extra.css?v=20261205-revert">
 </head>
@@ -95,10 +96,22 @@
   </div>
 </section>
 
-<section id="schedule" class="sec"><h2><span class="tag">F2</span><span data-copy="heading_schedule">Schedule</span></h2><ul id="shows" class="shows"></ul></section>
+<section id="schedule" class="sec"><h2><span class="tag">F2</span><span data-copy="heading_schedule">Schedule</span></h2>
+  <div class="sched-lcd" id="schedLcd">
+    <div class="sched-lcd-bezel">
+      <div class="sched-lcd-well">
+        <div class="sched-lcd-glass" aria-hidden="true"></div>
+        <div class="sched-lcd-screen" id="shows" role="region" aria-label="Show schedule"></div>
+      </div>
+    </div>
+  </div>
+</section>
 <section id="recent" class="sec"><h2><span class="tag">F4</span><span data-copy="heading_recent">Recently played</span></h2><ol id="recentList" class="recent"></ol></section>
 <section id="map" class="sec"><h2><span class="tag">F5</span><span data-copy="heading_map">Listening worldwide</span></h2>
   <figure class="atlas globe-mode">
+    <i class="screw atlas-screw" style="left:12px;top:12px"></i><i class="screw atlas-screw" style="right:12px;top:12px"></i>
+    <i class="screw atlas-screw" style="left:12px;bottom:12px"></i><i class="screw atlas-screw" style="right:12px;bottom:12px"></i>
+    <div class="atlas-deck-mark" aria-hidden="true"><b>JET LIFE</b><small>ET-990G · LISTENER GLOBE</small></div>
     <figcaption class="atlas-head"><small data-copy="atlas_kicker">Jet Life Radio · Live Listener Globe</small><strong data-copy="atlas_title">The Jet Life World</strong><em data-copy="atlas_sub">Every dot is somebody flying with us right now</em></figcaption>
     <div class="globe" role="img" aria-label="Spinning 3D Earth showing where listeners are tuned in right now">
       <div class="globe-labels" aria-hidden="true"></div>
@@ -129,6 +142,6 @@
 <div id="mini" class="mini" hidden><div class="mini-art" id="miniArt" aria-hidden="true"><img class="art-show" src="assets/now-logo-116.png?v=20261129-jl1" width="44" height="44" alt="Now playing on Jet Life Radio"></div><div class="mini-t"><b id="miniTitle">Jet Life Radio</b><span id="miniArtist">Live 24/7</span></div>
   <button data-act="reconnect" class="mini-k" aria-label="Reconnect stream">↻</button><button data-act="play" class="mini-k play" aria-label="Play / pause"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 5l12 7-12 7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="js/config.js?v=20261203-ticker"></script><script src="js/streams.js?v=20261205-hls"></script><script src="js/plates.js?v=20261129-jl1"></script><script src="js/bg.js?v=20261129-jl1"></script><script src="js/vfd.js?v=20261129-jl1" defer></script><script src="js/viz.js?v=20261130-viz7-jl" defer></script><script src="js/decks.js?v=20261203-fix6" defer></script><script src="js/decks-extra.js?v=20261205-revert" defer></script><script src="js/demo.js?v=20261129-jl1" defer></script><script src="js/videodeck.js?v=20261203-viz3" defer></script><script src="js/testradio.js?v=20261129-jl1" defer></script><script src="js/globe.js?v=20261129-globe1" defer></script><script src="js/ticker.js?v=20261203-ticker" defer></script><script src="js/app.js?v=20261205-revert" defer></script><script src="js/deck-selector.js?v=20261203-fix4" defer></script><script src="js/shop.js?v=20261129-jl1" defer></script><script src="js/videos.js?v=20261203-ticker" defer></script><script src="js/touch.js?v=20261205-revert" defer></script>
+<script src="js/config.js?v=20261203-ticker"></script><script src="js/streams.js?v=20261205-hls"></script><script src="js/plates.js?v=20261129-jl1"></script><script src="js/bg.js?v=20261129-jl1"></script><script src="js/vfd.js?v=20261129-jl1" defer></script><script src="js/viz.js?v=20261130-viz7-jl" defer></script><script src="js/decks.js?v=20261203-fix6" defer></script><script src="js/decks-extra.js?v=20261205-revert" defer></script><script src="js/demo.js?v=20261129-jl1" defer></script><script src="js/videodeck.js?v=20261203-viz3" defer></script><script src="js/testradio.js?v=20261129-jl1" defer></script><script src="js/globe.js?v=20261129-globe1" defer></script><script src="js/ticker.js?v=20261203-ticker" defer></script><script src="js/app.js?v=20261205-lcd" defer></script><script src="js/deck-selector.js?v=20261203-fix4" defer></script><script src="js/shop.js?v=20261129-jl1" defer></script><script src="js/videos.js?v=20261203-ticker" defer></script><script src="js/touch.js?v=20261205-revert" defer></script>
 </body>
 </html>
