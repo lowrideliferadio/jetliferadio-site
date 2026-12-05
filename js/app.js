@@ -799,54 +799,51 @@
   renderSocials(C.socials);
 
   /* ---------------- owner settings (colours, text, decks, presets …) applied live ---------------- */
-  const HERO_DEF = 'media/jlr-deck-pic.mp4';
+  const HERO_DEF = 'media/jlr-deck-pic.mp4?v=20261204-ios';
+  const HERO_POSTER = 'media/jlr-deck-pic.jpg';
   function heroIsVideo(url, mime) {
     if (mime && /^video\//i.test(mime)) return true;
     if (mime && /^image\//i.test(mime)) return false;
     return /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(url || '');
   }
-  let heroObj = '', heroGen = 0;
-  function dropHeroObj() { if (heroObj) { URL.revokeObjectURL(heroObj); heroObj = ''; } }
-  function armHeroVideo(v) {
+  function heroSrcKey(url) { return String(url || '').split('?')[0].split('#')[0]; }
+  function armHeroVideo(v, poster) {
     if (!v) return;
-    v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
-    v.setAttribute('muted', ''); v.setAttribute('autoplay', ''); v.setAttribute('loop', '');
+    v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
+    v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
+    v.setAttribute('autoplay', ''); v.setAttribute('loop', '');
     v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.setAttribute('preload', 'auto');
-    const p = v.play(); if (p && p.catch) p.catch(() => {});
+    if (poster) v.setAttribute('poster', poster);
+    const kick = () => { v.muted = true; const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+    kick();
+    if (v.dataset.armed !== '1') {
+      v.dataset.armed = '1';
+      v.addEventListener('canplay', kick);
+      v.addEventListener('loadeddata', kick);
+      document.addEventListener('touchstart', kick, {once: true, passive: true});
+      document.addEventListener('click', kick, {once: true});
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+    }
   }
-  armHeroVideo(document.querySelector('.jlr-hero video'));
+  armHeroVideo(document.querySelector('.jlr-hero video'), HERO_POSTER);
   function applyHero(url, mime) {
     const box = $('.jlr-hero'); if (!box) return;
-    const hu = url || HERO_DEF, alt = C.station || 'Jet Life Radio', video = heroIsVideo(hu, mime);
-    const curVid = box.querySelector('video'), curImg = box.querySelector('img');
-    if (video) {
-      if (curVid && (curVid.dataset.hero === hu || (!curVid.dataset.hero && (curVid.getAttribute('src') || '') === hu))) { curVid.dataset.hero = hu; armHeroVideo(curVid); return; }
-      const gen = ++heroGen;
-      const mount = src => {
-        if (gen !== heroGen) { if (src && src !== hu && src.startsWith('blob:')) URL.revokeObjectURL(src); return; }
-        const v = document.createElement('video');
-        v.dataset.hero = hu; v.src = src; armHeroVideo(v);
-        v.setAttribute('aria-label', alt);
-        v.onerror = () => { if (src !== hu && hu !== HERO_DEF) { dropHeroObj(); v.src = hu; v.play().catch(() => {}); } else if (hu !== HERO_DEF) applyHero(HERO_DEF); };
-        box.replaceChildren(v); v.play().catch(() => {});
-      };
-      dropHeroObj();
-      // Object URL: iOS/empty MIME, MP4s with a cover still, and servers without Range still play.
-      fetch(hu).then(r => r.ok ? r.blob() : Promise.reject()).then(blob => {
-        if (gen !== heroGen) return;
-        const typed = (blob.type && /^video\//i.test(blob.type)) ? blob : new Blob([blob], {type: 'video/mp4'});
-        heroObj = URL.createObjectURL(typed);
-        mount(heroObj);
-      }).catch(() => mount(hu));
-    } else {
-      heroGen++; dropHeroObj();
-      if (curImg && curImg.getAttribute('src') === hu) { curImg.alt = alt; return; }
-      const img = document.createElement('img');
-      img.alt = alt; img.decoding = 'async';
-      if (hu === HERO_DEF) { img.width = 483; img.height = 614; img.setAttribute('fetchpriority', 'high'); }
-      img.onerror = () => { if (hu !== HERO_DEF) applyHero(HERO_DEF); };
-      img.src = hu; box.replaceChildren(img);
+    const requested = url || HERO_DEF, alt = C.station || 'Jet Life Radio';
+    // A still (_hero jpg/png) must not replace the homepage MP4 — that is why the deck pic
+    // stopped on iPhone after /api/public/site loaded. Stills are used as the poster only.
+    const videoUrl = heroIsVideo(requested, mime) ? requested : HERO_DEF;
+    const posterUrl = heroIsVideo(requested, mime) ? HERO_POSTER : (requested || HERO_POSTER);
+    let v = box.querySelector('video');
+    if (!v) {
+      v = document.createElement('video');
+      v.setAttribute('width', '736'); v.setAttribute('height', '384');
+      box.replaceChildren(v);
     }
+    v.setAttribute('aria-label', alt);
+    const same = heroSrcKey(v.dataset.hero || v.getAttribute('src')) === heroSrcKey(videoUrl);
+    if (!same) v.src = videoUrl;
+    v.dataset.hero = videoUrl;
+    armHeroVideo(v, posterUrl);
   }
   let SITE = null, VCFG = {loop: true, shuffle: false, enabled: true};
   const FONT_HREF = {
@@ -932,7 +929,7 @@
     if (c.seo) { document.title = c.seo.title; document.querySelector('meta[name=description]')?.setAttribute('content', c.seo.description); }
     $$('.jlr-word, .jlr-hero img').forEach(i => i.alt = c.station || C.station); C.station = c.station || C.station; C.tagline = c.tagline || C.tagline;
     if (c.logo) $$('.logo img, .foot img').forEach(i => i.src = c.logo);
-    { const hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;   // a saved deck pic still wins; otherwise the default MP4
+    { const hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;
       applyHero(hu); }
     { const pu = ((c.socials || []).find(s => s && s.label === '_player' && s.url) || {}).url || '';   // studio → Player Logo: lock-screen MediaSession + sticky #mini
       if (pu !== PLAYER_ART) { PLAYER_ART = pu; applyMiniArt(); applyMediaArt(); } }
