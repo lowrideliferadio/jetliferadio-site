@@ -103,3 +103,10 @@
 .fx-mark{position:absolute;display:flex;align-items:center;gap:6px}
 .fx-mark b{font:900 13px/1 Orbitron,sans-serif;letter-spacing:.12em;color:#e8eef6;text-shadow:0 1px 0 #000}
 .fx-mark small{display:block;font:700 7px Orbitron,sans-serif;letter-spacing:.16em;color:#9aa6b8}
+
+/* Phone / landscape-touch DEH-990: type sized for the enlarged keys (still scaled with the face). */
+.plate.deh-phone .k em{font:800 32px/1 Orbitron,sans-serif;letter-spacing:.04em}
+.plate.deh-phone .gkey em{font:800 36px/1 Orbitron,sans-serif;letter-spacing:.04em}
+.plate.deh-phone .gkey.num em{font:900 40px/1 Orbitron,sans-serif}
+.plate.deh-wide .gkey em{font:800 16px/1 Orbitron,sans-serif;letter-spacing:.05em}
+.plate.deh-wide .gkey.num em{font:900 18px/1 Orbitron,sans-serif}

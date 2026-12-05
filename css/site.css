@@ -18,7 +18,7 @@ a{color:var(--link)}button{font:inherit;color:inherit;cursor:pointer}
 .top nav{display:none;margin-left:auto;gap:22px}
 .top nav a{color:var(--mute);text-decoration:none;letter-spacing:.14em;text-transform:uppercase;font-family:var(--font-nav);font-size:var(--fs-nav);font-weight:var(--fw-nav)}.top nav a:hover{color:#fff}
 .onair-pill{margin-left:10px;display:flex;align-items:center;gap:6px;font:700 11px var(--font-head);letter-spacing:.14em;color:var(--onair);border:var(--line-w) solid #c9a24a66;border-radius:var(--radius-onair);padding:5px 10px}
-.onair-pill i{width:7px;height:7px;border-radius:50%;background:#e23d3d;box-shadow:0 0 8px #e23d3d;animation:blink 1.6s infinite}
+.onair-pill i{width:7px;height:7px;border-radius:50%;background:#3a8dff;box-shadow:0 0 8px #3a8dff,0 0 16px #3a8dff99;animation:blink 1.6s infinite}
 @keyframes blink{50%{opacity:.35}}
 html:not(.onair) .onair-pill{opacity:.4}
 
@@ -306,9 +306,14 @@ html,body{max-width:100%;overflow-x:hidden}
   .np .recon{display:none}
 }
 @media (pointer:coarse) and (orientation:landscape){
-  .hero{padding-top:10px}
-  .rig{max-width:min(1120px,calc((100vh - 90px) * var(--deck-ar,2)))}
+  .hero{padding-top:10px;padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+  .rig{max-width:none;width:100%}
+  .din{padding:4px}
   .bar,.pgrid{max-width:760px;margin-left:auto;margin-right:auto}
+}
+@media (max-width:700px){
+  .hero{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right));padding-bottom:16px}
+  .din{padding:4px}
 }
 /* video deck keys for touch: a 44px+ row under the video unit */
 .vdeck-bar{display:none;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:8px}

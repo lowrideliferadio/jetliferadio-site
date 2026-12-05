@@ -3,7 +3,7 @@
    its edge), which gives each key the whole surrounding area as its hit-zone instead of its drawn outline. */
 (function () {
   if (!matchMedia('(pointer:coarse)').matches) return;
-  const REACH = 26;
+  const REACH = 80;
   document.documentElement.classList.add('touch-keys');
   const dist = (r, x, y) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
   window.ETB_nearestKey = (deck, x, y) => {
@@ -12,7 +12,8 @@
     return best;
   };
   document.addEventListener('click', e => {
-    if (e.target.closest('.k, .vhold, .vscreen, .yt-strip, .yt-under') || !e.isTrusted) return;
+    // Leave the display glass and in-dash video alone; only retarget taps on the faceplate metal / empty space.
+    if (e.target.closest('.k, .vhold, .vscreen, .yt-strip, .yt-under, .vwin, .win, canvas') || !e.isTrusted) return;
     const deck = e.target.closest('#deck, #vdeck'); if (!deck) return;
     const k = window.ETB_nearestKey(deck, e.clientX, e.clientY);
     if (k) { e.stopPropagation(); k.click(); }

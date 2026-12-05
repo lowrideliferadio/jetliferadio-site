@@ -511,8 +511,30 @@
   $('#bgSw').onclick = e => { const b = e.target.closest('[data-sw]'); if (b) quickBgColour(b.dataset.sw); };
   $('#bgQuick').addEventListener('change', e => { e.stopPropagation(); quickBgColour(e.target.value); });
   $('#bgQuick').addEventListener('input', e => e.stopPropagation());
-  const HERO_KEY = '_hero', HERO_DEF = () => new URL('assets/jlr-mark.png', new URL('../', location.href)).href;
+  const HERO_KEY = '_hero', HERO_MUTE_KEY = '_heroMute';
+  const HERO_MUTE_ON = 'https://jetliferadio.com/#mute', HERO_MUTE_OFF = 'https://jetliferadio.com/#audio';
+  const HERO_DEF = () => new URL('assets/jlr-mark.png', new URL('../', location.href)).href;
   const heroUrl = () => ((S.draft.socials || []).find(s => s.label === HERO_KEY) || {}).url || '';
+  function heroMuteOn() {
+    const e = (S.draft.socials || []).find(s => s.label === HERO_MUTE_KEY);
+    return !e || !e.url || !/#(audio|off|0)(\b|$)/i.test(String(e.url));
+  }
+  function setHeroMute(on) {
+    S.draft.socials = (S.draft.socials || []).filter(s => s.label !== HERO_MUTE_KEY);
+    S.draft.socials.push({label: HERO_MUTE_KEY, url: on ? HERO_MUTE_ON : HERO_MUTE_OFF});
+    renderHero(); changed();
+  }
+  function applyHeroPreviewMute(vid) {
+    if (!vid) return;
+    const on = heroMuteOn();
+    if (on) {
+      vid.muted = true; vid.defaultMuted = true; vid.volume = 0; vid.setAttribute('muted', '');
+      try { const tr = vid.audioTracks; if (tr) for (let i = 0; i < tr.length; i++) tr[i].enabled = false; } catch (_) {}
+    } else {
+      vid.muted = false; vid.defaultMuted = false; vid.volume = 1; vid.removeAttribute('muted');
+      try { const tr = vid.audioTracks; if (tr) for (let i = 0; i < tr.length; i++) tr[i].enabled = true; } catch (_) {}
+    }
+  }
   function heroIsVideo(url, mime, file) {
     const typ = String((file && file.type) || mime || '').toLowerCase();
     const name = String((file && file.name) || url || '');
@@ -522,10 +544,14 @@
   function setHero(u) { S.draft.socials = (S.draft.socials || []).filter(s => s.label !== HERO_KEY); if (u) S.draft.socials.push({label: HERO_KEY, url: u}); renderHero(); changed(); }
   function renderHero() {
     const u = heroUrl(), def = HERO_DEF(), src = u || def, video = !!(u && heroIsVideo(u));
-    const img = $('#heroPv'), vid = $('#heroPvVid');
+    const img = $('#heroPv'), vid = $('#heroPvVid'), muteBox = $('#heroMute');
+    if (muteBox) muteBox.checked = heroMuteOn();
     if (video) {
       if (img) { img.removeAttribute('src'); img.hidden = true; }
-      if (vid) { if (vid.getAttribute('src') !== src) { vid.src = src; vid.muted = true; vid.loop = true; vid.hidden = false; vid.play().catch(() => {}); } else vid.hidden = false; }
+      if (vid) {
+        if (vid.getAttribute('src') !== src) { vid.src = src; vid.loop = true; vid.hidden = false; applyHeroPreviewMute(vid); vid.play().catch(() => {}); }
+        else { vid.hidden = false; applyHeroPreviewMute(vid); }
+      }
     } else {
       if (vid) { vid.pause(); vid.removeAttribute('src'); vid.hidden = true; }
       if (img) { img.hidden = false; img.src = src; }
@@ -554,6 +580,11 @@
     }
     catch (e) { toast(e.message, true); } $('#heroPick').disabled = false; $('#heroFile').value = ''; };
   $('#heroReset').onclick = () => { setHero(''); toast('Original picture back — tap SAVE & PUBLISH'); };
+  const heroMuteEl = $('#heroMute');
+  if (heroMuteEl) heroMuteEl.addEventListener('change', () => {
+    setHeroMute(heroMuteEl.checked);
+    toast(heroMuteEl.checked ? 'Deck audio muted — tap SAVE & PUBLISH' : 'Deck audio on — tap SAVE & PUBLISH');
+  });
   const PLAYER_KEY = '_player';
   const PLAYER_DEF_LOCK = () => new URL('assets/jlr-mark.png', new URL('../', location.href)).href;
   const PLAYER_DEF_MINI = () => new URL('assets/jlr-mini.png', new URL('../', location.href)).href;
