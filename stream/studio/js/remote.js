@@ -462,6 +462,7 @@
       try { fillForm(); } catch (e2) {}
       const pv = $('#pv'); if (pv && !pv.src) { pv.src = SITE_URL.replace(/\/$/, '') + '/?preview=1'; pv.onload = pushPreview; }
     }
+    loadShowDescs();
   }
   function renderSocialEd() { $('#socialEd').innerHTML = (S.draft.socials || []).map((s, i) => String(s.label || '').startsWith('_') ? '' : `<div class="pre"><input data-si="${i}" data-sf="label" value="${esc(s.label)}" placeholder="Label"><input data-si="${i}" data-sf="url" value="${esc(s.url)}" placeholder="https://…"><button type="button" class="ic" data-sdel="${i}">✕</button></div>`).join(''); }
   /* ---- background picker: presets / colour / gradient / own image or video, dim-blur-tint, desktop vs phone ---- */
@@ -633,17 +634,80 @@
   $('#socialAdd').onclick = () => { S.draft.socials.push({label: '', url: ''}); renderSocialEd(); };
   $('#socialEd').onclick = e => { const b = e.target.closest('[data-sdel]'); if (b) { S.draft.socials.splice(+b.dataset.sdel, 1); renderSocialEd(); changed(); } };
   $$('[data-st]').forEach(b => b.onclick = () => { $$('[data-st]').forEach(x => x.classList.toggle('on', x === b)); $$('[data-st-view]').forEach(v => v.hidden = v.dataset.stView !== b.dataset.st);
-    S.bgTab = b.dataset.st === 'bg'; bgPreviewShape(); pushPreview(); markNav(); });
+    S.bgTab = b.dataset.st === 'bg'; bgPreviewShape(); pushPreview(); markNav(); if (b.dataset.st === 'desc') loadShowDescs(); });
   $('#tickAdd') && ($('#tickAdd').onclick = () => { if (!S.draft) return; ensureTicker(S.draft); S.draft.ticker.items.push(''); renderTickItems(); changed(); });
   $('#tickItems') && ($('#tickItems').onclick = e => { const b = e.target.closest('[data-tdel]'); if (!b || !S.draft || !S.draft.ticker) return; S.draft.ticker.items.splice(+b.dataset.tdel, 1); if (!S.draft.ticker.items.length) S.draft.ticker.items = ['JET LIFE RADIO']; renderTickItems(); renderTickPreview(); changed(); });
   $('#tickReset') && ($('#tickReset').onclick = () => { if (!S.draft) return; S.draft.ticker = JSON.parse(JSON.stringify(TICKER_DEF)); fillForm(); changed(); toast('Ticker reset to JET LIFE RADIO + now playing — SAVE to keep it'); });
   // ---- SAVE & PUBLISH: every outcome is spelled out on screen, nothing fails silently ----
+  let showDescList = [], showDescOrig = {};
+  function prettyShow(s) {
+    const days = {mon:'Mon',tue:'Tue',wed:'Wed',thu:'Thu',fri:'Fri',sat:'Sat',sun:'Sun'};
+    const raw = String(s.days || '').split(',').map(x => x.trim()).filter(Boolean);
+    const day = raw.length === 7 ? 'Daily' : raw.map(x => days[x] || x).join(' · ');
+    const hm = m => { m = +m || 0; const h = Math.floor(m / 60) % 24, mm = m % 60; return ((h % 12) || 12) + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+    return (day || 'Days TBA') + ' · ' + hm(s.start_min) + '–' + hm(s.end_min) + ' CT' + (s.host ? ' · ' + s.host : '');
+  }
+  function renderShowDescs() {
+    const box = $('#showDescEd'); if (!box) return;
+    if (!showDescList.length) { box.innerHTML = '<p class="muted small">No shows on the schedule yet.</p>'; return; }
+    box.innerHTML = showDescList.map(s => `<div class="show-desc" data-sid="${s.id}"><header><b>${esc(s.name || 'Untitled')}</b><span class="sub">${esc(prettyShow(s))}</span></header>
+      <label>Description<textarea data-show-id="${s.id}" maxlength="400" rows="3" placeholder="What’s the show about?">${esc(s.description || '')}</textarea></label>
+      <button type="button" class="key sm ghost" data-save-show="${s.id}">SAVE THIS SHOW</button></div>`).join('');
+  }
+  async function loadShowDescs() {
+    const note = $('#showDescNote');
+    try {
+      const r = await api('/api/schedule');
+      showDescList = (r.shows || []).filter(x => x.description !== 'Station mix');
+      showDescOrig = {};
+      showDescList.forEach(s => { showDescOrig[s.id] = s.description || ''; });
+      renderShowDescs();
+      if (note) note.textContent = '';
+    } catch (e) {
+      if (note) note.textContent = 'Could not load the schedule: ' + (e.message || e);
+    }
+  }
+  function dirtyShowDescs() {
+    return showDescList.map(s => {
+      const ta = document.querySelector('#showDescEd textarea[data-show-id="' + s.id + '"]');
+      const description = ta ? ta.value.trim() : (s.description || '').trim();
+      return {id: s.id, name: s.name, description, dirty: description !== (showDescOrig[s.id] || '').trim()};
+    }).filter(s => s.dirty);
+  }
+  async function saveShowDescs(onlyId) {
+    const list = dirtyShowDescs().filter(s => onlyId == null || s.id === onlyId);
+    const errors = []; let saved = 0;
+    for (const s of list) {
+      try {
+        await api('/api/shows/' + s.id, {method: 'PATCH', json: {description: s.description || null}});
+        showDescOrig[s.id] = s.description || '';
+        const sh = showDescList.find(x => x.id === s.id); if (sh) sh.description = s.description;
+        saved++;
+      } catch (e) { errors.push((s.name || ('#' + s.id)) + ': ' + (e.message || e)); }
+    }
+    return {saved, errors};
+  }
+  const showDescBox = $('#showDescEd');
+  if (showDescBox) {
+    showDescBox.addEventListener('input', e => { if (e.target.matches('textarea[data-show-id]')) changed(); });
+    showDescBox.addEventListener('click', async e => {
+      const b = e.target.closest('[data-save-show]'); if (!b) return;
+      b.disabled = true;
+      try {
+        const r = await saveShowDescs(+b.dataset.saveShow);
+        if (r.errors.length) { saveStat('NOT SAVED', 'bad'); say('NOT SAVED — ' + r.errors.join('; '), true, 15000); }
+        else if (r.saved) { saveStat('Show description saved', 'ok'); say('Show description saved — live on the schedule LCD.'); }
+        else say('No changes to save on this show.');
+      } finally { b.disabled = false; }
+    });
+  }
   function saveStat(t, cls) { const e = $('#saveStat'); if (!e) return; e.textContent = t || ''; e.className = 'savestat' + (cls ? ' ' + cls : ''); }
   function say(t, bad, ms) { toast(t, bad); const e = $('#toast'); if (e) { clearTimeout(e._t); e._t = setTimeout(() => e.className = 'toast', ms || Math.min(15000, 3200 + t.length * 60)); } }
   async function publishedCopy() { try { const r = await fetch(API_PUBLIC('/api/public/site') + '?_=' + Date.now(), {cache: 'no-store', credentials: 'omit'}); return r.ok ? await r.json() : null; } catch (_) { return null; } }
   function API_PUBLIC(path) { return (window.DW_STATION && DW_STATION.API_BASE ? DW_STATION.API_BASE.replace(/\/api$/, '') : '') + path; }
   $('#save').onclick = async () => {
-    const btn = $('#save'); if (btn.disabled || !S.draft) return;
+    const btn = $('#save'); if (btn.disabled) return;
+    if (!S.draft) { saveStat('NOT SAVED', 'bad'); say('NOT SAVED — the settings have not loaded yet. Sign in, wait for the form to fill, then tap SAVE again.', true, 15000); return; }
     const label = btn.textContent; btn.disabled = true; btn.textContent = 'SAVING…'; saveStat('Saving…', 'work');
     try {
       S.draft.socials = S.draft.socials.filter(s => s.label); ensureTicker(S.draft);
@@ -668,10 +732,13 @@
       const partial = [];
       if (keepTicker) partial.push('the TICKER was NOT published (the server keeps it only on this device; it needs the ticker update on the stream server)');
       if (keepFonts) partial.push('fonts, wording and borders were NOT published (server needs the studio engine update)');
+      const shows = await saveShowDescs();
+      if (shows.errors.length) partial.push('show descriptions were not all saved (' + shows.errors.join('; ') + ')');
       const hhmm = new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
-      if (!live) { saveStat('Saved, but not confirmed live', 'warn'); say('SAVED on the server, but I could not confirm jetliferadio.com is serving it yet. Refresh the site in a few seconds' + (partial.length ? '; also ' + partial.join('; and ') : '') + '.', true); }
-      else if (partial.length) { saveStat('Published at ' + hhmm + ' — but ' + (keepTicker ? 'ticker' : 'fonts') + ' not published', 'warn'); say('PUBLISHED, except ' + partial.join('; and ') + '.', true); }
-      else { saveStat('Published at ' + hhmm + ' — live on jetliferadio.com', 'ok'); say('Published and confirmed live on jetliferadio.com'); }
+      if (!live) { saveStat('Saved, but not confirmed live', 'warn'); say('SAVED on the server, but I could not confirm jetliferadio.com is serving it yet. Refresh the site in a few seconds' + (partial.length ? '; also ' + partial.join('; and ') : '') + '.', true, 15000); }
+      else if (keepFonts || shows.errors.length) { saveStat('Published at ' + hhmm + ' — with something left unpublished', 'warn'); say('PUBLISHED, except ' + partial.join('; and ') + '.', true, 15000); }
+      else if (keepTicker) { saveStat('Published at ' + hhmm + ' — live on jetliferadio.com', 'ok'); say('Published and confirmed live on jetliferadio.com. The ticker bar is the only thing that did not publish — that needs a jlr-api restart, and I will not restart it until you say go.', false, 12000); }
+      else { saveStat('Published at ' + hhmm + ' — live on jetliferadio.com', 'ok'); say('Published and confirmed live on jetliferadio.com' + (shows.saved ? ('. ' + shows.saved + ' show description' + (shows.saved === 1 ? '' : 's') + ' saved') : ''), false, 8000); }
       loadSettings();
     } catch (e) { saveStat('NOT SAVED', 'bad'); say(e.message, true, 15000); }
     finally { btn.disabled = false; btn.textContent = label; }
