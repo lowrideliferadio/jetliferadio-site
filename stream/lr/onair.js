@@ -137,6 +137,7 @@
     await build(); if (A.micStream) return true;
     try {
       const spk = S.out === 'speaker'; A.micStream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: spk, noiseSuppression: spk ? true : S.nsup, autoGainControl: spk, channelCount: 1}});
+      try { if (navigator.audioSession && S.out === 'speaker') navigator.audioSession.type = 'play-and-record'; } catch (e) {}
       A.micNode = A.ctx.createMediaStreamSource(A.micStream); A.micNode.connect(A.hd); A.hd.connect(A.micIn); $('#oaMicDev').textContent = (A.micStream.getAudioTracks()[0]?.label || 'Microphone').slice(0, 40); return true;
     } catch (e) { toast('Microphone blocked — allow mic access for this site'); $('#oaMicDev').textContent = 'MIC BLOCKED'; return false; }
   }
@@ -542,7 +543,7 @@
   }
   async function setOut(mode, quiet) {
     S.out = mode === 'speaker' ? 'speaker' : 'headphones'; save();
-    try { if (navigator.audioSession) navigator.audioSession.type = S.out === 'speaker' ? 'play-and-record' : 'auto'; } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // never call mode on load: play-and-record is set only while the mic is really open (ensureMic)
     try { if (A && A.ctx.setSinkId) await A.ctx.setSinkId(''); } catch (e) {}
     $$('[data-out]').forEach(b => { b.classList.toggle('lit', b.dataset.out === S.out); b.setAttribute('aria-pressed', b.dataset.out === S.out); });
     $$('.oa-outnote').forEach(n => n.textContent = S.out === 'speaker' ? 'Speaker: echo cancel + noise cut on; your mic mutes while Host One talks so she can\u2019t loop back.' : 'Headphones: full duplex, you can talk over her.');

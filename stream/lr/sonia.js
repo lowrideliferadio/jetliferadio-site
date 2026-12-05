@@ -473,6 +473,7 @@
   /* ---- live co-host (Web Speech in the studio, reply into the air bus) ---- */
   const CO = {on: false, auto: false, sil: 3, rec: null, held: '', interim: '', speaking: false, log: [], timer: null, busy: false};
   try { const s = JSON.parse(localStorage.getItem('jlr.sn.cohost') || 'null'); if (s) Object.assign(CO, {on:!!s.on, auto:!!s.auto, sil: +(s.sil||3)}); } catch (e) {}
+  CO.on = false;   // the live co-host listens (opens the mic) only after the user taps it this visit; never auto-restore from a past session
   const saveCO = () => { try { localStorage.setItem('jlr.sn.cohost', JSON.stringify({on:CO.on, auto:CO.auto, sil:CO.sil})); } catch (e) {} };
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   function liveBrowser() { try { return !!(window.OA && window.OA.S && window.OA.S.mode === 'live' && window.OA.S.src === 'browser'); } catch (e) { return false; } }
