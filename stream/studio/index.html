@@ -8,7 +8,7 @@
 <meta name="referrer" content="same-origin">
 <title>Studio · Jet Life Radio (DEMO · NOT CONNECTED)</title>
 <link rel="icon" href="../assets/favicon-32.png"><link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="../css/lrl-core.css?v=20261205-blue"><link rel="stylesheet" href="../css/dw-skin.css?v=lrl3"><link rel="stylesheet" href="css/studio-cr.css?v=20261205-mute">
+<link rel="stylesheet" href="../css/lrl-core.css?v=20261205-blue"><link rel="stylesheet" href="../css/dw-skin.css?v=lrl3"><link rel="stylesheet" href="css/studio-cr.css?v=20261205-desc">
 <script src="../js/theme.js" data-theme-url="../../theme.json"></script>
 </head>
 <body class="theme-et studio-cr">
@@ -73,6 +73,7 @@
     <a href="#set2" class="subnav" data-go="set2" data-stgo="ticker"><i class="led"></i>↳ Ticker</a>
     <a href="#set2" class="subnav" data-go="set2" data-stgo="player"><i class="led"></i>↳ Player Logo</a>
     <a href="#set2" class="subnav" data-go="set2" data-stgo="home"><i class="led"></i>↳ Homepage</a>
+    <a href="#set2" class="subnav" data-go="set2" data-stgo="desc"><i class="led"></i>↳ Descriptions</a>
     <div class="grp silk">SYSTEM</div>
     <a href="#set2" data-go="set2" data-stgo="sec"><i class="led"></i>Security</a>
     <a href="../../" class="pubsite" target="_blank" rel="noopener"><i class="led"></i>Open main site ↗</a>
@@ -218,7 +219,7 @@
     <!-- SETTINGS -->
     <section data-view="set2" class="view" hidden>
       <div class="ph"><h1>MAIN SITE</h1><span class="sp"></span></div>
-      <div class="row tabs sttabs"><button class="seg on" data-st="look">Colours</button><button class="seg" data-st="type">Fonts</button><button class="seg" data-st="words">Wording</button><button class="seg" data-st="bg">Background</button><button class="seg" data-st="hero">Deck Pic</button><button class="seg" data-st="ticker">Ticker</button><button class="seg" data-st="player">Player Logo</button><button class="seg" data-st="home">Homepage</button><button class="seg" data-st="sec">Security</button></div>
+      <div class="row tabs sttabs"><button class="seg on" data-st="look">Colours</button><button class="seg" data-st="type">Fonts</button><button class="seg" data-st="words">Wording</button><button class="seg" data-st="bg">Background</button><button class="seg" data-st="hero">Deck Pic</button><button class="seg" data-st="ticker">Ticker</button><button class="seg" data-st="player">Player Logo</button><button class="seg" data-st="home">Homepage</button><button class="seg" data-st="desc">Descriptions</button><button class="seg" data-st="sec">Security</button></div>
       <div class="settings-wrap">
         <div class="settings">
           <div data-st-view="look">
@@ -502,6 +503,22 @@
             <fieldset><legend>Schedule note</legend><input data-k="schedule_note" maxlength="160" placeholder="e.g. Times are Central"></fieldset>
             <fieldset><legend>SEO</legend><label>Title<input data-k="seo.title" maxlength="70"></label><label>Description<textarea data-k="seo.description" maxlength="170" rows="2"></textarea></label></fieldset>
           </div>
+          <div data-st-view="desc" hidden>
+            <h3>Descriptions</h3>
+            <p class="muted small">Edit the station blurb on the home page and each show’s description on the Schedule LCD. Tap SAVE &amp; PUBLISH to put the changes live on jetliferadio.com.</p>
+            <fieldset>
+              <legend>Station (home page)</legend>
+              <label>Tagline<input data-k="tagline" maxlength="160" placeholder="Shown under the station name / now playing"></label>
+              <label>Station description<textarea data-k="hero_text" maxlength="160" rows="3" placeholder="Short blurb under the deck picture on the home page"></textarea></label>
+              <label>SEO description<textarea data-k="seo.description" maxlength="170" rows="2" placeholder="Search result / link preview text"></textarea></label>
+            </fieldset>
+            <fieldset>
+              <legend>Show descriptions (Schedule LCD)</legend>
+              <p class="muted small">This is the DESCRIPTION field on the F2 schedule screen. Each show can have its own text.</p>
+              <div id="showDescEd" class="show-descs"></div>
+              <p class="muted small" id="showDescNote"></p>
+            </fieldset>
+          </div>
           <div data-st-view="sec" hidden>
             <div class="card" id="secInfo"></div>
             <button class="key sm" id="totpSetup">SET UP AUTHENTICATOR (TOTP)</button>
@@ -509,7 +526,7 @@
             <button class="key sm" id="pkAdd">ADD A PASSKEY ON THIS DEVICE</button>
             <button class="key sm ghost" id="logout">SIGN OUT</button>
           </div>
-          <div class="savebar"><button class="key blue" id="save">SAVE &amp; PUBLISH</button><span id="saveStat" class="savestat" role="status" aria-live="polite"></span><button class="key ghost" id="undo">UNDO</button><select id="hist"></select></div>
+          <div class="savebar"><button type="button" class="key blue" id="save">SAVE &amp; PUBLISH</button><span id="saveStat" class="savestat" role="status" aria-live="polite"></span><button class="key ghost" id="undo">UNDO</button><select id="hist"></select></div>
         </div>
         <div class="preview"><div class="pv-head">LIVE PREVIEW <small>(draft — not published until you save)</small></div><div class="pv-box"><iframe id="pv" title="Homepage preview" loading="lazy"></iframe></div></div>
       </div>
@@ -520,6 +537,6 @@
 <div id="toast" class="toast" role="status"></div>
 <script src="../config.js?v=live2"></script><script src="../lr/demo-core.js?v=lrl3"></script><script src="../lr/mock.js?v=lrl3"></script><script src="../lr/bridge.js?v=lrl4"></script>
 <script src="js/identity.js?v=std2"></script><script src="js/vfd.js?v=std2"></script><script src="../../js/ticker.js?v=20261203-ticker"></script>
-<script src="js/remote.js?v=20261205-mute"></script>
+<script src="js/remote.js?v=20261205-desc"></script>
 </body>
 </html>

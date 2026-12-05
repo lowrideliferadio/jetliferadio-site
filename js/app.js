@@ -1,6 +1,20 @@
 /* Jet Life Radio — car-deck player, deck switcher, now playing, sections. No framework. */
 (function () {
   const C = window.ETB_SITE, DECKS = window.ETB_DECKS, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  function paintMiniText(title, artist) {
+    const tEl = $('#miniTitle'), aEl = $('#miniArtist');
+    if (tEl) tEl.textContent = title || '';
+    const dup = document.querySelector('.mini-title-dup');
+    if (dup) dup.textContent = title || '';
+    if (aEl) aEl.textContent = artist || '';
+    const mq = tEl && tEl.closest('.mini-marquee');
+    if (mq) {
+      mq.classList.remove('scroll');
+      void mq.offsetWidth;
+      mq.classList.toggle('scroll', tEl.scrollWidth > mq.clientWidth + 2);
+    }
+  }
+
   const Q = new URLSearchParams(location.search), DEMO = Q.has('demo');
   // PRE-LAUNCH: the site can go live before the stream server exists (config.js prelaunch:true or no api).
   // No fake numbers: the player says the stream is launching soon and nothing tries to connect.
@@ -198,7 +212,7 @@
     window._npArtAlt = [n.title, n.artist].filter(Boolean).join(' — ') || (C.station + ' — now playing');
     applyPlayerArt();
     $('#npTitle').textContent = n.title; $('#npArtist').textContent = n.artist;
-    $('#miniTitle').textContent = n.title; $('#miniArtist').textContent = n.artist;
+    paintMiniText(n.title, n.artist);
     $('#npShow').textContent = 'TEST · PRELAUNCH'; $('#npLis').textContent = '—';
     const pl = $('.onair-pill>span'); if (pl) pl.textContent = 'SOON';
     setStatus('Test track — the live stream launches soon');
@@ -710,7 +724,7 @@
     window._npArtAlt = [n.title, n.artist].filter(Boolean).join(' — ') || (C.station + ' — now playing');
     applyPlayerArt();
     $('#npTitle').textContent = n.title || C.station; $('#npArtist').textContent = n.artist || C.tagline;
-    $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
+    paintMiniText(n.title || C.station, n.artist || C.tagline);
     $('#npShow').textContent = d.live ? 'LIVE ON AIR' : (d.show ? 'NOW · ' + d.show : 'AUTO DJ'); $('#npLis').textContent = (d.listeners || 0).toLocaleString('en-US');
     document.documentElement.classList.toggle('onair', d.on_air !== false);
     if (window.ETB_TICKER) ETB_TICKER.refresh();
