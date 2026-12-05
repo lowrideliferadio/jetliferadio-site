@@ -525,14 +525,24 @@
     stage.classList.toggle('illum-blue', st.illum !== 'amber');
     holdPin();
   }
+  let lastDehMode = null;
   function fit() {
-    const d = DECKS[cur], w = Math.floor(stage.clientWidth), k = w / d.w; if (window.ETB_VIDEO) ETB_VIDEO.fit(); stage.style.height = (d.h * k) + 'px';
+    const d = DECKS[cur];
+    if (d.id === 'deh990' && window.ETB_DEH_MODE) {
+      const m = ETB_DEH_MODE();
+      if (lastDehMode && lastDehMode !== m) { lastDehMode = m; mount(cur, false); return; }
+      lastDehMode = m;
+    }
+    const w = Math.floor(stage.clientWidth), k = w / d.w; if (window.ETB_VIDEO) ETB_VIDEO.fit(); stage.style.height = (d.h * k) + 'px';
     const host = stage.parentElement;
     if (host && w) {
       const cs = getComputedStyle(host);
       const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
         + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
-      const maxH = Math.max(...DECKS.filter(x => ENABLED.includes(x.id)).map(x => x.h * (w / x.w)));
+      // On a phone the DEH-990 face is taller (big keys). Size the host to the current deck
+      // so swiping to a shorter skin does not leave a blank gap under it.
+      const phone = !!(window.ETB_DEH_MODE && ETB_DEH_MODE() === 'phone');
+      const maxH = phone ? (d.h * (w / d.w)) : Math.max(...DECKS.filter(x => ENABLED.includes(x.id)).map(x => x.h * (w / x.w)));
       host.style.minHeight = Math.ceil(maxH + pad) + 'px';
     }
     stage.querySelector('.face').style.transform = `scale(${k})`;
@@ -820,25 +830,40 @@
   /* ---------------- owner settings (colours, text, decks, presets …) applied live ---------------- */
   const HERO_DEF = 'media/jlr-deck-pic.mp4?v=20261204-ios';
   const HERO_POSTER = 'media/jlr-deck-pic.jpg';
+  const HERO_MUTE_KEY = '_heroMute';
   function heroIsVideo(url, mime) {
     if (mime && /^video\//i.test(mime)) return true;
     if (mime && /^image\//i.test(mime)) return false;
     return /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(url || '');
   }
   function heroSrcKey(url) { return String(url || '').split('?')[0].split('#')[0]; }
+  function heroMuteOn(socials) {
+    const e = ((socials || []).find(s => s && s.label === HERO_MUTE_KEY) || {});
+    return !/#(audio|off|0)(\b|$)/i.test(String(e.url || ''));
+  }
+  let HERO_MUTE = true;   // default ON: deck video must not play over the radio
+  function silenceHero(v) {
+    if (!v) return;
+    v.muted = true; v.defaultMuted = true; v.volume = 0; v.setAttribute('muted', '');
+    try { const tr = v.audioTracks; if (tr) for (let i = 0; i < tr.length; i++) tr[i].enabled = false; } catch (_) {}
+  }
   function armHeroVideo(v, poster) {
     if (!v) return;
-    v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
+    const apply = () => { if (HERO_MUTE) silenceHero(v); };
     v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
     v.setAttribute('autoplay', ''); v.setAttribute('loop', '');
     v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.setAttribute('preload', 'auto');
     if (poster) v.setAttribute('poster', poster);
-    const kick = () => { v.muted = true; const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+    apply();
+    const kick = () => { apply(); const p = v.play(); if (p && p.catch) p.catch(() => {}); };
     kick();
     if (v.dataset.armed !== '1') {
       v.dataset.armed = '1';
       v.addEventListener('canplay', kick);
       v.addEventListener('loadeddata', kick);
+      v.addEventListener('loadedmetadata', apply);
+      v.addEventListener('play', apply);
+      v.addEventListener('playing', () => { apply(); if (!HERO_MUTE) window.dispatchEvent(new Event('etb:video-play')); });
       document.addEventListener('touchstart', kick, {once: true, passive: true});
       document.addEventListener('click', kick, {once: true});
       document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
@@ -948,6 +973,7 @@
     if (c.seo) { document.title = c.seo.title; document.querySelector('meta[name=description]')?.setAttribute('content', c.seo.description); }
     $$('.jlr-word, .jlr-hero img').forEach(i => i.alt = c.station || C.station); C.station = c.station || C.station; C.tagline = c.tagline || C.tagline;
     if (c.logo) $$('.logo img, .foot img').forEach(i => i.src = c.logo);
+    HERO_MUTE = heroMuteOn(c.socials);
     { const hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;
       applyHero(hu); }
     { const pu = ((c.socials || []).find(s => s && s.label === '_player' && s.url) || {}).url || '';   // studio → Player Logo: lock-screen MediaSession + sticky #mini

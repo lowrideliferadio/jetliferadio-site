@@ -69,11 +69,18 @@
 
   /* ---------------------------------------------------------------- 6. CARROZZERIA DEH-990 + EQ-990 — green VFD over rainbow graphic EQ */
   const EQF = ['63', '160', '400', '1K', '2.5K', '6.3K', '16K'];
-  const deh990 = {
-    id: 'deh990', name: 'DEH-990', model: 'ET-990 / ET-990EQ', w: 1000, h: 592, cls: 'skin-deh', EQP,
-    html() {
-      const eqKeys = Object.keys(EQP);
-      return `<div class="plate deh" style="height:286px">
+
+  function dehMode() {
+    const w = window.innerWidth || 1000;
+    const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    if (w <= 700) return 'phone';
+    if (coarse && w <= 1100) return 'wide';
+    return 'desk';
+  }
+  window.ETB_DEH_MODE = dehMode;
+
+  function htmlDehDesk(eqKeys) {
+    return `<div class="plate deh" style="height:286px">
           <i class="lip top"></i>
           <i class="deh-cas" style="left:20px;top:14px;width:220px"></i>
           <i class="deh-cas" style="left:700px;top:14px;width:270px"></i>
@@ -111,37 +118,140 @@
           ${(() => { const n = eqKeys.length, bw = 88, bh = 24, gap = 14, areaL = 140, areaW = 700, rowW = n * bw + (n - 1) * gap, x0 = areaL + Math.round((areaW - rowW) / 2); return eqKeys.map((k, i) => btn('eq:' + k, x0 + i * (bw + gap), 252, bw, bh, 'gkey', `<em>${k === 'HIP HOP' ? 'HIPHOP' : k}</em>`, 'EQ ' + k)).join(''); })()}
           ${brand(854, 252, 'ET-990EQ', 'sm')}
         </div>`;
+  }
+
+  function htmlDehWide(eqKeys) {
+    /* Landscape iPhone / narrow touch: keep the horizontal head unit, grow the left keys into the gap before the VFD. */
+    return `<div class="plate deh deh-wide" style="height:286px">
+          <i class="lip top"></i>
+          <i class="deh-cas" style="left:16px;top:10px;width:200px"></i>
+          ${brand(430, 6, 'ET-990', 'sm')}
+          <div class="silk tiny" style="left:20px;top:36px">VOLUME</div>
+          ${btn('voldn', 16, 48, 72, 48, 'gkey gvol', '<em>−</em>', 'Volume down')}
+          ${btn('volup', 96, 48, 72, 48, 'gkey gvol', '<em>+</em>', 'Volume up')}
+          ${btn('play', 16, 104, 152, 44, 'gkey lit', '<em>SOURCE</em>', 'Play / pause')}
+          ${btn('dispprev', 176, 104, 90, 44, 'gkey', '<em>SEEK ◀</em>', 'Previous display mode')}
+          ${btn('disp', 272, 104, 90, 44, 'gkey', '<em>TRACK ▶</em>', 'Display mode')}
+          ${btn('mute', 16, 156, 72, 40, 'gkey', '<em>BAND</em>', 'Mute')}
+          ${btn('disp', 96, 156, 72, 40, 'gkey', '<em>LOUD</em>', 'Display mode')}
+          ${btn('mode', 176, 156, 186, 40, 'gkey', '<em>DECK / FUNC</em>', 'Next deck')}
+          ${PRESETS.map((p, i) => btn('preset' + (i + 1), 16 + i * 58, 204, 52, 44, 'gkey num', `<em>${i + 1}</em>`, 'Preset ' + (i + 1) + ': ' + p[0])).join('')}
+          ${cv('main', 380, 36, 588, 160)}
+          <div class="silk tiny" style="left:380px;top:202px;width:400px">MULTI-CD CONTROL · SUPER TUNER · GREEN VFD</div>
+          ${btn('mode', 800, 216, 88, 40, 'gkey', '<em>OPEN</em>', 'Next deck')}
+          ${btn('play', 896, 216, 88, 40, 'gkey lit', `<span class="ico">${ICON.play}${ICON.pause}</span>`, 'Play / pause')}
+          ${(() => { const n = 5, bw = 74, bh = 36, gap = 10, areaL = 380, areaR = 792, rowW = n * bw + (n - 1) * gap, x0 = areaL + Math.round((areaR - areaL - rowW) / 2); return vizRow(x0, 216, bw, bh, gap, 'compact') + vizRow(x0, 256, bw, bh, gap, 'compact', 1); })()}
+        </div>
+        <div class="plate deheq deh-wide" style="top:308px;height:284px">
+          <i class="lip top"></i>
+          <div class="silk tiny" style="left:150px;top:8px">JET LIFE  ·  EXTRA CAR COMPONENT  ·  ET-990EQ</div>
+          ${btn('eq:FLAT', 16, 24, 64, 40, 'gkey', '<em>EQ</em>', 'EQ FLAT')}
+          ${btn('mute', 16, 70, 64, 40, 'gkey', '<em>FA</em>', 'Mute')}
+          ${btn('eq:JETLIFE', 16, 116, 64, 40, 'gkey', '<em>REL</em>', 'EQ Jet Life')}
+          ${btn('illum', 16, 162, 64, 40, 'gkey', '<em>IL</em>', 'Illumination')}
+          ${btn('play', 16, 208, 64, 48, 'gkey lit', '<em>PWR</em>', 'Play / pause')}
+          ${cv('eq', 96, 24, 724, 200)}
+          ${btn('disp', 832, 24, 152, 40, 'gkey', '<em>P.SCAN</em>', 'Display mode')}
+          ${btn('preset5', 832, 70, 152, 40, 'gkey', '<em>SURROUND</em>', 'Listener map')}
+          ${btn('volup', 832, 116, 152, 44, 'gkey gvol', '<em>LEVEL +</em>', 'Volume up')}
+          ${btn('voldn', 832, 166, 152, 44, 'gkey gvol', '<em>LEVEL −</em>', 'Volume down')}
+          <div class="silk tiny" style="left:96px;top:228px;width:724px">COMPUTER CONTROL GRAPHIC EQUALIZER</div>
+          ${(() => { const n = eqKeys.length, bw = 88, bh = 36, gap = 14, areaL = 96, areaW = 724, rowW = n * bw + (n - 1) * gap, x0 = areaL + Math.round((areaW - rowW) / 2); return eqKeys.map((k, i) => btn('eq:' + k, x0 + i * (bw + gap), 240, bw, bh, 'gkey', `<em>${k === 'HIP HOP' ? 'HIPHOP' : k}</em>`, 'EQ ' + k)).join(''); })()}
+        </div>`;
+  }
+
+  function htmlDehPhone(eqKeys) {
+    /* Portrait phone: stack a full-width VFD over large keys so every control is at least ~40px on a 390–428px screen. */
+    const row = (y, items) => {
+      const n = items.length, gap = 12, area = 968, bw = (area - (n - 1) * gap) / n, x0 = 16, h = 108;
+      return items.map((it, i) => btn(it[0], Math.round(x0 + i * (bw + gap)), y, Math.round(bw), h, it[2] || 'gkey', it[1], it[3])).join('');
+    };
+    const y0 = 178, rh = 108, g = 12;
+    const y = i => y0 + i * (rh + g);
+    return `<div class="plate deh deh-phone" style="height:782px">
+          <i class="lip top"></i>
+          ${brand(16, 8, 'ET-990', 'sm')}
+          ${cv('main', 16, 16, 968, 148)}
+          ${row(y(0), [
+            ['voldn', '<em>−</em>', 'gkey gvol', 'Volume down'],
+            ['volup', '<em>+</em>', 'gkey gvol', 'Volume up'],
+            ['play', '<em>SOURCE</em>', 'gkey lit', 'Play / pause'],
+            ['dispprev', '<em>SEEK ◀</em>', 'gkey', 'Previous display mode'],
+            ['disp', '<em>TRACK ▶</em>', 'gkey', 'Display mode']
+          ])}
+          ${row(y(1), [
+            ['mute', '<em>BAND</em>', 'gkey', 'Mute'],
+            ['disp', '<em>LOUD</em>', 'gkey', 'Display mode'],
+            ['mode', '<em>DECK / FUNC</em>', 'gkey', 'Next deck'],
+            ['mode', '<em>OPEN</em>', 'gkey', 'Next deck'],
+            ['play', `<span class="ico">${ICON.play}${ICON.pause}</span>`, 'gkey lit', 'Play / pause']
+          ])}
+          ${row(y(2), PRESETS.map((p, i) => ['preset' + (i + 1), `<em>${i + 1}</em>`, 'gkey num', 'Preset ' + (i + 1) + ': ' + p[0]]))}
+          ${(() => { const n = 5, gap = 12, area = 968, bw = (area - (n - 1) * gap) / n, x0 = 16; return vizRow(x0, y(3), bw, rh, gap, '') + vizRow(x0, y(4), bw, rh, gap, '', 1); })()}
+        </div>
+        <div class="plate deheq deh-phone" style="top:798px;height:518px">
+          <i class="lip top"></i>
+          <div class="silk tiny" style="left:16px;top:8px">JET LIFE  ·  EXTRA CAR COMPONENT  ·  ET-990EQ</div>
+          ${cv('eq', 16, 28, 968, 150)}
+          ${(() => {
+            const row = (y, items) => {
+              const n = items.length, gap = 12, area = 968, bw = (area - (n - 1) * gap) / n;
+              return items.map((k, i) => btn(k[0], Math.round(16 + i * (bw + gap)), y, Math.round(bw), 96, 'gkey' + (k[0]==='play'?' lit':''), k[1], k[2])).join('');
+            };
+            return row(190, [
+              ['eq:FLAT', '<em>EQ</em>', 'EQ FLAT'], ['mute', '<em>FA</em>', 'Mute'], ['eq:JETLIFE', '<em>REL</em>', 'EQ Jet Life'],
+              ['illum', '<em>IL</em>', 'Illumination'], ['play', '<em>PWR</em>', 'Play / pause']
+            ]) + row(298, [
+              ['disp', '<em>SCAN</em>', 'Display mode'], ['preset5', '<em>SURR</em>', 'Listener map'],
+              ['volup', '<em>LV +</em>', 'Volume up'], ['voldn', '<em>LV −</em>', 'Volume down']
+            ]);
+          })()}
+          ${(() => { const n = eqKeys.length, gap = 12, area = 968, bw = (area - (n - 1) * gap) / n;
+            const short = {JETLIFE:'JET', 'HIP HOP':'HIP'};
+            return eqKeys.map((k, i) => btn('eq:' + k, Math.round(16 + i * (bw + gap)), 406, Math.round(bw), 96, 'gkey', `<em>${short[k] || (k === 'HIP HOP' ? 'HIP' : k)}</em>`, 'EQ ' + k)).join(''); })()}
+        </div>`;
+  }
+
+
+  const deh990 = {
+    id: 'deh990', name: 'DEH-990', model: 'ET-990 / ET-990EQ', w: 1000,
+    get h() { return dehMode() === 'phone' ? 1316 : 592; }, cls: 'skin-deh', EQP,
+    html() {
+      const eqKeys = Object.keys(EQP), mode = dehMode();
+      const top = mode === 'phone' ? htmlDehPhone(eqKeys) : (mode === 'wide' ? htmlDehWide(eqKeys) : htmlDehDesk(eqKeys));
+      return top;
     },
     draw(V, st, root) {
       const green = '#5dff7a', amber = '#ffb84a';
-      if (!vizOn(V, 'main', st, root, 596, 150) && V.main) {
+      const mainW = (V.main && V.main.w) || 596, mainH = (V.main && V.main.h) || 150;
+      if (!vizOn(V, 'main', st, root, mainW, mainH) && V.main) {
         const v = V.main, t = st.t; v.begin('#001406');
         v.label('MANU', 12, 16, 11, green, 'left', st.live ? 0.2 : 1);
         v.label(st.live ? 'LIVE' : 'FM', 60, 16, 11, green);
         v.label(st.muted ? 'MUTE' : 'ST', 100, 16, 11, green, 'left', st.muted ? 1 : (st.playing ? 1 : 0.2));
         const mode = st.mode % 3;
-        if (mode === 1) v.seg(hhmm(), 40, 40, 52, green, {lw: 2.4, ghost: 0.07});
-        else if (mode === 2) v.seg(volSeg(st).padStart(4, ' '), 80, 40, 48, volCol(green, st), {lw: 2.3});
-        else v.seg(scroll(cyc(st), 10, t), 16, 40, 44, green, {lw: 2.25, ghost: 0.07});
-        // Live analyser spectrum on the main VFD (same st.spec as the other decks).
+        const segY = Math.max(40, Math.round(mainH * 0.27)), segS = mainH >= 200 ? 56 : 44;
+        if (mode === 1) v.seg(hhmm(), 40, segY, segS, green, {lw: 2.4, ghost: 0.07});
+        else if (mode === 2) v.seg(volSeg(st).padStart(4, ' '), 80, segY, segS, volCol(green, st), {lw: 2.3});
+        else v.seg(scroll(cyc(st), 10, t), 16, segY, segS, green, {lw: 2.25, ghost: 0.07});
         const sp = resample(st.spec, 18), pk = resample(st.peaks, 18);
-        v.bars(sp, pk, 16, 92, 564, 28, {segs: 8, gap: 3, color: f => f > 0.8 ? '#ff4a3a' : (f > 0.55 ? amber : green)});
-        v.label(volDeck(st), 16, 136, 12, volCol(amber, st), 'left', 0.9);
-        v.label(`${st.listeners} LISTENING`, 580, 136, 12, green, 'right', 0.85);
-        bootMask(v, st, 596 * v.s, 150 * v.s); v.end(0.95);
+        const barY = Math.max(92, mainH - 58), barH = Math.min(28, Math.max(22, mainH - barY - 22));
+        v.bars(sp, pk, 16, barY, mainW - 32, barH, {segs: 8, gap: 3, color: f => f > 0.8 ? '#ff4a3a' : (f > 0.55 ? amber : green)});
+        v.label(volDeck(st), 16, mainH - 14, 12, volCol(amber, st), 'left', 0.9);
+        v.label(`${st.listeners} LISTENING`, mainW - 16, mainH - 14, 12, green, 'right', 0.85);
+        bootMask(v, st, mainW * v.s, mainH * v.s); v.end(0.95);
       }
-      // EQ window always shows the live graphic analyzer (never swapped for a pattern).
       if (V.eq) {
         if (window.ETB_VIZ) ETB_VIZ.keys(root, st);
-        const e = V.eq; e.begin('#030406');
+        const e = V.eq, eqW = e.w || 700, eqH = e.h || 200; e.begin('#030406');
         const rain = f => f > 0.86 ? '#ff2a2a' : f > 0.7 ? '#ff8a14' : f > 0.52 ? '#ffe14a' : f > 0.32 ? '#5dff5a' : '#3ad0ff';
         const sp = resample(st.spec, 24), pk = resample(st.peaks, 24);
-        e.bars(sp, pk, 16, 16, 668, 150, {segs: 18, gap: 5, color: rain});
-        e.label('L', 16, 180, 11, '#5dff7a'); e.label('R', 40, 180, 11, '#5dff7a');
-        e.label((st.eqPreset || 'FLAT') + '  EQ', 80, 180, 12, amber);
-        e.label(st.real ? 'LIVE SPECTRUM' : 'SPECTRUM', 320, 180, 12, '#3ad0ff', 'left', 0.85);
-        e.label(volCap(st) + ' ' + (st.muted ? 'MU' : volSeg(st)), 640, 180, 12, volCol('#5dff7a', st), 'right');
-        bootMask(e, st, 700 * e.s, 200 * e.s); e.end(0.9);
+        e.bars(sp, pk, 16, 16, eqW - 32, Math.max(150, eqH - 50), {segs: 18, gap: 5, color: rain});
+        e.label('L', 16, eqH - 20, 11, '#5dff7a'); e.label('R', 40, eqH - 20, 11, '#5dff7a');
+        e.label((st.eqPreset || 'FLAT') + '  EQ', 80, eqH - 20, 12, amber);
+        e.label(st.real ? 'LIVE SPECTRUM' : 'SPECTRUM', Math.round(eqW * 0.46), eqH - 20, 12, '#3ad0ff', 'left', 0.85);
+        e.label(volCap(st) + ' ' + (st.muted ? 'MU' : volSeg(st)), eqW - 16, eqH - 20, 12, volCol('#5dff7a', st), 'right');
+        bootMask(e, st, eqW * e.s, eqH * e.s); e.end(0.9);
       }
     }
   };

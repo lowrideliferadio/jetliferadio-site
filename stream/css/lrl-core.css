@@ -88,7 +88,7 @@ header.top{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 1
 .np .t{font:600 16px Inter;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .np .a{font:500 12px Inter;color:#9aa3b5}
 .onair{display:flex;align-items:center;gap:10px;width:168px}
-.onair .bulb{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ff3b30 40%,#7a0b06);box-shadow:0 0 12px #ff3b30,0 0 28px rgba(255,59,48,.6);animation:pulse 1.6s ease-in-out infinite}
+.onair .bulb{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#3a8dff 40%,#0a3a8a);box-shadow:0 0 12px #3a8dff,0 0 28px rgba(58,141,255,.6);animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.05)}}
 .onair.off .bulb{background:radial-gradient(circle at 35% 30%,#777,#333);box-shadow:none;animation:none}
 /* guarded kill switch */
@@ -458,7 +458,7 @@ body.demo .exdata{display:inline-block}
 
 /* ================= ON AIR STUDIO (Go Live · Voice FX · Sound FX) ================= */
 .nav-onair{color:#ffd0cc!important}
-body.oa-live .nav-onair .led{--l:var(--red)}body.oa-live .nav-onair .led{background:radial-gradient(circle at 35% 30%,#fff,var(--red) 40%,#600);box-shadow:0 0 10px var(--red)}
+body.oa-live .nav-onair .led{--l:#3a8dff}body.oa-live .nav-onair .led{background:radial-gradient(circle at 35% 30%,#fff,#3a8dff 40%,#0a3a8a);box-shadow:0 0 10px #3a8dff}
 #p-onair{overflow:auto}
 .oa-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:"voice sfx" "go go";gap:12px;align-items:start}
 .oa-golive{grid-area:go}.oa-voice{grid-area:voice}.oa-sfx{grid-area:sfx}
