@@ -525,24 +525,14 @@
     stage.classList.toggle('illum-blue', st.illum !== 'amber');
     holdPin();
   }
-  let lastDehMode = null;
   function fit() {
-    const d = DECKS[cur];
-    if (d.id === 'deh990' && window.ETB_DEH_MODE) {
-      const m = ETB_DEH_MODE();
-      if (lastDehMode && lastDehMode !== m) { lastDehMode = m; mount(cur, false); return; }
-      lastDehMode = m;
-    }
-    const w = Math.floor(stage.clientWidth), k = w / d.w; if (window.ETB_VIDEO) ETB_VIDEO.fit(); stage.style.height = (d.h * k) + 'px';
+    const d = DECKS[cur], w = Math.floor(stage.clientWidth), k = w / d.w; if (window.ETB_VIDEO) ETB_VIDEO.fit(); stage.style.height = (d.h * k) + 'px';
     const host = stage.parentElement;
     if (host && w) {
       const cs = getComputedStyle(host);
       const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
         + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
-      // On a phone the DEH-990 face is taller (big keys). Size the host to the current deck
-      // so swiping to a shorter skin does not leave a blank gap under it.
-      const phone = !!(window.ETB_DEH_MODE && ETB_DEH_MODE() === 'phone');
-      const maxH = phone ? (d.h * (w / d.w)) : Math.max(...DECKS.filter(x => ENABLED.includes(x.id)).map(x => x.h * (w / x.w)));
+      const maxH = Math.max(...DECKS.filter(x => ENABLED.includes(x.id)).map(x => x.h * (w / x.w)));
       host.style.minHeight = Math.ceil(maxH + pad) + 'px';
     }
     stage.querySelector('.face').style.transform = `scale(${k})`;
