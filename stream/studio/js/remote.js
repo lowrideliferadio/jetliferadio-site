@@ -730,14 +730,14 @@
       const pub = await publishedCopy();   // read it back from what the public website actually loads
       const live = pub && pub.tagline === want.tagline && pub.station === want.station;
       const partial = [];
-      if (keepTicker) partial.push('the TICKER was NOT published (the server keeps it only on this device; it needs the ticker update on the stream server)');
+      if (keepTicker) partial.push('the ticker was not published');
       if (keepFonts) partial.push('fonts, wording and borders were NOT published (server needs the studio engine update)');
       const shows = await saveShowDescs();
       if (shows.errors.length) partial.push('show descriptions were not all saved (' + shows.errors.join('; ') + ')');
       const hhmm = new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
       if (!live) { saveStat('Saved, but not confirmed live', 'warn'); say('SAVED on the server, but I could not confirm jetliferadio.com is serving it yet. Refresh the site in a few seconds' + (partial.length ? '; also ' + partial.join('; and ') : '') + '.', true, 15000); }
       else if (keepFonts || shows.errors.length) { saveStat('Published at ' + hhmm + ' — with something left unpublished', 'warn'); say('PUBLISHED, except ' + partial.join('; and ') + '.', true, 15000); }
-      else if (keepTicker) { saveStat('Published at ' + hhmm + ' — live on jetliferadio.com', 'ok'); say('Published and confirmed live on jetliferadio.com. The ticker bar is the only thing that did not publish — that needs a jlr-api restart, and I will not restart it until you say go.', false, 12000); }
+      else if (keepTicker) { saveStat('Published at ' + hhmm + ' — but the ticker was not published', 'warn'); say('Published and confirmed live on jetliferadio.com, except the ticker was not published.', true, 12000); }
       else { saveStat('Published at ' + hhmm + ' — live on jetliferadio.com', 'ok'); say('Published and confirmed live on jetliferadio.com' + (shows.saved ? ('. ' + shows.saved + ' show description' + (shows.saved === 1 ? '' : 's') + ' saved') : ''), false, 8000); }
       loadSettings();
     } catch (e) { saveStat('NOT SAVED', 'bad'); say(e.message, true, 15000); }
