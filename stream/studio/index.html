@@ -4,54 +4,92 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0b0a10">
+<meta name="theme-color" content="#0b0d12">
 <meta name="referrer" content="same-origin">
 <title>Studio · Jet Life Radio (DEMO · NOT CONNECTED)</title>
 <link rel="icon" href="../assets/favicon-32.png"><link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="css/remote.css?v=20261203-ticker"><link rel="stylesheet" href="css/dw-studio.css?v=std2">
+<link rel="stylesheet" href="../css/lrl-core.css?v=20261203-fix6"><link rel="stylesheet" href="../css/dw-skin.css?v=lrl3"><link rel="stylesheet" href="css/studio-cr.css?v=20261205-cr2">
 <script src="../js/theme.js" data-theme-url="../../theme.json"></script>
 </head>
-<body>
-<div class="demo-note" data-lr-demo role="note"><b>DEMO · SIMULATED STUDIO</b> — not connected to any server. Nothing is broadcast; the Mac studio app, decks and GO LIVE are simulated; listeners and tracks are samples. Real station: set API_BASE in stream/config.js.</div>
-<!-- ============ LOGIN ============ -->
+<body class="theme-et studio-cr">
+<!-- ============ LOGIN (control-room login card) ============ -->
 <section id="login" class="login" hidden>
-  <div class="unit">
+  <div class="plate box login-card unit">
     <i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>
-    <div class="unit-top"><img src="../assets/jlr-mark.png" alt="Jet Life Radio"><div><b>JET LIFE RADIO</b><small>STUDIO REMOTE</small></div><i class="led"></i></div>
-    <div class="vfd-win"><canvas id="loginVfd" data-w="600" data-h="120"></canvas><i class="glass"></i></div>
+    <div class="brand" style="min-width:0"><div class="logo"><img src="../assets/jlr-mark.png" alt="Jet Life Radio"></div><div><div class="word" style="font-size:20px">JET LIFE RADIO</div><div class="sub">STUDIO</div></div></div>
+    <div class="lcd vfd-win"><canvas id="loginVfd" data-w="600" data-h="120"></canvas></div>
     <form id="pwForm" class="lform" autocomplete="on">
-      <label>Account<input id="lUser" name="username" autocomplete="username" value="owner" autocapitalize="off" spellcheck="false"></label>
-      <label>PIN<input id="lPass" name="password" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" required minlength="6" maxlength="8" placeholder="6–8 digits" enterkeyhint="go"></label>
-      <button class="key big blue" type="submit">SIGN IN</button>
-      <button class="key ghost" type="button" id="pkBtn">⌁ SIGN IN WITH PASSKEY</button>
+      <input class="input" id="lUser" name="username" aria-label="Account" placeholder="Account (owner)" autocomplete="username" value="owner" autocapitalize="off" spellcheck="false" enterkeyhint="next">
+      <input class="input" id="lPass" name="password" aria-label="PIN" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" required minlength="6" maxlength="8" placeholder="PIN (6–8 digits)" enterkeyhint="go">
+      <button class="cap lit blue" type="submit">SIGN IN</button>
+      <button class="cap" type="button" id="pkBtn">⌁ SIGN IN WITH PASSKEY</button>
     </form>
     <form id="totpForm" class="lform" hidden autocomplete="one-time-code">
-      <label>6-digit code from your authenticator app<input id="lCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" class="code"></label>
-      <button class="key big blue" type="submit">VERIFY</button>
-      <button class="key ghost" type="button" id="pk2Btn" hidden>⌁ USE PASSKEY INSTEAD</button>
+      <input class="input code" id="lCode" aria-label="6-digit code from your authenticator app" placeholder="6-digit code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code">
+      <button class="cap lit blue" type="submit">VERIFY</button>
+      <button class="cap" type="button" id="pk2Btn" hidden>⌁ USE PASSKEY INSTEAD</button>
     </form>
     <p id="lMsg" class="lmsg" role="alert"></p>
     <p class="fine">HTTPS only · sessions are httpOnly + Secure · 5 wrong PINs lock the account for a while</p>
   </div>
 </section>
 
-<!-- ============ APP ============ -->
-<div id="app" hidden>
-  <header class="head">
-    <div class="head-unit">
-      <div class="vfd-win"><canvas id="headVfd" data-w="760" data-h="132"></canvas><i class="glass"></i></div>
-      <div class="head-side">
-        <button class="kill" id="killBtn" aria-label="KILL: tap = safe, hold 2 s = off air"><b>KILL</b><small>TAP SAFE · HOLD 2s OFF</small><i></i></button>
-        <button class="key sm" id="restoreBtn" hidden>RESTORE</button>
-      </div>
+<!-- ============ APP (same rig as the stream control room) ============ -->
+<div class="rig" id="app" hidden>
+  <header class="top plate">
+    <i class="screw tl"></i><i class="screw bl"></i><i class="screw tr"></i><i class="screw br"></i>
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="sideNav"><span></span><span></span><span></span></button>
+    <div class="brand">
+      <div class="logo"><img src="../assets/jlr-mark.png" alt="Jet Life Radio"></div>
+      <div><div class="word">JET LIFE RADIO</div><div class="sub">STUDIO · MAIN SITE</div></div>
     </div>
-    <div class="status-row"><span id="sAir" class="pill">AIR</span><span id="sLive" class="pill">LIVE IN</span><span id="sStudio" class="pill">MAC STUDIO</span><span id="sWs" class="pill">LINK</span><button id="menuUser" class="pill user"></button></div>
+    <div class="lcd hdr-lcd onair" id="onair"><div style="display:flex;align-items:center;gap:10px"><span class="bulb"></span>
+      <div><div class="digits glow-r" style="font-size:19px" id="onairTxt">ON AIR</div><div class="k glow-r" id="onairSrc" style="font-size:9px">AUTODJ</div></div></div></div>
+    <div class="lcd hdr-lcd np"><div class="k glow-c">NOW PLAYING · <span id="npShow">—</span></div>
+      <div style="display:flex;align-items:baseline;gap:10px"><div class="t glow-c" id="npT">—</div></div><div class="a" id="npA"></div></div>
+    <div class="lcd green hdr-lcd" style="width:178px;align-items:center"><div class="digits glow-g" style="font-size:26px" id="clock">00:00:00</div><div class="k glow-g" id="tz">CST · CHICAGO</div></div>
+    <a class="lcd amber hdr-lcd lisbox" id="lisBox" href="#air" title="Listeners"><div class="k glow-a"><i class="pulse-dot"></i>LISTENERS</div><div class="digits glow-a" style="font-size:22px" id="lis">0</div></a>
+    <div class="lcd amber hdr-lcd" style="width:104px"><div class="k glow-a">PEAK TODAY</div><div class="digits glow-a" style="font-size:19px" id="peak">0</div></div>
+    <div class="lcd gold hdr-lcd" style="width:104px"><div class="k glow-gold">ALL-TIME</div><div class="digits glow-gold" style="font-size:19px" id="peakAll">0</div></div>
+    <div class="kill" id="killBtn" role="button" tabindex="0" aria-label="KILL: tap = safe, hold 2 s = off air"><div class="dome">KILL</div><div class="cover"></div><div class="lbl">TAP SAFE · HOLD 2s OFF</div></div>
   </header>
 
-  <main id="views">
+  <div class="nav-backdrop" id="navBackdrop" hidden></div>
+  <nav class="side plate dark" id="sideNav" aria-label="Sections"><i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>
+    <button type="button" class="nav-close" id="navClose" aria-label="Close menu">✕ Close</button>
+    <div class="grp silk">STATION</div>
+    <a href="#air" data-go="air" class="on"><i class="led"></i>On Air</a>
+    <a href="#set" data-go="set"><i class="led"></i>Set List</a>
+    <a href="#lib" data-go="lib"><i class="led"></i>Library</a>
+    <a href="#pl" data-go="pl"><i class="led"></i>Playlists</a>
+    <a href="#vid" data-go="vid"><i class="led"></i>Videos</a>
+    <a href="#fix" data-go="fix"><i class="led"></i>Stream Fix</a>
+    <div class="grp silk">MAIN SITE</div>
+    <a href="#set2" data-go="set2" data-stgo="look"><i class="led"></i>Colours</a>
+    <a href="#set2" class="subnav" data-go="set2" data-stgo="type"><i class="led"></i>↳ Fonts</a>
+    <a href="#set2" class="subnav" data-go="set2" data-stgo="words"><i class="led"></i>↳ Wording</a>
+    <a href="#set2" class="subnav" data-go="set2" data-stgo="bg"><i class="led"></i>↳ Background</a>
+    <a href="#set2" class="subnav" data-go="set2" data-stgo="hero"><i class="led"></i>↳ Deck Pic</a>
+    <a href="#set2" class="subnav" data-go="set2" data-stgo="ticker"><i class="led"></i>↳ Ticker</a>
+    <a href="#set2" class="subnav" data-go="set2" data-stgo="player"><i class="led"></i>↳ Player Logo</a>
+    <a href="#set2" class="subnav" data-go="set2" data-stgo="home"><i class="led"></i>↳ Homepage</a>
+    <div class="grp silk">SYSTEM</div>
+    <a href="#set2" data-go="set2" data-stgo="sec"><i class="led"></i>Security</a>
+    <a href="../../" class="pubsite" target="_blank" rel="noopener"><i class="led"></i>Open main site ↗</a>
+    <a href="../" class="pubsite"><i class="led"></i>Control room ↗</a>
+    <div class="navfoot">
+      <div class="silk" style="margin-bottom:6px">STATUS</div>
+      <div class="statlist"><span id="sAir" class="pill">AIR</span><span id="sLive" class="pill">LIVE IN</span><span id="sStudio" class="pill">MAC STUDIO</span><span id="sWs" class="pill">LINK</span></div>
+      <button id="menuUser" class="cap user" type="button"></button>
+    </div>
+  </nav>
+
+  <main class="plate dark studio-main" id="views">
+    <div class="demo-note" data-lr-demo role="note"><b>DEMO · SIMULATED STUDIO</b> — not connected to any server. Nothing is broadcast; the Mac studio app, decks and GO LIVE are simulated; listeners and tracks are samples. Real station: set <code>API_BASE</code> in <code>stream/config.js</code>.</div>
     <!-- ON AIR -->
     <section data-view="air" class="view">
-      <div class="card np"><div class="art" id="npArt">ART</div><div><small id="npSrc">AUTO DJ</small><b id="npTitle">—</b><span id="npArtist"></span>
+      <div class="ph"><h1>ON AIR</h1><span class="simtag" data-lr-demo>DEMO · SIMULATED</span></div>
+      <div class="card npcard"><div class="art" id="npArt">ART</div><div><small id="npSrc">AUTO DJ</small><b id="npTitle">—</b><span id="npArtist"></span>
         <div class="prog"><i id="npBar"></i></div><small id="npTime"></small></div></div>
       <div class="card stdeck" id="studioDeck" data-fit="fit">
         <div class="stdeck-tools">
@@ -99,6 +137,20 @@
         <button class="key blue" data-do="skip">⏭ SKIP</button><button class="key" data-do="jingle">♪ JINGLE NEXT</button>
         <button class="key" data-do="id">ID NEXT</button><button class="key" data-do="jinglenow">♪ JINGLE NOW</button>
       </div>
+      <h3>Kill switch</h3>
+      <div class="card kill-row">
+        <div class="bigkill">
+          <div class="kill" id="killBig" role="button" tabindex="0" aria-label="KILL: tap = safe, hold 2 s = off air"><div class="dome">KILL</div><div class="cover"></div><div class="lbl">TAP SAFE · HOLD 2s OFF</div></div>
+          <div class="stage">
+            <div class="lcd" style="padding:12px 14px">
+              <div class="silk">STATE</div>
+              <div class="digits glow-g" style="font-size:22px" id="killState">NORMAL</div>
+              <div class="sub2" id="killDesc">Tap to go SAFE (cut live + mic). Hold 2 seconds for OFF AIR.</div>
+            </div>
+            <button class="key sm red" type="button" id="restoreBtn" hidden>RESTORE NORMAL AIR</button>
+          </div>
+        </div>
+      </div>
       <h3>Mac studio</h3>
       <div class="card studio" id="studioCard"></div>
       <h3>Rotation</h3>
@@ -107,6 +159,7 @@
 
     <!-- SET LIST -->
     <section data-view="set" class="view" hidden>
+      <div class="ph"><h1>SET LIST</h1><span class="sp"></span></div>
       <div class="row tabs"><button class="seg on" data-sub="queue">Queue</button><button class="seg" data-sub="up">Up next (AutoDJ)</button><button class="seg" data-sub="hist">History</button></div>
       <div class="card add"><input id="addQ" placeholder="Add from library…" autocomplete="off"><ul id="addList" class="pick"></ul></div>
       <ol id="queue" class="list drag" data-sub-view="queue"></ol>
@@ -116,6 +169,7 @@
 
     <!-- LIBRARY -->
     <section data-view="lib" class="view" hidden>
+      <div class="ph"><h1>LIBRARY</h1><span class="sp"></span></div>
       <div id="drop" class="drop"><input id="files" type="file" multiple accept=".mp3,.wav,.flac,.aac,.m4a,audio/*" hidden>
         <b>Drop music here</b><span>or <button class="link" id="pickFiles">choose files</button> · mp3 wav flac aac m4a · resumable</span>
         <div class="row"><select id="upType"><option value="music">Music</option><option value="jingle">Jingle</option><option value="id">Station ID</option><option value="promo">Promo</option><option value="sfx">Sound FX</option><option value="commercial">Commercial</option></select>
@@ -128,6 +182,7 @@
 
     <!-- PLAYLISTS -->
     <section data-view="pl" class="view" hidden>
+      <div class="ph"><h1>PLAYLISTS</h1><span class="sp"></span></div>
       <div class="row"><input id="plNew" placeholder="New playlist name"><button class="key sm" id="plAdd">CREATE</button></div>
       <ul id="pls" class="list"></ul>
       <div id="plOpen" hidden><h3 id="plName"></h3><ol id="plTracks" class="list drag"></ol></div>
@@ -136,6 +191,7 @@
 
     <!-- VIDEO -->
     <section data-view="vid" class="view" hidden>
+      <div class="ph"><h1>VIDEOS</h1><span class="sp"></span></div>
       <div class="drop" id="vdrop"><input id="vfiles" type="file" accept=".mp4,.webm,video/mp4,video/webm" multiple hidden><b>Upload clips for the video deck</b><span>mp4 / webm · converted to H.264 + poster · <button class="link" id="vpick">choose files</button></span></div>
       <ul id="vuploads" class="uploads"></ul>
       <div class="card storage" id="vstorage"></div>
@@ -144,6 +200,7 @@
 
     <!-- STREAM FIX -->
     <section data-view="fix" class="view" hidden>
+      <div class="ph"><h1>STREAM FIX</h1><span class="sp"></span></div>
       <div class="card health" id="health"></div>
       <button class="key big gold" id="autofix">⚡ AUTO FIX</button>
       <p class="muted small">Diagnoses lag, the empty DJ-live poll, memory, and two things mixed at once. Stops a failing /live poll if it is causing lag. Reconnects or restarts AutoDJ only if the encoder is actually dead. Does not restart Icecast and does not skip the song.</p>
@@ -160,6 +217,7 @@
 
     <!-- SETTINGS -->
     <section data-view="set2" class="view" hidden>
+      <div class="ph"><h1>MAIN SITE</h1><span class="sp"></span></div>
       <div class="row tabs sttabs"><button class="seg on" data-st="look">Colours</button><button class="seg" data-st="type">Fonts</button><button class="seg" data-st="words">Wording</button><button class="seg" data-st="bg">Background</button><button class="seg" data-st="hero">Deck Pic</button><button class="seg" data-st="ticker">Ticker</button><button class="seg" data-st="player">Player Logo</button><button class="seg" data-st="home">Homepage</button><button class="seg" data-st="sec">Security</button></div>
       <div class="settings-wrap">
         <div class="settings">
@@ -455,16 +513,11 @@
       </div>
     </section>
   </main>
-
-  <nav class="fkeys" aria-label="Sections">
-    <button data-go="air" class="on"><b>F1</b>ON AIR</button><button data-go="set"><b>F2</b>SET LIST</button><button data-go="lib"><b>F3</b>LIBRARY</button>
-    <button data-go="pl"><b>F4</b>PLAYLISTS</button><button data-go="vid"><b>F5</b>VIDEO</button><button data-go="fix"><b>F6</b>FIX</button><button data-go="set2"><b>F7</b>SETTINGS</button>
-  </nav>
 </div>
 <div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast" role="status"></div>
 <script src="../config.js?v=live2"></script><script src="../lr/demo-core.js?v=lrl3"></script><script src="../lr/mock.js?v=lrl3"></script><script src="../lr/bridge.js?v=lrl4"></script>
 <script src="js/identity.js?v=std2"></script><script src="js/vfd.js?v=std2"></script><script src="../../js/ticker.js?v=20261203-ticker"></script>
-<script src="js/remote.js?v=20261203-ticker"></script>
+<script src="js/remote.js?v=20261205-cr2"></script>
 </body>
 </html>

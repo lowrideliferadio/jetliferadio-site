@@ -33,18 +33,24 @@
   let hv = null, lv = null, t0 = performance.now();
   function seg(v, txt, x, y, h, col, n) { v.seg(txt.padEnd(n).slice(0, n), x, y, h, col, {ghost: 0.08}); }
   function scroll(txt, n, t) { if (txt.length <= n) return txt; const s = txt + '     '; const o = Math.floor(t * 4) % s.length; return (s + s).slice(o, o + n); }
+  const TZ = ((window.DW_STATION || {}).TIMEZONE) || 'America/Chicago';
+  function clockText() { try { return new Date().toLocaleTimeString('en-GB', {timeZone: TZ, hour12: false}); } catch (e) { return new Date().toLocaleTimeString('en-GB', {hour12: false}); } }
+  /* header LCDs (same strip as the stream control room) */
+  function paintHeader() {
+    const st = S.state, n = st.now.now || {}, mode = st.air.mode, live = !!st.now.live;
+    $('#onairTxt').textContent = mode === 'off' ? 'OFF AIR' : live ? 'LIVE' : mode === 'safe' ? 'SAFE' : 'ON AIR';
+    $('#onairSrc').textContent = mode === 'off' ? 'KILLED' : live ? 'LIVE DJ' : mode === 'safe' ? 'SAFETY LOOP' : 'AUTODJ';
+    $('#onair').classList.toggle('off', mode === 'off');
+    $('#npShow').textContent = live ? 'LIVE' : (st.show && st.show.name ? String(st.show.name).toUpperCase() : 'AUTODJ');
+    $('#npT').textContent = n.title || (window.DW_NAME || 'JET LIFE RADIO'); $('#npA').textContent = [n.artist, n.album].filter(Boolean).join(' · ');
+  }
   function drawHead() {
     requestAnimationFrame(drawHead); const t = (performance.now() - t0) / 1000;
     if (lv && !$('#login').hidden) { lv.begin('#020406'); seg(lv, scroll((window.DW_NAME || 'JET LIFE RADIO').toUpperCase() + ' STUDIO · SECURE ACCESS', 20, t), 14, 26, 44, '#53f0ff', 20); lv.label((window.DW_NAME || 'JET LIFE RADIO').toUpperCase(), 16, 100, 13, '#ffb84a', 'left', 0.9); lv.label('TLS · ARGON2 · 2FA', 584, 100, 13, '#6dff8a', 'right', 0.9); lv.end(0.8); }
-    if (!hv || $('#app').hidden || !S.state) return;
-    const st = S.state, n = st.now.now || {}, v = hv; v.begin('#020406');
-    const col = st.air.mode === 'off' ? '#ff4f6a' : st.air.mode === 'safe' ? '#ffb84a' : '#6dff8a';
-    v.label(st.air.mode === 'off' ? 'OFF AIR' : st.now.live ? 'LIVE' : st.air.mode === 'safe' ? 'SAFE' : 'AUTO DJ', 14, 18, 15, col);
-    v.label(`${st.listeners.current} LISTENING`, 746, 18, 15, '#53f0ff', 'right');
-    seg(v, scroll(`${n.artist ? n.artist + ' - ' : ''}${n.title || (window.DW_NAME || 'JET LIFE RADIO')}`.toUpperCase(), 22, t), 14, 40, 44, col, 22);
+    if ($('#app').hidden || !S.state) return;
+    const st = S.state, n = st.now.now || {};
     const el = (n.elapsed || 0) + (Date.now() / 1000 - S.stateAt), d = n.duration || 0;
-    v.box(14, 104, 600, 6, '#2f9bff', 0.18, true); if (d) v.box(14, 104, 600 * Math.min(1, el / d), 6, '#2f9bff', 1, true);
-    v.label(d ? `${mmss(el)} / ${mmss(d)}` : 'LIVE', 746, 108, 14, '#ffb84a', 'right'); v.end(0.85);
+    const ck = $('#clock'); if (ck) { const c = clockText(); if (ck.textContent !== c) ck.textContent = c; }
     const pb = $('#npBar'); if (pb && d) pb.style.width = Math.min(100, el / d * 100) + '%';
     const sb = $('#stdeckBar'); if (sb) sb.style.width = d ? (Math.min(100, el / d * 100) + '%') : '0';
     const tm = $('#npTime'); if (tm) tm.textContent = d ? `${mmss(el)} / ${mmss(d)} · ${mmss(Math.max(0, d - el))} left` : '';
@@ -80,16 +86,31 @@
     try { S.me = await api('/api/auth/me'); } catch (e) { return showLogin(); }
     $('#login').hidden = true; $('#app').hidden = false; $('#menuUser').textContent = S.me.user.toUpperCase() + (S.me.role === 'dj' ? ' · DJ' : '');
     document.body.classList.toggle('is-dj', S.me.role !== 'owner');
-    if (!hv) hv = new VFD($('#headVfd'), 760, 132); setTimeout(() => hv.resize(), 50);
     await refresh(); connectWs(); go(location.hash.slice(1) || 'air');
   }
   addEventListener('resize', () => { hv && hv.resize(); lv && lv.resize(); });
   function go(v) {
-    if (!$(`[data-view="${v}"]`)) v = 'air'; S.view = v; location.hash = v;
-    $$('[data-view]').forEach(s => s.hidden = s.dataset.view !== v); $$('.fkeys button').forEach(b => b.classList.toggle('on', b.dataset.go === v));
+    if (!$(`[data-view="${v}"]`)) v = 'air';
+    const same = S.view === v;
+    const dirty = !!(S.draft && $('#save') && $('#save').classList.contains('dirty'));
+    S.view = v; location.hash = v;
+    $$('[data-view]').forEach(s => s.hidden = s.dataset.view !== v); markNav(); closeNav();
+    const mn = $('#views'); if (mn && !same) mn.scrollTop = 0;
+    /* Stay on the unsaved main-site draft when flipping editor tabs in the sidebar. */
+    if (same && v === 'set2') return;
+    if (v === 'set2' && dirty) return;
     ({lib: loadLib, pl: loadPl, vid: loadVid, fix: loadHealth, set2: loadSettings}[v] || (() => {}))();
   }
-  $$('.fkeys button').forEach(b => b.onclick = () => go(b.dataset.go));
+  /* sidebar (same drawer as the stream control room) */
+  function closeNav() { document.body.classList.remove('nav-open'); const b = $('#menuBtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  function markNav() {
+    const tab = ($('[data-st].on') || {dataset: {}}).dataset.st || 'look';
+    $$('#sideNav a[data-go]').forEach(a => a.classList.toggle('on', a.dataset.go === S.view && (a.dataset.go !== 'set2' || a.dataset.stgo === tab)));
+  }
+  $('#menuBtn').onclick = () => { const o = !document.body.classList.contains('nav-open'); document.body.classList.toggle('nav-open', o); $('#menuBtn').setAttribute('aria-expanded', String(o)); };
+  $('#navBackdrop').onclick = closeNav; $('#navClose').onclick = closeNav;
+  $$('#sideNav a[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.go); if (a.dataset.stgo) { const t = $(`[data-st="${a.dataset.stgo}"]`); if (t) t.click(); } markNav(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeNav(); });
 
   let _rBusy = false, _rAgain = false;
   async function refresh() {
@@ -119,14 +140,17 @@
   setInterval(() => !$('#app').hidden && !document.hidden && refresh().catch(() => {}), 20000);
 
   let paintStudioDeck = () => {};
-  function renderLis() { const l = S.state.listeners; $('#lisNow').textContent = l.current; $('#lisPeak').textContent = l.peak_today; $('#lisAll').textContent = l.peak_all_time; }
+  function renderLis() { const l = S.state.listeners; $('#lisNow').textContent = l.current; $('#lisPeak').textContent = l.peak_today; $('#lisAll').textContent = l.peak_all_time; $('#lis').textContent = l.current; $('#peak').textContent = l.peak_today; $('#peakAll').textContent = l.peak_all_time; }
   function render() {
     const st = S.state, n = st.now.now || {};
     $('#npTitle').textContent = n.title || '—'; $('#npArtist').textContent = n.artist || ''; $('#npSrc').textContent = st.now.live ? 'LIVE' : (st.show ? 'SHOW · ' + st.show.name : 'AUTO DJ');
     $('#npArt').style.backgroundImage = n.art ? `url(${window.DW_LR.abs(n.art)})` : ''; renderLis();
     $('#sAir').className = 'pill ' + (st.air.mode === 'off' ? 'bad' : st.air.mode === 'safe' ? 'warn' : 'ok'); $('#sAir').textContent = 'AIR · ' + st.air.mode.toUpperCase();
     $('#sLive').className = 'pill ' + (st.air.live_connected ? 'ok' : ''); $('#restoreBtn').hidden = st.air.mode === 'normal';
-    renderStudio(); renderSet(); renderRot(); paintStudioDeck();
+    const ks = $('#killState'), kd = $('#killDesc');
+    if (ks) { ks.textContent = st.air.mode === 'off' ? 'OFF AIR' : st.air.mode === 'safe' ? 'SAFE' : 'NORMAL'; ks.className = 'digits ' + (st.air.mode === 'off' ? 'glow-r' : st.air.mode === 'safe' ? 'glow-a' : 'glow-g'); }
+    if (kd) kd.textContent = st.air.mode === 'off' ? 'Station is off air. Restore to return to AutoDJ.' : st.air.mode === 'safe' ? 'Live + mic cut, AutoDJ on air. Restore for normal.' : 'Tap to go SAFE (cut live + mic). Hold 2 seconds for OFF AIR.';
+    renderStudio(); renderSet(); renderRot(); paintStudioDeck(); paintHeader();
   }
   function renderStudio() {
     const s = S.state.studio, box = $('#studioCard'); $('#sStudio').className = 'pill ' + (s.connected ? 'ok' : '');
@@ -141,13 +165,19 @@
     if (/kill|golive/.test(b.dataset.cmd) && !await confirmSheet(b.textContent.trim(), 'Send this to the Mac studio app now?', 'SEND', b.dataset.cmd.includes('kill'))) return;
     try { const r = await api('/api/studio/cmd', {method: 'POST', json: {cmd: b.dataset.cmd, deck: b.dataset.deck}}); toast(r.ok ? (window.DW_LR.demo ? 'Done (simulated Mac, demo)' : 'Done on the Mac') : 'Mac said: ' + r.detail, !r.ok); } catch (err) { toast(err.message, true); } };
 
-  /* KILL: tap = safe, hold 2 s = off air (server-side, logged) */
-  (function () { const k = $('#killBtn'); let tm = 0, held = false;
+  /* KILL: tap = safe, hold 2 s = off air (server-side, logged). Same switch in the header and on On Air. */
+  const toastKill = () => toast('Hold the KILL switch for 2 seconds to go OFF AIR; a quick tap goes SAFE.');
+  function bindKill(k) {
+    if (!k) return;
+    let tm = 0, held = false;
     const down = e => { e.preventDefault(); held = false; k.classList.add('arm'); tm = setTimeout(async () => { held = true; k.classList.remove('arm'); k.classList.add('fired');
       try { await api('/api/kill', {method: 'POST', json: {stage: 'off', reason: 'remote hold'}}); toast('OFF AIR'); } catch (err) { toast(err.message, true); } soon(); }, 2000); };
     const up = async () => { clearTimeout(tm); k.classList.remove('arm'); if (held) { setTimeout(() => k.classList.remove('fired'), 800); return; }
       try { await api('/api/kill', {method: 'POST', json: {stage: 'safe', reason: 'remote tap'}}); toast('SAFE: live + mic cut, AutoDJ on air'); } catch (err) { toast(err.message, true); } soon(); };
-    k.addEventListener('pointerdown', down); k.addEventListener('pointerup', up); k.addEventListener('pointerleave', () => { clearTimeout(tm); k.classList.remove('arm'); }); })();
+    k.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toastKill(); } });
+    k.addEventListener('pointerdown', down); k.addEventListener('pointerup', up); k.addEventListener('pointerleave', () => { clearTimeout(tm); k.classList.remove('arm'); });
+  }
+  bindKill($('#killBtn')); bindKill($('#killBig'));
   $('#restoreBtn').onclick = async () => { if (!await confirmSheet('RESTORE', 'Return to normal operation?', 'RESTORE')) return; await api('/api/kill', {method: 'POST', json: {stage: 'restore', reason: 'remote'}}); soon(); };
 
   $$('[data-do]').forEach(b => b.onclick = async () => { const a = b.dataset.do;
@@ -572,7 +602,7 @@
   $('#socialAdd').onclick = () => { S.draft.socials.push({label: '', url: ''}); renderSocialEd(); };
   $('#socialEd').onclick = e => { const b = e.target.closest('[data-sdel]'); if (b) { S.draft.socials.splice(+b.dataset.sdel, 1); renderSocialEd(); changed(); } };
   $$('[data-st]').forEach(b => b.onclick = () => { $$('[data-st]').forEach(x => x.classList.toggle('on', x === b)); $$('[data-st-view]').forEach(v => v.hidden = v.dataset.stView !== b.dataset.st);
-    S.bgTab = b.dataset.st === 'bg'; bgPreviewShape(); pushPreview(); });
+    S.bgTab = b.dataset.st === 'bg'; bgPreviewShape(); pushPreview(); markNav(); });
   $('#tickAdd') && ($('#tickAdd').onclick = () => { if (!S.draft) return; ensureTicker(S.draft); S.draft.ticker.items.push(''); renderTickItems(); changed(); });
   $('#tickItems') && ($('#tickItems').onclick = e => { const b = e.target.closest('[data-tdel]'); if (!b || !S.draft || !S.draft.ticker) return; S.draft.ticker.items.splice(+b.dataset.tdel, 1); if (!S.draft.ticker.items.length) S.draft.ticker.items = ['JET LIFE RADIO']; renderTickItems(); renderTickPreview(); changed(); });
   $('#tickReset') && ($('#tickReset').onclick = () => { if (!S.draft) return; S.draft.ticker = JSON.parse(JSON.stringify(TICKER_DEF)); fillForm(); changed(); toast('Ticker reset to JET LIFE RADIO + now playing — SAVE to keep it'); });
