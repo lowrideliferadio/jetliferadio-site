@@ -54,6 +54,13 @@
      created once only, and only after the context is running; if it is not running within
      ~1s, leave the element un-routed so speakers still work and use the fallback meter.
      Never swap the element while playing. crossOrigin is set once, before any src. */
+  /* Playback-only audio session. This page never opens a microphone, so tell iOS it is plain music playback.
+     'playback' keeps the car on normal stereo Bluetooth (A2DP) instead of the muffled hands-free call profile (HFP).
+     Set before every play() and reconnect, because Safari can drop it when the session is interrupted.
+     It is synchronous and does not touch the user-gesture rule for au.play(). */
+  function lockPlaybackSession() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (_) {} }
+  const IOSUA = /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  lockPlaybackSession();
   const au = new Audio();
   au.crossOrigin = 'anonymous';
   au.preload = 'none';
@@ -191,6 +198,7 @@
   function srcUrl(i) { if (window.ETB_STREAMS) return ETB_STREAMS.pick().url; const u = SOURCES[i] || SOURCES[0]; return u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(); }   // HLS (iPhone, only when live) / low / MP3 picker: js/streams.js
   function startSrc(force) {
     if (!P.want) return Promise.resolve();
+    lockPlaybackSession();
     if (P.starting && P.inflight) return P.inflight;                 // play() already in flight — do not touch src
     if (!force && hasOpenSession()) {                                // session still alive — just play(), never a new ?t=
       return Promise.resolve(au.play()).catch(e => { if (e && e.name === 'AbortError') return; throw e; });
@@ -227,7 +235,7 @@
       applyVol();        // unMute + volume, still in the same gesture
       return;
     }
-    P.want = true;
+    P.want = true; lockPlaybackSession();
     if (!ac && !nativeOnly) ac = makeAC();
     resumeAC();                                                      // same tick as play(); do not await
     window.dispatchEvent(new Event('etb:radio-play'));
@@ -894,12 +902,12 @@
   let HERO_MUTE = true;   // default ON: deck video must not play over the radio
   function silenceHero(v) {
     if (!v) return;
-    v.muted = true; v.defaultMuted = true; v.volume = 0; v.setAttribute('muted', '');
+    v.muted = true; v.defaultMuted = true; v.volume = 0; v.setAttribute('muted', ''); try { v.disableRemotePlayback = true; } catch (_) {}
     try { const tr = v.audioTracks; if (tr) for (let i = 0; i < tr.length; i++) tr[i].enabled = false; } catch (_) {}
   }
   function armHeroVideo(v, poster) {
     if (!v) return;
-    const apply = () => { if (HERO_MUTE) silenceHero(v); };
+    const apply = () => { if (HERO_MUTE || IOSUA) silenceHero(v); };   // iPhone: a deck video must never be unmuted, it would take the audio session
     v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
     v.setAttribute('autoplay', ''); v.setAttribute('loop', '');
     v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.setAttribute('preload', 'auto');

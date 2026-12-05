@@ -152,7 +152,7 @@ registerProcessor('pod-chan',PodChan);`;
     if (P.devices.some(d => d.label) || P.outputs.some(d => d.label)) return true;
     let state = '';
     try { const perm = await navigator.permissions.query({name: 'microphone'}); state = perm.state; } catch (e) {}
-    if (state === 'granted' || P.permAsked) {
+    if ((state === 'granted' || P.permAsked) && (!navigator.userActivation || navigator.userActivation.isActive)) {   // no silent mic open on page load: only inside a user tap
       try { const s = await navigator.mediaDevices.getUserMedia({audio: true}); s.getTracks().forEach(t => t.stop()); P.permAsked = true; await listDevices(); return P.devices.some(d => d.label); } catch (e) {}
     }
     if (!P.permPrompted) {
