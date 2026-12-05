@@ -70,9 +70,12 @@
   function hookGraph() {
     if (routed || mediaSrc || nativeOnly) return;
     if (!ac || ac.state !== 'running') return;
+    // iOS Safari outputs SILENCE for an HLS element routed through Web Audio, so HLS always stays on the plain element.
+    if (window.ETB_STREAMS && ETB_STREAMS.kind === 'hls') { nativeOnly = true; AUDIBLE_PATH = PATH_ELEM; return; }
     try {
       mediaSrc = ac.createMediaElementSource(au);
       routed = true;
+      if (window.ETB_STREAMS) ETB_STREAMS.st.noHls = true;   // a routed element can never play HLS later
     } catch (_) {
       mediaSrc = null;
       return;
@@ -171,7 +174,7 @@
     if (hasOpenSession() && (st.playing || !au.paused || au.readyState >= 2)) return true;
     return false;
   }
-  function srcUrl(i) { const u = SOURCES[i] || SOURCES[0]; return u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(); }
+  function srcUrl(i) { if (window.ETB_STREAMS) return ETB_STREAMS.pick().url; const u = SOURCES[i] || SOURCES[0]; return u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(); }   // HLS (iPhone, only when live) / low / MP3 picker: js/streams.js
   function startSrc(force) {
     if (!P.want) return Promise.resolve();
     if (P.starting && P.inflight) return P.inflight;                 // play() already in flight — do not touch src
@@ -254,7 +257,22 @@
   au.addEventListener('progress', () => { if (bufEnd() > P.lastBuf + 0.01 || au.readyState >= 2) markProgress(); });
   au.addEventListener('loadeddata', markProgress);
   au.addEventListener('canplay', markProgress);
-  au.addEventListener('error', () => { if (P.want && !P.starting) scheduleReconnect('error'); });
+  au.addEventListener('error', () => { if (window.ETB_STREAMS) ETB_STREAMS.onError(); if (P.want && !P.starting) scheduleReconnect('error'); });
+  /* Real stall (not a frozen currentTime): 'waiting' for 8 s with nothing buffered ahead -> next source down (hls/mp3 -> mobile-low). */
+  let stallT = 0;
+  const clearStall = () => { clearTimeout(stallT); stallT = 0; };
+  au.addEventListener('waiting', () => {
+    if (!P.want || stallT || !window.ETB_STREAMS) return;
+    stallT = setTimeout(() => {
+      stallT = 0;
+      if (!P.want || P.starting || au.paused || au.readyState >= 3 || document.visibilityState !== 'visible') return;
+      if (!ETB_STREAMS.onStall()) return;
+      stopTap(); setStatus('Weak signal — switching stream');
+      P.starting = true; au.src = srcUrl(0);
+      Promise.resolve(au.play()).catch(() => {}).finally(() => { P.starting = false; });
+    }, 8000);
+  });
+  ['playing', 'canplaythrough', 'pause'].forEach(ev => au.addEventListener(ev, () => { if (ev === 'pause' || au.readyState >= 3) clearStall(); }));
   au.addEventListener('ended', () => { if (P.want && !P.starting) scheduleReconnect('ended'); });
   addEventListener('etb:video-play', () => { if (PRE && window.ETB_TEST && ETB_TEST.radioHold && ETB_TEST.radioHold()) return; if (P.want || st.playing) stop(); });   // one audio source at a time
   // If we still want playback and the element paused without an error (iOS interrupt), resume play() on the SAME src.
@@ -289,7 +307,7 @@
     ETB_TEST.on('stopped', () => { if (!P.want) { st.playing = false; setStatus(''); sync(); } });
   }
   ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { tryHookFromGesture(); }, {passive: true}));   // iOS can suspend/interrupt the context
-  function sync() { document.documentElement.classList.toggle('playing', st.playing); document.documentElement.classList.toggle('test-track', !!(PRE && st.playing)); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
+  function sync() { if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState = st.playing ? 'playing' : 'paused'; } catch (_) {} } document.documentElement.classList.toggle('playing', st.playing); document.documentElement.classList.toggle('test-track', !!(PRE && st.playing)); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
 
   /* viz3: Lowride Life Radio's muted decode tap, ported as-is (js/app.js there). iPhone Safari does not feed
      AnalyserNode from a live Icecast stream through createMediaElementSource, and the tick2 hook can leave the
@@ -317,6 +335,7 @@
   }
   function startTap() {
     if (tap.on || !P.want || !ac || !SOURCES[0]) return;
+    if (window.ETB_STREAMS && ETB_STREAMS.kind !== 'mp3') return;   // HLS / mobile-low: no second MP3 download (saves bandwidth on weak signal)
     if (tap.failAt && performance.now() - tap.failAt < 4000) return;
     tap.on = true; tap.ab = new AbortController();
     if (!tap.an) {
