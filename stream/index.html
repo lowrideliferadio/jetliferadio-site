@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/favicon-48.png" sizes="48x48">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <script>try{var u=localStorage.getItem("jlr.ui.size");if(u==="compact"||(!u&&innerWidth>900&&innerWidth<1900&&/Macintosh|Windows|Linux/.test(navigator.userAgent)&&!/Mobile/.test(navigator.userAgent)))document.documentElement.classList.add("ui-compact")}catch(e){}</script>
-<link rel="stylesheet" href="css/lrl-core.css?v=20261205-blue">
+<link rel="stylesheet" href="css/lrl-core.css?v=20261207-delaf">
 <link rel="stylesheet" href="css/podcast.css?v=20261203-podvid">
 <style id="bx-css">
 .bx-panel{display:flex;flex-direction:column;gap:.5rem;margin:.75rem 0}
@@ -578,7 +578,19 @@
             <div style="flex:1;min-width:0"><div class="ttl" id="lvT" style="font-size:18px">—</div><div class="sub2" id="lvA" style="font-size:13px">—</div>
               <div class="lcd amber" style="padding:6px 10px;margin-top:8px;display:flex;justify-content:space-between"><span class="silk glow-a">REMAINING</span><span class="digits glow-a" id="lvRem" style="font-size:20px">-0:00</span></div></div></div>
           <div class="silk" style="margin:12px 0 4px">PROGRAM L / R</div><div class="vu" id="vuL"></div><div class="vu" id="vuR" style="margin-top:4px"></div></div>
-        <div class="box plate" style="grid-column:1/-1;flex:none;min-height:min-content" id="fixOps"><h3><i class="led on amber"></i>STREAM FIX<span style="flex:1"></span><button class="cap amber lit" id="autoFix">⚡ AUTO FIX</button></h3>
+        <div class="box plate" style="grid-column:1/-1;flex:none;min-height:min-content" id="fixOps"><h3><i class="led on amber"></i>STREAM FIX<span style="flex:1"></span><button class="cap amber lit" id="autoFix" title="Run one full check and fix pass now">⚡ FIX NOW</button></h3>
+          <div class="af-box lcd" id="afBox">
+            <button class="sn-switch af-sw" id="afSwitch" type="button" role="switch" aria-checked="false" aria-label="Auto-Fix on or off">
+              <span class="sn-plate"><span class="sn-lbl on">ON</span><span class="sn-lbl off">OFF</span><span class="sn-rocker"><i></i></span></span>
+              <span class="sn-cap">AUTO-FIX</span></button>
+            <div class="af-body">
+              <div class="silk"><i class="led" id="afLed"></i> SELF-HEALING WATCHDOG · JET LIFE STREAM ONLY</div>
+              <div class="digits" id="afHead" style="font-size:15px">…</div>
+              <div class="af-last" id="afLast"></div>
+              <div class="af-probs" id="afProbs" style="display:none"></div>
+              <div class="af-log" id="afLog" role="log" aria-live="polite"></div>
+            </div>
+          </div>
           <div id="fixHealth" style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:10px"></div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
             <span class="silk">REBUFFER</span><button class="cap" data-op="rebuffer" data-level="normal">Normal</button><button class="cap" data-op="rebuffer" data-level="safe">Safe</button><button class="cap" data-op="rebuffer" data-level="max">Max</button>
@@ -775,7 +787,7 @@
 <script src="lr/demo-core.js?v=lrl3"></script>
 <script src="lr/mock.js?v=lrl3"></script>
 <script src="lr/bridge.js?v=lrl4"></script>
-<script src="lr/app.js?v=lrl4"></script>
+<script src="lr/app.js?v=lrl5-delaf"></script>
 <script src="lr/onair.js?v=20261205-playback1"></script>
 <script src="lr/podcast.js?v=20261205-playback1"></script>
 <script src="lr/schedule-edit.js?v=lrl3"></script>

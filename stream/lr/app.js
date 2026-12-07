@@ -217,13 +217,13 @@ async function loadLib(opts) {
     : '';
   $('#tracks').innerHTML = `<tr><th><input type="checkbox" id="tagChkAll" title="Select all"></th><th></th><th>Title / Artist</th>${hostTh}<th class="lib-qacts">Queue</th><th>Type</th><th>Length</th><th>Loudness</th><th>BPM</th><th>Plays</th><th>Added</th></tr>` +
     rows.map((r, i) => `<tr data-id="${r.id}" class="${SEL === r.id ? 'sel' : ''}"><td><input type="checkbox" class="tag-chk" data-id="${r.id}" aria-label="Select ${esc(r.title)}"></td><td><img class="art" src="${r.art ? window.DW_LR.abs(r.art) : window.DW_LR.art(r.id)}" alt="${esc(r.title || 'Album art')}" loading="lazy"></td><td><div class="ttl">${esc(r.title)}</div><div class="sub2">${esc(r.artist)}</div></td>${LIBF.hosts ? `<td><span class="tag" style="background:#0B1220;color:#7EC8E3;border:1px solid #7EC8E3">${esc(r.host || 'Host')}</span></td>` : ''}
-      <td class="lib-qacts"><button type="button" class="lib-qbtn" data-act="next" data-id="${r.id}" title="Play next" aria-label="Play next: ${esc(r.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 5.5v13l9.5-6.5L5 5.5zm11 0h3v13h-3z"/></svg></button><button type="button" class="lib-qbtn" data-act="end" data-id="${r.id}" title="Add to queue" aria-label="Add to queue: ${esc(r.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6h10v2H4V6zm0 5h10v2H4v-2zm0 5h7v2H4v-2zm11-1h3v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg></button></td>
+      <td class="lib-qacts"><button type="button" class="lib-qbtn" data-act="next" data-id="${r.id}" title="Play next" aria-label="Play next: ${esc(r.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 5.5v13l9.5-6.5L5 5.5zm11 0h3v13h-3z"/></svg></button><button type="button" class="lib-qbtn" data-act="end" data-id="${r.id}" title="Add to queue" aria-label="Add to queue: ${esc(r.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6h10v2H4V6zm0 5h10v2H4v-2zm0 5h7v2H4v-2zm11-1h3v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg></button>${r.host_segment ? '' : `<button type="button" class="lib-qbtn lib-del" data-act="del" data-id="${r.id}" title="Delete from station (moves to trash, kept 7 days)" aria-label="Delete ${esc(r.title)} from the station"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 7h10v2H7V7zm2 3h2v8H9v-8zm4 0h2v8h-2v-8zM9 4h6l1 2h4v2H4V6h4l1-2z"/></svg></button>`}</td>
       <td><span class="tag t-${r.type}">${TYPES[r.type] || r.type || ''}</span></td><td class="num">${fmt(r.duration)}</td><td class="sub2">${r.lufs != null ? r.lufs.toFixed(1) + ' LUFS · ' + (r.gain_db >= 0 ? '+' : '') + r.gain_db.toFixed(1) + ' dB' : '—'}</td>
       <td class="sub2">${r.bpm ? r.bpm.toFixed(0) : '—'}</td><td class="sub2">${r.plays || 0}</td><td class="sub2">${new Date(r.added_at * 1000).toLocaleDateString()}</td></tr>`).join('') + emptyRow;
   $$('#tracks tr[data-id]').forEach(tr => {
     tr.onclick = e => { if (e.target.closest('input, .lib-qbtn')) return; SEL = +tr.dataset.id; $$('#tracks tr').forEach(x => x.classList.toggle('sel', x === tr)); };
     tr.ondblclick = e => { if (e.target.closest('.lib-qbtn')) return; qadd(0, +tr.dataset.id); };
-    tr.querySelectorAll('.lib-qbtn').forEach(b => { b.onclick = e => { e.preventDefault(); e.stopPropagation(); SEL = +b.dataset.id; qadd(b.dataset.act === 'next' ? 0 : null, +b.dataset.id); }; });
+    tr.querySelectorAll('.lib-qbtn').forEach(b => { b.onclick = e => { e.preventDefault(); e.stopPropagation(); SEL = +b.dataset.id; if (b.dataset.act === 'del') { libDelete(+b.dataset.id); return; } qadd(b.dataset.act === 'next' ? 0 : null, +b.dataset.id); }; });
   });
   const all = $('#tagChkAll'); if (all) all.onchange = () => $$('#tracks .tag-chk').forEach(c => c.checked = all.checked);
   loadQueue(); loadHist();
@@ -738,6 +738,74 @@ $('#loginF').onsubmit = async e => { e.preventDefault();
     document.body.classList.remove('need-login'); $('#totp').hidden = true; show(location.hash.slice(1) || 'library'); if (window.mgrAfterLogin) window.mgrAfterLogin();
   } catch (x) { $('#loginErr').textContent = /429|locked/i.test(x.message) ? 'Too many attempts — wait and try again' : 'Wrong PIN or code'; } };
 
+/* ---------------- LIBRARY DELETE (staff only; file goes to the trash folder for 7 days) ---------------- */
+function errDetail(e) {
+  let msg = (e && e.message) ? e.message : String(e || 'error');
+  try { const j = JSON.parse(msg); if (j && j.detail) msg = Array.isArray(j.detail) ? (j.detail[0].msg || JSON.stringify(j.detail)) : j.detail; } catch (x) {}
+  return msg === 'auth' ? 'Sign in first (staff only).' : msg;
+}
+async function libDelete(trackId) {
+  const id = trackId || SEL;
+  if (!id) { alert('Select a track first.'); return; }
+  const row = (window._LIBROWS || []).find(r => r.id === id) || {};
+  const title = ((row.title || 'this track') + (row.artist ? ' — ' + row.artist : '')).trim();
+  if (!confirm('Are you sure?\n\nDelete “' + title + '”?\n\nIt leaves rotation, the queue and the library right now. The file moves to the trash folder and can be put back for 7 days.')) return;
+  const tr = document.querySelector('#tracks tr[data-id="' + id + '"]');
+  if (tr) tr.classList.add('lib-del-pending');
+  try {
+    await api('/api/library/' + id, {method:'DELETE'});
+    if (tr) tr.remove();
+    if (SEL === id) SEL = null;
+    if (window._LIBROWS) window._LIBROWS = window._LIBROWS.filter(r => r.id !== id);
+    if (typeof toastCR === 'function') toastCR('Moved to trash (kept 7 days)');
+    loadQueue().catch(() => {});
+  } catch (e) {
+    if (tr) tr.classList.remove('lib-del-pending');
+    alert(errDetail(e));
+  }
+}
+
+/* ---------------- AUTO-FIX switch (STREAM FIX panel) ---------------- */
+let AF = null;
+function afWhen(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000), opt = {timeZone:'America/Chicago'};
+  const day = d.toLocaleDateString('en-US', opt) === new Date().toLocaleDateString('en-US', opt) ? '' : d.toLocaleDateString('en-US', {...opt, month:'short', day:'numeric'}) + ' ';
+  return day + d.toLocaleTimeString('en-US', {...opt, hour:'numeric', minute:'2-digit'}) + ' CT';
+}
+function paintAutofix(a) {
+  AF = a; const sw = $('#afSwitch'); if (!sw || !a) return;
+  const on = !!a.enabled; sw.classList.toggle('on', on); sw.setAttribute('aria-checked', on);
+  const st = a.status || {}, probs = (st.problems || []).filter(Boolean);
+  let head, cls;
+  if (st.stale) { head = on ? 'ON — waiting for the watchdog…' : 'OFF'; cls = ''; }
+  else if (probs.length) { head = on ? 'ON — FIXING' : 'OFF — PROBLEM DETECTED'; cls = on ? 'amber' : 'red'; }
+  else { head = on ? 'ON — WATCHING, ALL CLEAR' : 'OFF — ALERTS ONLY, ALL CLEAR'; cls = on ? 'green' : ''; }
+  $('#afHead').textContent = head; $('#afHead').className = 'digits ' + (cls === 'green' ? 'glow-g' : cls === 'amber' ? 'glow-a' : '');
+  $('#afLed').className = 'led' + (on ? ' on ' + (probs.length ? 'amber' : 'green') : '');
+  const lf = a.last_fix;
+  $('#afLast').textContent = lf ? `Last fix: ${lf.what} — ${afWhen(lf.ts)}` : 'Last fix: none yet';
+  $('#afProbs').textContent = probs.length ? (on ? 'Seen: ' : 'ALERT (not fixing): ') + probs.join(' · ') : '';
+  $('#afProbs').style.display = probs.length ? '' : 'none';
+  $('#afLog').innerHTML = (a.events || []).slice(0, 6).map(e => `<div class="af-ev ${esc(e.kind)}"><span>${esc(afWhen(e.ts))}</span> ${e.kind === 'fix' ? '🔧' : e.kind === 'alert' ? '⚠' : '·'} ${esc(e.what)}</div>`).join('') || '<div class="af-ev">No events yet.</div>';
+}
+async function loadAutofix() {
+  if (!$('#afSwitch')) return;
+  if (!DEMO && !$('#p-live').classList.contains('on') && AF) return;
+  try { paintAutofix(await api('/api/autofix', {silent:true})); } catch (e) { if ($('#afHead')) $('#afHead').textContent = e.message === 'auth' ? 'Sign in to use Auto-Fix' : 'Auto-Fix unavailable'; }
+}
+if ($('#afSwitch')) {
+  $('#afSwitch').onclick = async () => {
+    const sw = $('#afSwitch'); if (sw.classList.contains('busy')) return;
+    const next = !(AF ? AF.enabled : sw.classList.contains('on'));
+    if (!next && !confirm('Turn Auto-Fix OFF?\n\nThe stream will still be watched and problems will show here, but nothing is fixed until you turn it back on.')) return;
+    sw.classList.add('busy');
+    try { paintAutofix(await api('/api/autofix', {method:'PUT', body:JSON.stringify({enabled: next})})); if (typeof toastCR === 'function') toastCR('Auto-Fix ' + (next ? 'ON' : 'OFF')); }
+    catch (e) { alert(errDetail(e)); } finally { sw.classList.remove('busy'); }
+  };
+  setInterval(loadAutofix, 5000); loadAutofix();
+}
+
 /* ---------------- STREAM FIX (Live Control) ---------------- */
 const OPN = {rebuffer:'Rebuffer', reconnect:'Reconnect source', restart_autodj:'Restart AutoDJ', restart_icecast:'Restart Icecast', skip:'Skip bad track', safety_on:'Safety loop ON', safety_off:'Safety loop OFF'};
 const fixLog = t => { const p = $('#fixLog'); p.textContent = `${new Date().toLocaleTimeString()}  ${t}\n` + p.textContent; };
@@ -757,8 +825,8 @@ $$('#fixOps [data-op]').forEach(b => b.onclick = async () => { const op = b.data
   const warn = op === 'restart_icecast' ? 'LAST RESORT: every listener disconnects for a few seconds (players reconnect by themselves).' : op === 'restart_autodj' ? 'The safety loop covers the restart.' : 'This is logged.';
   if (!confirm(`${OPN[op]}${lvl ? ' · ' + lvl.toUpperCase() : ''}?\n\n${warn}`)) return;
   try { const r = await post('/api/ops/' + op, {confirm:true, level:lvl}); fixLog(`${OPN[op]} ✓ ${r.result}`); } catch (e) { fixLog(`${OPN[op]} ✕ ${e.message}`); } loadFixHealth(); });
-$('#autoFix').onclick = async () => { if (!confirm('AUTO FIX: rebuffer → reconnect → restart AutoDJ, stopping when the stream is healthy?')) return;
-  fixLog('AUTO FIX started…'); try { const r = await post('/api/ops/autofix', {confirm:true}); r.steps.forEach(s => fixLog(`  ${s.step}: ${s.ok ? '✓' : '✕'} ${s.result}`)); fixLog(r.fixed ? 'AUTO FIX: healthy ✓' : 'AUTO FIX: still unhealthy — consider Restart Icecast'); } catch (e) { fixLog('AUTO FIX failed: ' + e.message); } loadFixHealth(); };
+$('#autoFix').onclick = async () => { if (!confirm('FIX NOW: run one full check of the Jet Life stream and fix what is wrong (skip/quarantine a bad file, reconnect, restart only the Jet Life stream service). Works even when the Auto-Fix switch is OFF.')) return;
+  fixLog('FIX NOW started…'); try { const r = await post('/api/ops/autofix', {confirm:true}); r.steps.forEach(s => fixLog(`  ${s.step}: ${s.ok ? '✓' : '✕'} ${s.result}`)); fixLog(r.fixed ? 'FIX NOW: healthy ✓' : 'FIX NOW: problems remain — see the Auto-Fix box'); } catch (e) { fixLog('FIX NOW failed: ' + errDetail(e)); } loadFixHealth(); loadAutofix(); };
 
 /* ---------------- realtime ---------------- */
 function connectWS() { const ws = window.DW_LR.socket('/ws');
