@@ -363,7 +363,7 @@
       const swap = m.swap_used_mb != null ? m.swap_used_mb + ' MB' : '—';
       const mixVal = mix.label || 'no';
       $('#health').innerHTML = cell('BUFFER', `${h.buffer.level.toUpperCase()} · ${h.buffer.burst_seconds}s`) + cell('ENCODER MP3', k.stream != null ? k.stream + ' kbps' : '—', k.stream > 100 ? 'ok' : 'bad')
-        + cell('ENCODER AAC', k['stream.aac'] != null ? k['stream.aac'] + ' kbps' : '—', k['stream.aac'] > 70 ? 'ok' : 'bad') + cell('CATCHUP 60s', catchupVal)
+        + (k['stream.aac'] != null ? cell('ENCODER AAC', k['stream.aac'] + ' kbps', k['stream.aac'] > 70 ? 'ok' : 'bad') : '') + cell('CATCHUP 60s', catchupVal)
         + cell('ICECAST ERRORS', lg.icecast_errors, lg.icecast_errors ? 'warn' : 'ok') + cell('CPU LOAD', `${h.system.load[0].toFixed(2)} / ${h.system.cpus}`)
         + cell('RAM', m.total_mb ? `${m.used_mb} / ${m.total_mb} MB` : '—') + cell('SWAP', swap) + cell('LIVE ICE', String(liveIce).toUpperCase())
         + cell('MIXED', mixVal) + cell('LISTENERS', h.listeners) + cell('AIR UPTIME', l.uptime ? `${Math.floor(l.uptime / 3600)}h ${Math.floor(l.uptime % 3600 / 60)}m` : '—', l.uptime ? 'ok' : 'bad')

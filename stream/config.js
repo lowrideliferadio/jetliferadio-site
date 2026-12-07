@@ -15,7 +15,7 @@ window.DW_STATION = {
   /* Public MP3 listen URL. Example: 'https://stream.jetliferadio.com/stream' */
   STREAM_URL: 'https://stream.jetliferadio.com/stream',
   /* Optional AAC mount. */
-  STREAM_AAC_URL: 'https://stream.jetliferadio.com/stream.aac',
+  STREAM_AAC_URL: '',
 
   /* Icecast status JSON for now-playing on the public site.
      Example: 'https://stream.jetliferadio.com/status-json.xsl' */

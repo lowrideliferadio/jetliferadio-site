@@ -72,7 +72,7 @@ Lowride's live control room is the ET Broadcaster stack at `stream.lowridelifera
 
 - Host: Oracle Cloud, `161.153.53.174` (from the public Icecast status page)
 - Icecast 2.4.4 behind Caddy on HTTPS 443
-- Public mounts: `/stream` (MP3 320k), `/stream.aac` (AAC 256k), HLS
+- Public mounts: `/stream` (MP3 320k), `/stream.aac` (AAC 256k), HLS (Lowride only; Jet Life serves just the MP3 320k `/stream` since Dec 7)
 - AutoDJ (Liquidsoap), safety loop + station ID, live DJ input at port `8000` mount `/live`
 - API: now playing, schedule, requests, listener map, health, kill, uploads, studio link
 - Web control room on the same host (Library, Live Control, Schedule, Playblocks, Listeners, Health, Stream Fix, Settings)
