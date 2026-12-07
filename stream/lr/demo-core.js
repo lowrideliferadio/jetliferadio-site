@@ -99,6 +99,9 @@
     if (p === '/api/ops/health') { const off = S.mode === 'off';
       return { demo: true, buffer: { level: S.mode === 'normal' ? 'normal' : 'safe', burst_bytes: 131072, burst_seconds: 8.2 }, encoder_kbps: { stream: off ? 0 : 128.4, 'stream.aac': off ? 0 : 96.1 }, log: { catchup: 0, icecast_errors: 0 }, listeners: L(),
         system: { load: [0.21, 0.18, 0.12], cpus: 2, mem: { used_mb: 612, total_mb: 2048 } }, liquidsoap: { uptime: Math.floor(now() - startOf), forced_safety: S.safety } }; }
+    if (p === '/api/autofix') { if (M === 'PUT') { S.afOn = !!(b && b.enabled); save(); audit('autofix:' + (S.afOn ? 'on' : 'off')); }
+      return { demo: true, enabled: S.afOn !== false, status: { ts: now(), ok: true, problems: [], stale: false }, last_fix: null, events: [{ ts: now(), kind: 'info', what: 'DEMO: nothing is watched in demo mode', auto: false }] }; }
+    if ((m = p.match(/^\/api\/library\/(\d+)$/)) && M === 'DELETE') { audit('library:delete'); return { demo: true, ok: true, id: +m[1], keep_days: 7 }; }
     if (p === '/api/ops/autofix' && M === 'POST') { audit('ops:autofix'); return { demo: true, fixed: true, steps: [{ step: 'rebuffer', ok: true, result: 'rebuffered (simulated)' }, { step: 'reconnect', ok: true, result: 'source reconnected (simulated)' }, { step: 'health', ok: true, result: DEMOTXT }] }; }
     if ((m = p.match(/^\/api\/ops\/([a-z_]+)$/)) && M === 'POST') { const op = m[1]; if (op === 'safety_on') S.safety = true; if (op === 'safety_off') S.safety = false; if (op === 'skip') advance('skip'); audit('ops:' + op); save(); return { demo: true, ok: true, op, result: opRes(op) }; }
     if (p === '/api/audit') return S.audit;

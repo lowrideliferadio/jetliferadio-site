@@ -1000,3 +1000,18 @@ html:not([data-show-ideas="on"]) .sn-show-ideas{display:none!important}
   #p-library .ph{position:sticky;top:0;z-index:9;background:#07080a;padding:8px 4px 10px;margin-left:-4px;margin-right:-4px}
   #q.input.search{scroll-margin-top:8px}
 }
+
+/* ---- 2026-12-07: library delete + Auto-Fix switch ---- */
+.lib-qbtn.lib-del{color:#ffb0a8}
+.lib-qbtn.lib-del:hover,.lib-qbtn.lib-del:focus-visible{color:#1a0705;background:linear-gradient(180deg,#ff8d80,#d9483b);box-shadow:0 0 0 1px #000,0 0 12px rgba(255,90,70,.55)}
+#tracks tr.lib-del-pending{opacity:.4;pointer-events:none}
+.af-box{display:flex;gap:16px;align-items:center;padding:10px 14px;margin:0 0 10px}
+.af-sw{flex:none;min-width:64px;min-height:44px}
+.af-sw.on .sn-rocker i::after{background:var(--green);box-shadow:0 0 10px var(--green),0 0 22px rgba(60,255,110,.55)}
+.af-sw.on .sn-lbl.on{color:var(--green);text-shadow:0 0 8px rgba(60,255,110,.8)}
+.af-body{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.af-last{color:var(--dim);font-size:12px}
+.af-probs{color:var(--amber);font-size:12px;font-weight:600}
+.af-log{margin-top:4px;max-height:76px;overflow:auto;font:600 11px/1.5 ui-monospace,monospace;color:#9aa3b5}
+.af-ev.fix{color:#8dffae}.af-ev.alert{color:var(--amber)}.af-ev span{color:#6b7385}
+@media (max-width:600px){.af-box{flex-direction:column;align-items:flex-start;gap:10px}.af-log{max-height:96px}}
