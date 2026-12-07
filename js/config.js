@@ -6,9 +6,9 @@ window.ETB_SITE = {
   api: 'https://stream.jetliferadio.com',              // ET Broadcaster API (now playing, schedule, map)
   streams: {
     mp3: 'https://stream.jetliferadio.com/stream',  // MP3 320k (every browser) via Caddy :443
-    aac: 'https://stream.jetliferadio.com/stream.aac',
-    hls: 'https://stream.jetliferadio.com/hls/live.m3u8',   // iPhone only, and only when the playlist checks live (js/streams.js)
-    low: 'https://stream.jetliferadio.com/stream.low.aac',   // AAC-LC 64k mobile stream, used on a real stall / slow network when the mount exists
+    aac: '',   // AAC mount removed 2026-12-07 (Ernie): MP3 320k /stream only
+    hls: '',   // HLS output removed 2026-12-07 (unused)
+    low: '',   // low-bitrate AAC mount was never turned on; players fall back to /stream
   },
   studioOrigin: 'https://studio.jetliferadio.com',   // the owner studio may live-preview settings in an iframe
   apparel: 'https://jetlifeapparel.com',             // official shop (clean URL, no ad/UTM parameters)

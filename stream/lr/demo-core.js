@@ -74,7 +74,7 @@
       out.push({ ts: t, listeners: Math.max(1, Math.round(v * 0.011 + 0.5 * Math.sin(i * 0.37))) }); }
     out[out.length - 1].listeners = L(); return out;
   }
-  const mounts = () => ({ stream: { listeners: Math.ceil(L() * 0.8), bitrate: 128 }, 'stream.aac': { listeners: Math.floor(L() * 0.2), bitrate: 96 } });
+  const mounts = () => ({ stream: { listeners: L(), bitrate: 320 } });
 
   const mac = () => ({ connected: true, demo: true, name: 'Demo Mac (simulated)', status: { decks: { A: Object.assign({}, S.mac.A), B: Object.assign({}, S.mac.B) }, live: { on: !!S.mac.live, state: S.mac.live ? 'sim live' : 'sim ready' }, mic: !!S.mac.mic } });
   const SITE_DEF = () => ({ version: 1, station: NAME, tagline: 'Live demo · nothing is broadcast', hero_text: '', banner: { enabled: false, text: '', link: '' },
