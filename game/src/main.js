@@ -13,6 +13,7 @@ import { Lowrider } from './vehicle.js';
 import { buildWorld } from './world.js';
 import { buildAustin, SUN_DIR } from './austin.js';
 import { createUI } from './ui.js';
+import { HydroFX } from './hydro.js';
 
 const PRESETS = {
   low: { dpr: 1, shadow: 512, ssao: false, bloom: false, aa: false },
@@ -72,6 +73,7 @@ const state = {
   resultShown: false,
 };
 
+let hydro = null;
 let renderer, scene, camera, composer, car, physics, sun, hemi, skyMat, world, contactBlob, gradePass;
 let sunsetEnv, nightEnv, dayEnv, skyDome, austin = null, blockObjs = [];
 // Orbit camera. yaw/pitch are offsets from the default chase spot (behind the car);
@@ -84,6 +86,9 @@ const orbit = {
 const DEBUG = /[?&]debug/.test(location.search);
 if (DEBUG) {
   window.__orbit = orbit;
+  window.__car = () => car;
+  window.__camera = () => camera;
+  window.__hydro = () => hydro;
   window.__marks = () => austin && austin.landmarks;
   window.__tp = (sv, night) => { const p = austin.at(sv); car.reset(p.x + 4000 - p.tz * 3.6, p.z + p.tx * 3.6, Math.atan2(p.tx, p.tz)); snapCamera(); if (night !== undefined) { state.night = night; applyNight(); } };
   window.__dbg = () => ({ cam: camera.position.toArray(), look: lookAt.toArray(), car: car.root.position.toArray(), q: car.chassis.quaternion.toArray(), mode: state.mode, camMode });
@@ -372,6 +377,7 @@ async function boot() {
   car = new Lowrider(gltf, meta, physics);
   car.chassis.material = world.chassisMat;
   scene.add(car.root);
+  hydro = new HydroFX(scene, car);
   const blobCanvas = document.createElement('canvas');
   blobCanvas.width = blobCanvas.height = 128;
   const bg = blobCanvas.getContext('2d');
@@ -459,7 +465,7 @@ function bindMenus() {
   });
   document.getElementById('btn-cam').addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    camMode = camMode === 'chase' ? 'hood' : camMode === 'hood' ? 'bumper' : 'chase';
+    camMode = camMode === 'chase' ? 'inside' : camMode === 'inside' ? 'hood' : camMode === 'hood' ? 'bumper' : 'chase';
   });
   document.getElementById('q-cycle').addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -492,7 +498,7 @@ function bindMenus() {
   bindOrbit(canvas);
   window.addEventListener('keydown', (e) => {
     if (state.mode !== 'cruise' && state.mode !== 'contest') return;
-    if (e.key.toLowerCase() === 'c') camMode = camMode === 'chase' ? 'hood' : camMode === 'hood' ? 'bumper' : 'chase';
+    if (e.key.toLowerCase() === 'c') camMode = camMode === 'chase' ? 'inside' : camMode === 'inside' ? 'hood' : camMode === 'hood' ? 'bumper' : 'chase';
     if (e.key.toLowerCase() === 'n') { state.night = !state.night; applyNight(); }
     if (e.key.toLowerCase() === 'r') { const sp = spawnPoint(state.area); car.reset(sp.x, sp.z, sp.yaw); }
     if (e.key.toLowerCase() === 't') setArea(state.area === 'austin' ? 'block' : 'austin', true);
@@ -572,6 +578,7 @@ function setQuality(name) {
 
 function updateCamera(dt) {
   const root = car.root;
+  if (DEBUG && window.__camFree) { const f = window.__camFree; camera.position.set(f.p[0], f.p[1], f.p[2]); camera.lookAt(f.l[0], f.l[1], f.l[2]); return; }
   root.getWorldDirection(forward);
   // Object3D.getWorldDirection on a mesh is its +Z axis, which is our nose.
   if (state.mode === 'title') {
@@ -601,14 +608,17 @@ function updateCamera(dt) {
   orbit.pitch += (orbit.pitchT - orbit.pitch) * od;
   orbit.zoom += (orbit.zoomT - orbit.zoom) * od;
 
-  if (camMode === 'hood' || camMode === 'bumper') {
-    const p = camMode === 'hood' ? new THREE.Vector3(0, 1.12, 0.85) : new THREE.Vector3(0, 0.48, 2.25);
-    const target = camMode === 'hood' ? new THREE.Vector3(0, 0.95, 8) : new THREE.Vector3(0, 0.4, 12);
+  const wantNear = camMode === 'inside' ? 0.05 : 0.25;
+  if (camera.near !== wantNear) { camera.near = wantNear; camera.updateProjectionMatrix(); }
+  if (camMode === 'inside' || camMode === 'hood' || camMode === 'bumper') {
+    // inside: the driver's seat (left side), looking through the windshield; it tips with the car on every hop
+    const p = camMode === 'inside' ? new THREE.Vector3(-0.36, 1.16, 0.1) : camMode === 'hood' ? new THREE.Vector3(0, 1.12, 0.85) : new THREE.Vector3(0, 0.48, 2.25);
+    const target = camMode === 'inside' ? new THREE.Vector3(-0.2, 1.0, 8) : camMode === 'hood' ? new THREE.Vector3(0, 0.95, 8) : new THREE.Vector3(0, 0.4, 12);
     root.localToWorld(p);
     root.localToWorld(target);
     camera.position.lerp(p, 1 - Math.exp(-dt * 10));
     camera.lookAt(target);
-    camera.fov = camMode === 'hood' ? 68 : 72;
+    camera.fov = camMode === 'inside' ? 74 : camMode === 'hood' ? 68 : 72;
     camera.updateProjectionMatrix();
     return;
   }
@@ -652,13 +662,14 @@ function frame(now) {
         car.chassis.velocity.x *= 0.9;
         car.chassis.velocity.z *= 0.9;
       }
-      car.prePhysics(STEP, state.mode === 'title' ? { throttle: 0, brake: 0, steer: 0, reverse: false, pump: {}, dump: {}, dumpAll: false, hop: false, three: false } : input, state.mode);
+      car.prePhysics(STEP, state.mode === 'title' ? { throttle: 0, brake: 0, steer: 0, reverse: false, pump: {}, dump: {}, dumpAll: false, hop: false, three: false, stand: false, dance: false } : input, state.mode);
       physics.step(STEP);
       acc -= STEP;
       n++;
     }
     car.postPhysics();
   }
+  if (hydro) hydro.update(Math.min(dt, 0.05), state.mode === 'cruise' || state.mode === 'contest');
   if (state.mode === 'contest') {
     state.timer -= dt;
     if (state.timer < 0) state.timer = 0;

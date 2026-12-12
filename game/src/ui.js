@@ -12,9 +12,11 @@ export function createUI() {
     dumpAll: false,
     hop: false,
     three: false,
+    stand: false,
+    dance: false,
   };
   const keys = new Set();
-  const touch = { gas: false, brake: false, steer: 0, pump: {}, dumpAll: false };
+  const touch = { gas: false, brake: false, steer: 0, pump: {}, dumpAll: false, stand: false, dance: false };
   let best = Number(localStorage.getItem(BEST_KEY) || 0) || 0;
   let roundBest = 0;
   let mode = 'boot';
@@ -82,6 +84,8 @@ export function createUI() {
     const keySteer = (right ? 1 : 0) - (left ? 1 : 0);
     input.steer = Math.max(-1, Math.min(1, keySteer + touch.steer));
     input.dumpAll = keys.has('b') || touch.dumpAll;
+    input.stand = keys.has('v') || touch.stand;
+    input.dance = keys.has('f') || touch.dance;
     const pump = input.pump;
     for (const k of Object.keys(pump)) pump[k] = false;
     if (keys.has('i')) pump.F = true;
@@ -116,7 +120,7 @@ export function createUI() {
     if (tag === 'INPUT' || tag === 'SELECT') return;
     keys.add(e.key.toLowerCase());
     if (e.code === 'Space') { input.hop = true; e.preventDefault(); }
-    if (e.key.toLowerCase() === 'g') input.three = true;
+    if (e.key.toLowerCase() === 'g' && !e.repeat) input.three = true;
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -155,7 +159,7 @@ export function createUI() {
     bindHold(el, on, off);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   });
-  const TOGKEYS = { F: 'i', B: 'k', L: 'j', R: 'l' };
+  const TOGKEYS = { F: 'i', B: 'k', L: 'j', R: 'l', FL: 'q', FR: 'e', RL: 'z', RR: 'x' };
   window.setInterval(() => {
     for (const [k, key] of Object.entries(TOGKEYS)) {
       const el = togs[k];
@@ -165,6 +169,8 @@ export function createUI() {
   document.querySelectorAll('[data-act]').forEach((el) => {
     const act = el.dataset.act;
     if (act === 'dump') bindHold(el, () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
+    else if (act === 'stand') bindHold(el, () => { touch.stand = true; el.classList.add('on'); }, () => { touch.stand = false; el.classList.remove('on'); });
+    else if (act === 'dance') bindHold(el, () => { touch.dance = true; el.classList.add('on'); }, () => { touch.dance = false; el.classList.remove('on'); });
     else el.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
       if (act === 'hop') { input.hop = true; startRadio(); }
