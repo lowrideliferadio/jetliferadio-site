@@ -51,7 +51,7 @@ export function createUI() {
     const bars = $('bars');
     if (state.rams) {
       bars.innerHTML = ['FL', 'FR', 'RL', 'RR'].map((k) => {
-        const t = Math.max(0, Math.min(1, (state.rams[k] + 0.2) / 0.62));
+        const t = Math.max(0, Math.min(1, (state.rams[k] + 0.18) / 0.36));
         return `<i data-k="${k}"><b style="height:${Math.round(t * 100)}%"></b></i>`;
       }).join('');
     }
@@ -126,55 +126,123 @@ export function createUI() {
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
 
-  // A control held by one finger. Fires on pointerdown (no tap delay), keeps the finger captured so a
-  // slide off the button doesn't drop it, shows a pressed state at once, and holds the press for at least
-  // MIN_HOLD ms so a quick tap still lands on a physics step even at a low frame rate. Other fingers
-  // (steering, gas) keep working: each control tracks its own pointer.
-  const MIN_HOLD = 110;
-  function bindHold(el, onDown, onUp) {
-    let id = null;
-    let at = 0;
-    let timer = 0;
-    const release = () => {
-      timer = 0;
-      if (id === null) return;
-      id = null;
-      el.classList.remove('pressed');
-      onUp();
-    };
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      if (timer) { clearTimeout(timer); timer = 0; if (id !== null) { id = null; onUp(); } }
-      if (id !== null) return;
-      id = e.pointerId;
-      at = performance.now();
-      try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
-      el.classList.add('pressed');
-      onDown();
-    });
-    const up = (e) => {
-      e.preventDefault();
-      if (e.pointerId !== id) return;
-      const left = MIN_HOLD - (performance.now() - at);
-      if (left > 0) { if (!timer) timer = setTimeout(release, left); } else release();
-    };
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
-    el.addEventListener('lostpointercapture', up);
+  // ---- touch controls ----
+  // Every on-screen control (switches, GAS, BRAKE, steering) goes through one router that reads raw touch
+  // events on iOS (each finger is tracked by its identifier, so GAS can be held while switches are tapped)
+  // and pointer events for a mouse or pen. A control is released by its finger's touchend/touchcancel, and
+  // also whenever a touch event's live finger list no longer has that finger, or the page loses focus,
+  // is hidden or rotates. So a lost touchend can never leave a control stuck "held" and dead.
+  const MIN_HOLD = 110; // a quick tap still holds long enough to land on a physics step
+  const hasTouch = 'ontouchstart' in window;
+  const owner = new Map(); // touch/pointer id -> control
+  const allCtl = [];
+  function control(el, kind, onDown, onUp) {
+    if (!el) return null;
+    const c = { el, kind, onDown, onUp: onUp || (() => {}), ids: new Set(), at: 0, timer: 0, held: false };
+    el.__ctl = c;
+    allCtl.push(c);
+    return c;
   }
-  // One-shot buttons (HOP, 3 WHEEL, STYLE): fire on pointerdown, flash a pressed state.
-  function bindTap(el, fn) {
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      el.classList.add('pressed');
-      setTimeout(() => el.classList.remove('pressed'), 140);
-      fn();
-    });
+  function press(c, id, x) {
+    owner.set(id, c);
+    if (c.kind === 'tap') {
+      c.el.classList.add('pressed');
+      setTimeout(() => c.el.classList.remove('pressed'), 140);
+      c.onDown(x);
+      return;
+    }
+    c.ids.add(id);
+    if (c.timer) { clearTimeout(c.timer); c.timer = 0; }
+    if (!c.held) {
+      c.held = true;
+      c.at = performance.now();
+      c.el.classList.add('pressed');
+      c.onDown(x);
+    } else if (c.move) c.move(x, true);
   }
+  function finish(c) {
+    c.timer = 0;
+    if (!c.held || c.ids.size) return;
+    c.held = false;
+    c.el.classList.remove('pressed');
+    c.onUp();
+  }
+  function release(id, now) {
+    const c = owner.get(id);
+    if (!c) return;
+    owner.delete(id);
+    if (c.kind === 'tap') return;
+    c.ids.delete(id);
+    if (c.ids.size || !c.held) return;
+    const left = now ? 0 : MIN_HOLD - (performance.now() - c.at);
+    if (left > 0) { if (!c.timer) c.timer = setTimeout(() => finish(c), left); } else finish(c);
+  }
+  function releaseAll() {
+    for (const id of [...owner.keys()]) release(id, true);
+    for (const c of allCtl) { c.ids.clear(); if (c.timer) { clearTimeout(c.timer); } finish(c); }
+  }
+  const ctlAt = (node, x, y) => {
+    for (let n = node; n && n !== document; n = n.parentNode) if (n.__ctl) return n.__ctl;
+    const hit = document.elementFromPoint(x, y);
+    for (let n = hit; n && n !== document; n = n.parentNode) if (n.__ctl) return n.__ctl;
+    return null;
+  };
+  const live = (c) => !c.el.closest('[hidden]') && c.el.offsetParent !== null;
+  function reconcile(e) {
+    const alive = new Set();
+    for (const t of e.touches) alive.add('t' + t.identifier);
+    for (const id of [...owner.keys()]) if (id[0] === 't' && !alive.has(id)) release(id, true);
+  }
+  document.addEventListener('touchstart', (e) => {
+    reconcile(e);
+    let used = false;
+    for (const t of e.changedTouches) {
+      const c = ctlAt(t.target, t.clientX, t.clientY);
+      if (!c || !live(c)) continue;
+      used = true;
+      press(c, 't' + t.identifier, t.clientX);
+    }
+    if (used && e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+  document.addEventListener('touchmove', (e) => {
+    let used = false;
+    for (const t of e.changedTouches) {
+      const c = owner.get('t' + t.identifier);
+      if (c) { used = true; if (c.move) c.move(t.clientX); }
+    }
+    if (used && e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+  const touchEnd = (e) => {
+    for (const t of e.changedTouches) release('t' + t.identifier);
+    reconcile(e);
+  };
+  document.addEventListener('touchend', touchEnd, { capture: true, passive: true });
+  document.addEventListener('touchcancel', touchEnd, { capture: true, passive: true });
+  // mouse / pen (and touch pointers only on a browser without touch events)
+  const usePtr = (e) => e.pointerType !== 'touch' || !hasTouch;
+  document.addEventListener('pointerdown', (e) => {
+    const c = e.target && ctlAt(e.target, e.clientX, e.clientY);
+    if (!c) return;
+    e.preventDefault();
+    if (!usePtr(e) || !live(c)) return;
+    press(c, 'p' + e.pointerId, e.clientX);
+  }, { capture: true });
+  window.addEventListener('pointermove', (e) => { if (!usePtr(e)) return; const c = owner.get('p' + e.pointerId); if (c && c.move) c.move(e.clientX); });
+  window.addEventListener('pointerup', (e) => { if (usePtr(e)) release('p' + e.pointerId); });
+  window.addEventListener('pointercancel', (e) => { if (usePtr(e)) release('p' + e.pointerId); });
+  window.addEventListener('blur', releaseAll);
+  window.addEventListener('pagehide', releaseAll);
+  window.addEventListener('orientationchange', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+  window.__releaseAll = releaseAll;
+  window.__ctlState = () => ({ owners: owner.size, held: allCtl.filter((c) => c.held).map((c) => c.el.id || c.el.dataset.pump || c.el.dataset.pump2 || c.el.dataset.act) });
+
+  const hold = (el, on, off) => control(el, 'hold', on, off);
+  const tap = (el, fn) => control(el, 'tap', fn);
 
   document.querySelectorAll('[data-pump]').forEach((el) => {
     const k = el.dataset.pump;
-    bindHold(el, () => { touch.pump[k] = true; }, () => { touch.pump[k] = false; });
+    hold(el, () => { touch.pump[k] = true; }, () => { touch.pump[k] = false; });
   });
   // Switch boxes: classic buttons, blue billet, ball-tip. One saved choice, same hydraulic inputs.
   const STYLES = ['classic', 'billet', 'ball'];
@@ -191,9 +259,7 @@ export function createUI() {
   document.querySelectorAll('[data-pump2]').forEach((el) => {
     const k = el.dataset.pump2;
     togs[k] = el;
-    const on = () => { touch.pump[k] = true; el.classList.add('on'); };
-    const off = () => { touch.pump[k] = false; el.classList.remove('on'); };
-    bindHold(el, on, off);
+    hold(el, () => { touch.pump[k] = true; el.classList.add('on'); }, () => { touch.pump[k] = false; el.classList.remove('on'); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   });
   const TOGKEYS = { F: 'i', B: 'k', L: 'j', R: 'l', FL: 'q', FR: 'e', RL: 'z', RR: 'x' };
@@ -205,13 +271,13 @@ export function createUI() {
   }, 50);
   document.querySelectorAll('[data-act]').forEach((el) => {
     const act = el.dataset.act;
-    if (act === 'dump') bindHold(el, () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
-    else if (act === 'stand') bindHold(el, () => { touch.stand = true; el.classList.add('on'); }, () => { touch.stand = false; el.classList.remove('on'); });
-    else if (act === 'dance') bindHold(el, () => { touch.dance = true; el.classList.add('on'); }, () => { touch.dance = false; el.classList.remove('on'); });
-    else bindTap(el, () => {
+    if (act === 'dump') hold(el, () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
+    else if (act === 'stand') hold(el, () => { touch.stand = true; el.classList.add('on'); }, () => { touch.stand = false; el.classList.remove('on'); });
+    else if (act === 'dance') hold(el, () => { touch.dance = true; el.classList.add('on'); }, () => { touch.dance = false; el.classList.remove('on'); });
+    else tap(el, () => {
       if (act === 'hop') { input.hop = true; startRadio(); }
       else if (act === 'three') input.three = true;
-      else if (act === 'style') setStyle(STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]);
+      else if (act === 'style') { releaseAll(); setStyle(STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]); }
     });
   });
   window.__setSwitchStyle = setStyle;
@@ -223,44 +289,27 @@ export function createUI() {
     if (b) { b.setAttribute('aria-pressed', swHidden ? 'false' : 'true'); b.classList.toggle('off', swHidden); }
   };
   applySw();
-  $('sw-toggle').addEventListener('pointerdown', (e) => {
-    e.preventDefault(); e.stopPropagation();
+  tap($('sw-toggle'), () => {
     swHidden = !swHidden;
     try { localStorage.setItem('lowride-sw-hidden', swHidden ? '1' : '0'); } catch (err) { /* ignore */ }
     applySw();
-    if (swHidden) for (const k of Object.keys(touch.pump)) touch.pump[k] = false;
+    if (swHidden) for (const c of allCtl) if (c.el.closest('#switch, #switchbox')) { for (const id of [...c.ids]) release(id, true); }
   });
-  bindHold($('gas'), () => { touch.gas = true; }, () => { touch.gas = false; });
-  bindHold($('sl'), () => { touch.btn = -1; $('sl').classList.add('on'); }, () => { if (touch.btn < 0) touch.btn = 0; $('sl').classList.remove('on'); });
-  bindHold($('sr'), () => { touch.btn = 1; $('sr').classList.add('on'); }, () => { if (touch.btn > 0) touch.btn = 0; $('sr').classList.remove('on'); });
+  hold($('gas'), () => { touch.gas = true; }, () => { touch.gas = false; });
+  hold($('sl'), () => { touch.btn = -1; $('sl').classList.add('on'); }, () => { if (touch.btn < 0) touch.btn = 0; $('sl').classList.remove('on'); });
+  hold($('sr'), () => { touch.btn = 1; $('sr').classList.add('on'); }, () => { if (touch.btn > 0) touch.btn = 0; $('sr').classList.remove('on'); });
   // iOS: no text selection, loupe or callout while a control is held
-  const noSelect = ['#touch button', '#steer', '#switchbox', '#switchbox *', '#hud button', '.pill button', '.pedals button', '#steerbtns button'];
-  for (const el of document.querySelectorAll(noSelect.join(','))) {
-    el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
-    el.addEventListener('selectstart', (e) => e.preventDefault());
-  }
   document.addEventListener('selectstart', (e) => { if (!(e.target && e.target.tagName === 'INPUT')) e.preventDefault(); });
   document.addEventListener('contextmenu', (e) => { if (e.target && e.target.closest && e.target.closest('#touch, #hud')) e.preventDefault(); });
-  bindHold($('brake'), () => { touch.brake = true; }, () => { touch.brake = false; });
-  bindHold($('dump'), () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
-  bindTap($('hop'), () => { input.hop = true; startRadio(); });
-  bindTap($('three'), () => { input.three = true; });
+  hold($('brake'), () => { touch.brake = true; }, () => { touch.brake = false; });
+  hold($('dump'), () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
+  tap($('hop'), () => { input.hop = true; startRadio(); });
+  tap($('three'), () => { input.three = true; });
 
-  const steer = $('steer');
-  let steerId = null;
+  // steering ring: drag left/right from where the finger landed
   let steerX = 0;
-  steer.addEventListener('pointerdown', (e) => {
-    steer.setPointerCapture(e.pointerId);
-    steerId = e.pointerId;
-    steerX = e.clientX;
-  });
-  steer.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== steerId) return;
-    touch.steer = Math.max(-1, Math.min(1, (e.clientX - steerX) / 70));
-  });
-  const steerEnd = () => { steerId = null; touch.steer = 0; };
-  steer.addEventListener('pointerup', steerEnd);
-  steer.addEventListener('pointercancel', steerEnd);
+  const steerCtl = hold($('steer'), (x) => { steerX = x; touch.steer = 0; }, () => { touch.steer = 0; });
+  steerCtl.move = (x, restart) => { if (restart) steerX = x; touch.steer = Math.max(-1, Math.min(1, (x - steerX) / 70)); };
 
   $('vol').addEventListener('input', (e) => {
     volume = Number(e.target.value);
