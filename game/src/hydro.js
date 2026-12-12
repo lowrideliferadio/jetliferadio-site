@@ -165,12 +165,87 @@ export function buildTrunkGear(car, floorY, centerZ) {
   return g;
 }
 
+// Tire smoke (soft sprites) and black skid marks laid on the street behind the rear tires.
+export class TireFX {
+  constructor(scene, count = 90, marks = 220) {
+    this.n = count;
+    this.pos = new Float32Array(count * 3);
+    this.vel = new Float32Array(count * 3);
+    this.size = new Float32Array(count);
+    this.alpha = new Float32Array(count);
+    this.life = new Float32Array(count);
+    this.max = new Float32Array(count);
+    this.head = 0;
+    for (let i = 0; i < count; i++) this.pos[i * 3 + 1] = -50;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    g.setAttribute('size', new THREE.BufferAttribute(this.size, 1));
+    g.setAttribute('alpha', new THREE.BufferAttribute(this.alpha, 1));
+    const m = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { scale: { value: 420 } },
+      vertexShader: 'attribute float size; attribute float alpha; varying float vA; uniform float scale; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * scale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; float a = smoothstep(1.0, 0.2, r) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.82), a); }',
+    });
+    this.smoke = new THREE.Points(g, m);
+    this.smoke.frustumCulled = false;
+    scene.add(this.smoke);
+    this.marks = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(0.2, 0.62).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#050505', transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      marks);
+    this.marks.frustumCulled = false;
+    this.marks.count = 0;
+    this.markN = marks; this.markHead = 0; this.markCount = 0;
+    this.last = {};
+    scene.add(this.marks);
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
+  }
+
+  puff(x, y, z, amt) {
+    const i = this.head; this.head = (this.head + 1) % this.n;
+    this.pos[i * 3] = x + (Math.random() - 0.5) * 0.3; this.pos[i * 3 + 1] = y + 0.1; this.pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.3;
+    this.vel[i * 3] = (Math.random() - 0.5) * 0.8; this.vel[i * 3 + 1] = 0.6 + Math.random() * 0.8; this.vel[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
+    this.max[i] = this.life[i] = 0.9 + Math.random() * 0.8;
+    this.size[i] = 0.5; this.alpha[i] = 0.5 * amt;
+  }
+
+  mark(key, x, z, yaw) {
+    const l = this.last[key];
+    if (l && Math.hypot(x - l.x, z - l.z) < 0.4) return;
+    this.last[key] = { x, z };
+    this._p.set(x, 0.025, z);
+    this._q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    this._m.compose(this._p, this._q, this._s);
+    this.marks.setMatrixAt(this.markHead, this._m);
+    this.markHead = (this.markHead + 1) % this.markN;
+    this.markCount = Math.min(this.markN, this.markCount + 1);
+    this.marks.count = this.markCount;
+    this.marks.instanceMatrix.needsUpdate = true;
+  }
+
+  update(dt) {
+    for (let i = 0; i < this.n; i++) {
+      if (this.life[i] <= 0) { this.alpha[i] = 0; this.pos[i * 3 + 1] = -50; continue; }
+      this.life[i] -= dt;
+      const t = this.life[i] / this.max[i];
+      this.pos[i * 3] += this.vel[i * 3] * dt; this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt; this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
+      this.size[i] += dt * 1.6;
+      this.alpha[i] = Math.max(0, t) * 0.5;
+    }
+    const g = this.smoke.geometry.attributes;
+    g.position.needsUpdate = g.size.needsUpdate = g.alpha.needsUpdate = true;
+  }
+}
+
 // Ties the car's events to sparks, sound and the trunk lid.
 export class HydroFX {
   constructor(scene, car) {
     this.car = car;
     this.audio = new HydroAudio();
     this.sparks = new Sparks(scene);
+    this.tires = new TireFX(scene);
+    this.smokeT = 0;
     this.lid = 0;
     this.active = 0;
     this.emitT = 0;
@@ -207,6 +282,25 @@ export class HydroFX {
       this.trunk.position.set(P.x, H.y + dy * c - dz * s, H.z + dy * s + dz * c);
     }
     this.gear.visible = this.lid > 0.05;
+    // tire smoke + skid marks: launch wheelspin, burnouts (gas + brake) and sideways slides
+    this.tires.update(dt);
+    if (playing && car.groundedCount >= 2) {
+      const burn = ((car.throttleOut > 0.5 && car.brakeIn > 0.5 && Math.abs(car.speed) < 5) || (car.throttleOut > 0.9 && car.speed > -0.5 && car.speed < 4)) ? 1 : 0;
+      const slide = Math.max(0, Math.min(1, (car.latSpeed - 2.2) / 3));
+      const amt = Math.max(burn, slide);
+      if (amt > 0.05) {
+        const v = car.chassis.velocity;
+        const yaw = Math.hypot(v.x, v.z) > 0.8 ? Math.atan2(v.x, v.z) : Math.atan2(car.debugFwd.x, car.debugFwd.z);
+        for (const k of ['RL', 'RR']) {
+          const c = car.contacts[k];
+          if (!c || !c.point) continue;
+          this.tires.mark(k, c.point.x, c.point.z, yaw);
+          this.smokeT -= dt;
+          if (this.smokeT <= 0) { this.tires.puff(c.point.x, c.point.y, c.point.z, amt); }
+        }
+        if (this.smokeT <= 0) this.smokeT = 0.05;
+      }
+    }
     // sparks
     this.sparks.update(dt);
     if (playing && car.scrape > 0) {

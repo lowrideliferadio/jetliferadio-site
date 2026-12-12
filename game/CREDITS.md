@@ -12,7 +12,7 @@ The source file is not committed.
 
 ## Hydraulics
 
-Per-corner rams with flow-limited pumps, a sagging battery bank, hop / nose-up hop / stand-on-bumper / dance moves, three-wheel, bumper-scrape sparks and the gold bumpers are all code written for this game. The pump whine, solenoid clicks and thumps are synthesized live with Web Audio oscillators; no audio files are used or committed.
+Per-corner rams with flow-limited pumps, a sagging battery bank, hop / nose-up hop / stand-on-bumper / dance moves, three-wheel, bumper-scrape sparks and the gold bumpers, tire smoke and skid marks are all code written for this game. The pump whine, solenoid clicks and thumps are synthesized live with Web Audio oscillators; no audio files are used or committed.
 
 ## Light
 

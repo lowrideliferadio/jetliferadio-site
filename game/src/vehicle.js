@@ -735,6 +735,8 @@ export class Lowrider {
       this.prevVy = vy;
     }
 
+    this.brakeIn = brake;
+    this.latSpeed = 0;
     // Tire forces. Done after the rays so normal load is known.
     const slip = Math.min(1, Math.abs(this.steer) * Math.abs(speed) / 14);
     const mu = 1.28 - slip * 0.5;
@@ -764,6 +766,7 @@ export class Lowrider {
       v.vel.vadd(body.velocity, v.vel);
       const vLong = v.vel.x * fx + v.vel.y * fy + v.vel.z * fz;
       const vLat = v.vel.x * rx + v.vel.y * ry + v.vel.z * rz;
+      this.latSpeed = Math.max(this.latSpeed, Math.abs(vLat));
       const maxF = mu * (gnd.force + 400);
       let fLat = Math.max(-maxF, Math.min(maxF, -vLat * 4500));
       const driven = !front;
