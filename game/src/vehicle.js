@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Undercarriage } from './undercarriage.js';
+import { ModelArms } from './modelarms.js';
 
 const MASS = 1480;
 const STIFF = 36000;
@@ -9,7 +10,8 @@ const DAMP = 4200;
 const REST = 0.36;
 const SAG = (MASS * 9.81) / (4 * STIFF);
 const EXT_MIN = -0.2;
-const EXT_MAX = 0.85; // long rams: the nose can go well past the roofline of a stock car
+const EXT_MAX = 0.7; // only a full hop reaches this
+const EXT_LIFT = 0.2; // a normal held lift: nose up roughly 30 to 40 cm // long rams: the nose can go well past the roofline of a stock car
 const DROOP = 0.12;
 const RAY = REST + SAG + EXT_MAX + DROOP + 0.5;
 export const PAINTS = {
@@ -19,6 +21,8 @@ export const PAINTS = {
   green: { color: '#0b4a32', sheen: '#5dffc0' },
 };
 const KEYS = ['FL', 'FR', 'RL', 'RR'];
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
 
 const GROUND = 1;
 const CHASSIS = 2;
@@ -109,6 +113,11 @@ function tuneMaterial(mat) {
     mat.envMapIntensity = 2.3;
     mat.opacity = 0.42;
     mat.color.set('#0a1218');
+  } else if (name === 'EngineMetal') {
+    mat.color.set('#eef2f7');
+    mat.metalness = 1;
+    mat.roughness = 0.1;
+    mat.envMapIntensity = 2.8;
   } else if (name === 'Rubber') {
     mat.envMapIntensity = 0.6;
   } else if (name === 'Whitewall') {
@@ -200,6 +209,7 @@ export class Lowrider {
     this._sideAt = 0;
     this.batt = 1; // battery bank charge; sustained pumping sags it, rest recharges it
     this.hopT = 0;
+    this.hopTotal = 0.62;
     this.hopFront = false;
     this.three = false;
     this.standOn = false;
@@ -260,6 +270,7 @@ export class Lowrider {
     }
 
     this.under = new Undercarriage(this.root, meta, this.wheels, PAINTS.blue.color);
+    this.arms = new ModelArms(this, chromeMaterial({ name: 'ArmChrome' }));
     this.trunkHinge = new THREE.Vector3(0, 0.86, -1.66);
     this.trunkFloor = 0.5;
     this.trunkZ = -2.3;
@@ -539,12 +550,12 @@ export class Lowrider {
     if (input.dumpAll && !anySwitch) this.three = false;
 
     // Three wheel: right front wheel high in the air, car leaning hard onto the left side.
-    const threeHold = { FL: EXT_MIN, FR: EXT_MAX, RL: EXT_MIN, RR: 0.3 };
+    const threeHold = { FL: EXT_MIN, FR: 0.6, RL: EXT_MIN, RR: 0.12 };
     let pumping = 0;
     for (const k of KEYS) {
       const c = this.corners[k];
       if (this.three) c.hold = threeHold[k];
-      else if (pump[k] && !dump[k]) c.hold = EXT_MAX;
+      else if (pump[k] && !dump[k]) c.hold = EXT_LIFT;
       else if (dump[k]) c.hold = EXT_MIN;
       c.pumping = pump[k] && !dump[k] && c.ext < c.hold - 0.01;
       if (c.pumping) pumping++;
@@ -560,7 +571,7 @@ export class Lowrider {
       this.sinceHop = 0;
       this.charge = Math.min(1.35, this.charge + 0.48);
       const power = 1 + this.charge * 0.65;
-      this.hopT = 0.62;
+      this.hopTotal = this.hopT = (frontReq || this.standKick) ? 0.95 : 0.62;
       this.hopFront = frontReq || !!this.standKick;
       this.standKick = false;
       if (input.dance) this.charge = 0;
@@ -572,15 +583,18 @@ export class Lowrider {
     // Hop = fire the rams hard for a beat, then snatch them back so the body keeps flying.
     if (this.hopT > 0) {
       this.hopT -= dt;
-      const fire = this.hopT > 0.47;
-      const big = 0.5 + 0.3 * this.charge;
+      const fire = this.hopTotal - this.hopT < 0.15;
+      const big = 0.3 + 0.15 * this.charge;
       for (const k of KEYS) {
         const c = this.corners[k];
         const front = k[0] === 'F';
         if (fire) {
-          const lift = this.hopFront ? (front ? 1.2 : 0) : (front ? big + 0.1 : big * 0.8);
+          const lift = this.hopFront ? (front ? 0.42 : 0) : (front ? big + 0.1 : big * 0.8);
           c.target = Math.min(EXT_MAX, Math.max(c.hold, -0.05) + lift);
-        } else c.target = Math.max(EXT_MIN, c.hold - 0.3);
+        } else if (this.hopFront) {
+          // nose up: the front wheels drop and hang on the fully extended arms while the rear stays planted
+          c.target = front ? Math.min(EXT_MAX, Math.max(c.hold, -0.05) + 0.42) : c.hold;
+        } else c.target = Math.max(EXT_MIN, c.hold + (front ? 0.1 : -0.05));
       }
     } else for (const k of KEYS) this.corners[k].target = this.corners[k].hold;
     this.dumpKick = KEYS.some((k) => this.corners[k].lastDump) ? 1 : 0;
@@ -589,7 +603,7 @@ export class Lowrider {
   // Flow-limited rams: the pump can only push so much oil per second (the battery bank sags under
   // load), the valve opens fast to dump, and hop fire opens everything wide.
   _rams(dt) {
-    const fire = this.hopT > 0.47;
+    const fire = this.hopT > 0 && this.hopTotal - this.hopT < 0.15;
     let active = 0;
     for (const k of KEYS) if (this.corners[k].target > this.corners[k].ext + 0.02) active++;
     this.batt = Math.max(0.5, Math.min(1, this.batt + (active ? -0.085 * active * dt : 0.25 * dt)));
@@ -700,7 +714,7 @@ export class Lowrider {
         // Big front hop: nose kicks up and over the rear axle, rear wheels stay planted.
         v.force.set(0, 2600 * power, 0);
         body.applyImpulse(v.force, v.rel);
-        const k = 2.3 + 0.5 * power;
+        const k = 3.6 + 0.6 * power;
         body.angularVelocity.x += -v.right.x * k;
         body.angularVelocity.y += -v.right.y * k;
         body.angularVelocity.z += -v.right.z * k;
@@ -747,7 +761,8 @@ export class Lowrider {
       }
       const front = gnd.k[0] === 'F';
       const steer = front ? this.steer : 0;
-      const s = Math.sin(steer);
+      // +x is the car's LEFT (it faces +z), so a positive steer (screen right) rotates toward -x
+      const s = Math.sin(-steer);
       const c = Math.cos(steer);
       // Rotate chassis forward by steer around chassis up.
       const fx = v.forward.x * c + v.right.x * s;
@@ -825,14 +840,30 @@ export class Lowrider {
         const wy = b.position.y + this._localOff(mount[0], mount[1] + REST - hang, mount[2], 1);
         const wz = b.position.z + this._localOff(mount[0], mount[1] + REST - hang, mount[2], 2);
         v.axle.set(wx, wy, wz);
+        if (front) {
+          // front wheels hang straight down in the world on the extended arms, not tilted with the body
+          v.local.set(mount[0], mount[1] + REST, mount[2]);
+          this.root.localToWorld(v.local);
+          v.axle.set(v.local.x, v.local.y - hang, v.local.z);
+        }
       }
       v.local.copy(v.axle);
       this.root.worldToLocal(v.local);
       const w = this.wheels[k];
       w.position.copy(v.local);
-      w.rotation.order = 'ZYX';
-      w.rotation.y = front ? -this.steer : 0;
-      w.rotation.x = c.spin;
+      w.userData.air = front && !(contact && contact.point);
+      if (w.userData.air) {
+        const yaw = Math.atan2(v.forward.x, v.forward.z) - this.steer;
+        this._qa = this._qa || new THREE.Quaternion();
+        this._qb = this._qb || new THREE.Quaternion();
+        this._qa.setFromAxisAngle(Y_AXIS, yaw);
+        this._qb.setFromAxisAngle(X_AXIS, c.spin);
+        w.quaternion.copy(this.root.quaternion).invert().multiply(this._qa).multiply(this._qb);
+      } else {
+        w.rotation.order = 'ZYX';
+        w.rotation.y = front ? -this.steer : 0;
+        w.rotation.x = c.spin;
+      }
       const lift = contact && contact.point ? 0 : Math.max(0, v.axle.y - this.radius);
       // Planted wheels can still be up on a curb. Clearance is axle height minus radius.
       const clearance = v.axle.y - this.radius;
@@ -840,6 +871,8 @@ export class Lowrider {
       bestLift = Math.max(bestLift, clearance);
     }
     this.under.camber();
+    this.arms.update();
+    for (const k of ['FL', 'FR']) this.under.frontSeat[k].copy(this.arms.seat[k]);
     this.under.update(this.corners);
     this._scrape(b);
     v.nose.set(0, 0.55, this.meta.bounds.max[2]);

@@ -683,6 +683,7 @@ function frame(now) {
   const dt = Math.min(0.2, (now - last) / 1000);
   last = now;
   const input = ui.sample();
+  if (DEBUG && window.__pause) acc = 0;
   if (state.mode === 'title') { input.hop = false; input.three = false; }
   if (state.mode === 'cruise' || state.mode === 'contest' || state.mode === 'title') {
     acc += dt;
