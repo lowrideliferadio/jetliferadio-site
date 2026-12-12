@@ -20,6 +20,12 @@ The source file is not committed.
 
 What changed for the game (tools/prepare-chassis.mjs): the three-wheel pose was straightened, the posed wheels and front suspension were dropped (the Impala has its own; the Cadillac gets the same frame stretched to its wheelbase), the frame was squashed to fit under the floor pan, the mesh was welded and simplified from about 89 thousand to about 40 thousand triangles and meshopt-compressed to about 0.6 MB (assets/chassis.glb). The frame is painted in the car's candy color in the engine; the rear axle housing follows the rear wheels. The source file is not committed. The game is not published or sold.
 
+## Map: Los Angeles
+
+**Map - LA GANGWAR SIMULATOR 3D** by Villanueva-Jonatan-32621 ([sketchfab.com/vj32621](https://sketchfab.com/vj32621)), [Sketchfab model page](https://sketchfab.com/3d-models/map-la-gangwar-simulator-3d-2141acdad88f4658a9ba8e2a6b0a7d63), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (credit required). This work is based on that model.
+
+What changed for the game (`tools/prepare-la.mjs`, `tools/la/`): the curbs were flattened so the streets sit on one ground plane, the map was scaled up 15%, the underside faces were dropped, the mesh was welded and simplified from about 830 thousand to about 420 thousand triangles, the 1024 px texture atlases were turned into JPG, and the result was shipped unlit and meshopt-compressed (`assets/la/la.glb`). A 1 m drivable grid (`assets/la/drive.bin`) keeps the car on the streets and out of the houses. The raw source is not committed. The map was pulled from another video game, so it is fine for personal use but not for publishing the game.
+
 ## Hydraulics
 
 Per-corner rams with flow-limited pumps, a sagging battery bank, hop / nose-up hop / stand-on-bumper / dance moves, three-wheel, bumper-scrape sparks and the gold bumpers, tire smoke and skid marks are all code written for this game. The pump whine, solenoid clicks and thumps are synthesized live with Web Audio oscillators; no audio files are used or committed.

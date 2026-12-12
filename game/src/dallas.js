@@ -37,7 +37,7 @@ function mkPlaces() {
   ];
 }
 
-async function fetchWithProgress(url, total, onProgress, stallMs = 30000) {
+export async function fetchWithProgress(url, total, onProgress, stallMs = 30000) {
   const ctl = new AbortController();
   let timer = setTimeout(() => ctl.abort(), stallMs);
   const poke = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), stallMs); };
@@ -138,6 +138,7 @@ export async function buildDallas(ctx) {
 
   onProgress(1);
   return {
+    id: 'dallas', name: 'Downtown Dallas', off: OFF, parkOffset: 5.1, parked: [[300, 1, '#0b4a32'], [560, -1, '#42145f']],
     root, sky3d, neons: [], spawn, solid, places, landmarks: places,
     free: (wx, wz) => !!free(wx - OFF.x, wz - OFF.z),
     async preload() {},
