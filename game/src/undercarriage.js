@@ -156,8 +156,16 @@ export class Undercarriage {
     this.shaftBand = cyl(0.045, 12, steel);
     this.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
     this.hoseAnchor = { RL: P(-0.38, 0.29, rz - 0.55), RR: P(0.38, 0.29, rz - 0.55) };
-    this.frontTop = { FL: P(-0.4, 0.6, 1.46), FR: P(0.4, 0.6, 1.46) };
-    this.frontSeat = { FL: P(-0.45, 0.28, 1.46), FR: P(0.45, 0.28, 1.46) };
+    const fa = meta.frontAnchor ? meta.frontAnchor.z : 1.46;
+    this.fa = fa;
+    this.frontTop = { FL: P(-0.4, 0.6, fa), FR: P(0.4, 0.6, fa) };
+    this.frontSeat = { FL: P(-0.45, 0.28, fa), FR: P(0.45, 0.28, fa) };
+    // A car whose model has no front suspension of its own (the Cadillac) gets simple chrome control arms to the hub.
+    if (meta.frontArms) {
+      this.frontArms = {};
+      for (const k of ['FL', 'FR']) this.frontArms[k] = { lower: cyl(0.022, 8, chrome), upper: cyl(0.018, 8, chrome) };
+      this.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
+    }
   }
 
   // The model chassis brings its own rear axle, trailing arms, pump and driveshaft: hide the code-built ones.
@@ -207,6 +215,12 @@ export class Undercarriage {
     // ---------- front: coil + cylinder from the model's lower arm seat up to the spring pocket ----------
     for (const k of ['FL', 'FR']) {
       this._ram(this.side[k], this.frontSeat[k], this.frontTop[k], null);
+      if (this.frontArms) {
+        const s = k === 'FL' ? -1 : 1;
+        const h = hub(W[k], s, 0.1);
+        link(this.frontArms[k].lower, P(s * 0.3, 0.25, this.fa - 0.02), h.clone().setY(h.y - 0.1));
+        link(this.frontArms[k].upper, P(s * 0.32, 0.52, this.fa - 0.02), h.clone().setY(h.y + 0.17));
+      }
     }
 
     // ---------- rear ----------

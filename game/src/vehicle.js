@@ -19,6 +19,7 @@ export const PAINTS = {
   red: { color: '#a3000c', sheen: '#ff4040' }, // Ernie's '62 SS comes bright red
   purple: { color: '#42145f', sheen: '#e090ff' },
   green: { color: '#0b4a32', sheen: '#5dffc0' },
+  lightblue: { color: '#7cc6ff', sheen: '#ffffff' }, // the Cadillac's default
 };
 const KEYS = ['FL', 'FR', 'RL', 'RR'];
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -240,16 +241,16 @@ export class Lowrider {
       if (name === 'Glass' || name === 'Interior' || name === 'Carpet') o.castShadow = false;
     });
     this.paintSrc = paintSrc;
-    this.paintId = 'blue';
+    this.paintId = PAINTS[meta.defaultPaint] ? meta.defaultPaint : 'blue';
     if (paintSrc) {
-      const hero = paintMaterial(paintSrc, PAINTS.blue, this.flake);
+      const hero = paintMaterial(paintSrc, PAINTS[this.paintId], this.flake);
       srcBody.traverse((o) => {
         if (o.isMesh && o.material && ((o.material.name || '').includes('UpCar') || o.material.name === 'Paint')) o.material = hero;
       });
       this.heroPaint = hero;
     }
 
-    this._goldBumpers(srcBody);
+    if (meta.goldBumpers !== false) this._goldBumpers(srcBody); // the '62's bumpers are gold; the Cadillac keeps its chrome
     for (const k of KEYS) {
       const w = gltf.scene.getObjectByName('wheel_' + k) || gltf.scene.getObjectByName('Wheel' + k);
       const p = meta.wheels[k].position;
@@ -269,11 +270,12 @@ export class Lowrider {
       this.root.add(w);
     }
 
-    this.under = new Undercarriage(this.root, meta, this.wheels, PAINTS.blue.color);
+    this.under = new Undercarriage(this.root, meta, this.wheels, PAINTS[this.paintId].color);
     this.arms = new ModelArms(this, chromeMaterial({ name: 'ArmChrome' }));
-    this.trunkHinge = new THREE.Vector3(0, 0.86, -1.66);
-    this.trunkFloor = 0.5;
-    this.trunkZ = -2.3;
+    const tr = meta.trunk;
+    this.trunkHinge = tr ? new THREE.Vector3(...tr.hinge) : new THREE.Vector3(0, 0.86, -1.66);
+    this.trunkFloor = tr ? tr.floor : 0.5;
+    this.trunkZ = tr ? tr.z : -2.3;
     this.danceT = 0; this.danceBeat = 0; this.danceStand = 0; this.dancing = false;
     this._buildBody();
     this._buildLamps();
@@ -301,9 +303,12 @@ export class Lowrider {
   // housing follows the rear wheels. The code-built rear axle, trailing arms, pump and driveshaft it replaces
   // are hidden; the rams, coils and front suspension keep their hydraulic motion.
   attachChassis(gltf) {
-    const frame = gltf.scene.getObjectByName('chassis_frame');
-    const axle = gltf.scene.getObjectByName('chassis_axle');
-    if (!frame || !axle) return;
+    const f0 = gltf.scene.getObjectByName('chassis_frame');
+    const a0 = gltf.scene.getObjectByName('chassis_axle');
+    if (!f0 || !a0) return;
+    const frame = f0.clone(true), axle = a0.clone(true); // the same chassis file serves every car
+    const fit = this.meta.chassisFit; // longer / wider car than the '62: stretch the frame between the axles, slide the axle back
+    if (fit) { frame.scale.set(fit.scaleX, 1, fit.scaleZ); axle.scale.set(fit.scaleX, 1, 1); axle.position.z += fit.axleDz; }
     const tag = (root, mat) => root.traverse((o) => {
       if (!o.isMesh) return;
       o.material = mat; o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false;
