@@ -68,3 +68,6 @@ Now-playing text is the `title` field from that status JSON.
 ## Engine
 
 Three.js and cannon-es, both MIT, bundled into `js/game.js`. Meshopt decoder is the three.js build of the meshoptimizer runtime (MIT).
+
+## Downtown Dallas map
+"Dallas-City Skyline" by SamiArt3D (CGTrader, free, Royalty Free License). Textures shrunk to 2048 px, ground-flattened, meshopt-compressed: assets/dallas/dallas.glb. Raw scan files are not in git (see tools/prepare-dallas.mjs).
