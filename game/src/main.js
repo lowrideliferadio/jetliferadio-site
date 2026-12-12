@@ -11,7 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lowrider } from './vehicle.js';
 import { buildWorld } from './world.js';
-import { buildAustin, SUN_DIR } from './austin.js';
+import { buildDallas, SUN_DIR } from './dallas.js';
 import { createUI } from './ui.js';
 import { HydroFX } from './hydro.js';
 
@@ -75,7 +75,7 @@ const state = {
 
 let hydro = null;
 let renderer, scene, camera, composer, car, physics, sun, hemi, skyMat, world, contactBlob, gradePass;
-let sunsetEnv, nightEnv, dayEnv, skyDome, austin = null, blockObjs = [];
+let sunsetEnv, nightEnv, dayEnv, skyDome, city = null, blockObjs = [];
 // Orbit camera. yaw/pitch are offsets from the default chase spot (behind the car);
 // zoom multiplies the chase distance. *T are targets, the rest is the damped value.
 const orbit = {
@@ -89,8 +89,8 @@ if (DEBUG) {
   window.__car = () => car;
   window.__camera = () => camera;
   window.__hydro = () => hydro;
-  window.__marks = () => austin && austin.landmarks;
-  window.__tp = (sv, night) => { const p = austin.at(sv); car.reset(p.x + 4000 - p.tz * 3.6, p.z + p.tx * 3.6, Math.atan2(p.tx, p.tz)); snapCamera(); if (night !== undefined) { state.night = night; applyNight(); } };
+  window.__marks = () => city && city.landmarks;
+  window.__tp = (sv, night) => { const p = city.at(sv); car.reset(p.x + 4000 - p.tz * 3.6, p.z + p.tx * 3.6, Math.atan2(p.tx, p.tz)); snapCamera(); if (night !== undefined) { state.night = night; applyNight(); } };
   window.__dbg = () => ({ cam: camera.position.toArray(), look: lookAt.toArray(), car: car.root.position.toArray(), q: car.chassis.quaternion.toArray(), mode: state.mode, camMode });
 }
 const ORBIT = { pitchMin: -0.23, pitchMax: 0.97, zoomMin: 0.42, zoomMax: 2.3 };
@@ -182,7 +182,7 @@ function makeComposer() {
 
 function applyNight() {
   const night = state.night;
-  const atx = state.area === 'austin';
+  const atx = state.area === 'city';
   const sunny = atx && !night;
   renderer.toneMappingExposure = night ? (atx ? 1.05 : 0.78) : atx ? 1.0 : 1.12;
   scene.environment = night ? nightEnv : atx ? dayEnv : sunsetEnv;
@@ -190,7 +190,7 @@ function applyNight() {
   skyMat.uniforms.horizon.value.set(night ? '#1a2040' : sunny ? '#bfe0fa' : '#f0a36a');
   skyMat.uniforms.bottom.value.set(night ? '#05060c' : sunny ? '#b9c7cf' : '#c46a3a');
   scene.fog.color.set(night ? (atx ? '#1b2442' : '#121628') : sunny ? '#c4def2' : '#e0b08a');
-  scene.fog.density = night ? (atx ? 0.009 : 0.018) : sunny ? 0.0048 : 0.011;
+  scene.fog.density = night ? (atx ? 0.0016 : 0.018) : sunny ? 0.0008 : 0.011;
   sun.color.set(night ? '#9bb4e0' : sunny ? '#fff4e0' : '#ff9a45');
   sun.intensity = night ? (atx ? 0.8 : 0.16) : sunny ? 4.4 : 4.2;
   hemi.color.set(night ? (atx ? '#5a70b0' : '#1c2744') : sunny ? '#bcdcff' : '#ffd2a8');
@@ -216,9 +216,9 @@ function applyNight() {
   world.glassMat.emissiveIntensity = night ? 1.15 : 0.015;
   if (world.poolMat) world.poolMat.opacity = night ? 0.7 : 0;
   if (world.neons) world.neons.forEach((m) => { m.emissiveIntensity = night ? 3.2 : 0.35; });
-  if (austin) {
-    austin.neons.forEach((m) => { m.emissiveIntensity = night ? 1.9 : 0.1; });
-    austin.setNight(night);
+  if (city) {
+    city.neons.forEach((m) => { m.emissiveIntensity = night ? 1.9 : 0.1; });
+    city.setNight(night);
   }
   if (gradePass) {
     const u = gradePass.uniforms;
@@ -261,62 +261,62 @@ function snapCamera() {
 }
 
 function spawnPoint(area) {
-  if (area === 'austin' && austin) return austin.spawn;
+  if (area === 'city' && city) return city.spawn;
   return { x: -8, z: 17, yaw: Math.PI / 2 };
 }
 
 let goIdx = 0;
-// Hop to the next real spot on the South Austin map (S Congress, Ben White, William Cannon, Hill Country).
+// Hop to the next real spot downtown (Main St, Dealey Plaza, Reunion Tower, Elm St, East Main, convention center).
 async function goNextPlace() {
-  if (!austin || state.area !== 'austin' || !car) return;
+  if (!city || state.area !== 'city' || !car) return;
   const goBtn = document.getElementById('btn-go');
-  goIdx = (goIdx + 1) % austin.places.length;
-  const p = austin.places[goIdx];
+  goIdx = (goIdx + 1) % city.places.length;
+  const p = city.places[goIdx];
   if (goBtn) goBtn.textContent = 'LOADING';
-  await austin.preload(p.x, p.z);
+  await city.preload(p.x, p.z);
   car.hopInches = 0;
   car.reset(p.x + 4000, p.z, p.yaw);
   snapCamera();
-  if (goBtn) goBtn.textContent = 'GO > ' + austin.places[(goIdx + 1) % austin.places.length].short;
+  if (goBtn) goBtn.textContent = 'GO > ' + city.places[(goIdx + 1) % city.places.length].short;
 }
 
 async function setArea(area, respawn = true) {
   if (respawn) goIdx = 0;
-  if (area === 'austin' && !austin) {
+  if (area === 'city' && !city) {
     bootEl.hidden = false;
-    setBoot(0.2, 'Rolling up South 1st');
+    setBoot(0.2, 'Rolling into Downtown Dallas');
     await new Promise((r) => requestAnimationFrame(r));
     try {
-      austin = await buildAustin({ scene, physics, mats: world.mats, groundMat: world.groundMat, quality: state.quality, onProgress: (f) => setBoot(Math.min(0.85, 0.2 + f * 0.65), 'Rolling up South Austin') });
+      city = await buildDallas({ scene, physics, mats: world.mats, groundMat: world.groundMat, quality: state.quality, onProgress: (f) => setBoot(Math.min(0.85, 0.2 + f * 0.65), 'Loading Downtown Dallas ' + Math.round(f * 100) + '%') });
     } catch (err) {
       console.error(err);
-      setBoot(0.2, 'Could not load South Austin. Close and reopen this tab.');
-      await new Promise((r) => setTimeout(r, 2500));
+      setBoot(0.2, 'Could not load the Dallas map. Check your signal, then close and reopen this tab.');
+      await new Promise((r) => setTimeout(r, 4000));
       bootEl.hidden = true;
       return;
     }
     setBoot(0.9, 'Hanging the neon');
     if (state.quality !== 'low') {
       for (const [s, side, tint] of [[300, 1, '#0b4a32'], [560, -1, '#42145f']]) {
-        const pt = austin.at(s);
+        const pt = city.at(s);
         const g = car.makeParked(tint);
         const o = 5.1 * side;
         g.position.set(pt.x - pt.tz * o, 0, pt.z + pt.tx * o);
         g.rotation.y = Math.atan2(pt.tx * side, pt.tz * side);
-        austin.root.add(g);
-        austin.solid(g.position.x, 0.6, g.position.z, 1.05, 0.6, 2.5, g.rotation.y);
+        city.root.add(g);
+        city.solid(g.position.x, 0.6, g.position.z, 1.05, 0.6, 2.5, g.rotation.y);
       }
     }
     bootEl.hidden = true;
-    if (DEBUG) window.__austin = austin;
+    if (DEBUG) window.__austin = city;
   }
   state.area = area;
-  const atx = area === 'austin';
+  const atx = area === 'city';
   blockObjs.forEach((o) => { o.visible = !atx; });
-  if (austin) austin.root.visible = austin.sky3d.visible = atx;
-  if (camera) { camera.far = atx && austin ? austin.farPlane() : 280; camera.updateProjectionMatrix(); }
+  if (city) city.root.visible = city.sky3d.visible = atx;
+  if (camera) { camera.far = atx && city ? city.farPlane() : 280; camera.updateProjectionMatrix(); }
   const goBtn = document.getElementById('btn-go');
-  if (goBtn) { goBtn.hidden = !atx; if (atx) goBtn.textContent = 'GO > ' + austin.places[(goIdx + 1) % austin.places.length].short; }
+  if (goBtn) { goBtn.hidden = !atx; if (atx) goBtn.textContent = 'GO > ' + city.places[(goIdx + 1) % city.places.length].short; }
   applyNight();
   if (respawn) {
     const sp = spawnPoint(area);
@@ -325,7 +325,7 @@ async function setArea(area, respawn = true) {
     snapCamera();
   }
   const b = document.getElementById('btn-area');
-  if (b) b.textContent = atx ? 'THE BLOCK' : 'AUSTIN';
+  if (b) b.textContent = atx ? 'THE BLOCK' : 'DALLAS';
 }
 
 async function loadHDR(url) {
@@ -455,7 +455,7 @@ function bindMenus() {
     ui.resetRound();
     state.resultShown = false;
     state.timer = 45;
-    if (area !== state.area || (area === 'austin' && !austin)) await setArea(area, false);
+    if (area !== state.area || (area === 'city' && !city)) await setArea(area, false);
     state.mode = mode;
     car.hopInches = 0;
     car.restNose = null;
@@ -471,13 +471,13 @@ function bindMenus() {
     const el = document.getElementById(id);
     el.addEventListener('pointerdown', (e) => start(mode, e));
   }
-  document.getElementById('go-austin').addEventListener('pointerdown', (e) => start('cruise', e, true, 'austin'));
+  document.getElementById('go-city').addEventListener('pointerdown', (e) => start('cruise', e, true, 'city'));
   const goBtnEl = document.getElementById('btn-go');
   if (goBtnEl) goBtnEl.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); goNextPlace(); });
   document.getElementById('btn-area').addEventListener('pointerdown', async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    await setArea(state.area === 'austin' ? 'block' : 'austin', true);
+    await setArea(state.area === 'city' ? 'block' : 'city', true);
   });
   document.getElementById('go-credits').addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -530,7 +530,7 @@ function bindMenus() {
     if (e.key.toLowerCase() === 'c') camMode = camMode === 'chase' ? 'inside' : camMode === 'inside' ? 'hood' : camMode === 'hood' ? 'bumper' : 'chase';
     if (e.key.toLowerCase() === 'n') { state.night = !state.night; applyNight(); }
     if (e.key.toLowerCase() === 'r') { const sp = spawnPoint(state.area); car.reset(sp.x, sp.z, sp.yaw); }
-    if (e.key.toLowerCase() === 't') setArea(state.area === 'austin' ? 'block' : 'austin', true);
+    if (e.key.toLowerCase() === 't') setArea(state.area === 'city' ? 'block' : 'city', true);
   });
 }
 
@@ -593,7 +593,7 @@ function bindOrbit(canvas) {
 }
 
 function setQuality(name) {
-  if (austin) austin.setQuality(name);
+  if (city) city.setQuality(name);
   if (!PRESETS[state.quality]) state.quality = autoPreset();
   if (!PRESETS[name]) return;
   state.quality = name;
@@ -712,18 +712,19 @@ function frame(now) {
     contactBlob.position.z = car.root.position.z;
     contactBlob.material.opacity = state.night ? 0.35 : 0.5;
   }
-  if (state.area === 'austin' && austin && car && state.mode !== 'title') {
-    const b = austin.checkBounds(car.root.position.x, car.root.position.z);
+  if (state.area === 'city' && city && car && state.mode !== 'title') {
+    const b = city.checkBounds(car.root.position.x, car.root.position.z);
     if (b) { car.reset(b.x, b.z, b.yaw); snapCamera(); }
+    else city.collide(car);
   }
   updateCamera(dt);
   skyDome.position.copy(camera.position);
-  if (austin && state.area === 'austin') austin.update(dt, camera);
+  if (city && state.area === 'city') city.update(dt, camera);
   const p = PRESETS[state.quality];
   const map = p.shadow;
   sun.shadow.mapSize.set(map, map);
   const follow = car ? car.root.position : new THREE.Vector3();
-  if (state.area === 'austin' && !state.night) sun.position.set(follow.x + SUN_DIR.x * 26, SUN_DIR.y * 26, follow.z + SUN_DIR.z * 26);
+  if (state.area === 'city' && !state.night) sun.position.set(follow.x + SUN_DIR.x * 26, SUN_DIR.y * 26, follow.z + SUN_DIR.z * 26);
   else sun.position.set(follow.x + (state.night ? -16 : 22), state.night ? 22 : 16, follow.z + (state.night ? -10 : 8));
   sun.target.position.set(follow.x, 0.5, follow.z);
   sun.target.updateMatrixWorld();
