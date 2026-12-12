@@ -26,6 +26,12 @@ What changed for the game (tools/prepare-chassis.mjs): the three-wheel pose was 
 
 What changed for the game (`tools/prepare-la.mjs`, `tools/la/`): the curbs were flattened so the streets sit on one ground plane, the map was scaled up 15%, the underside faces were dropped, the mesh was welded and simplified from about 830 thousand to about 420 thousand triangles, the 1024 px texture atlases were turned into JPG, and the result was shipped unlit and meshopt-compressed (`assets/la/la.glb`). A 1 m drivable grid (`assets/la/drive.bin`) keeps the car on the streets and out of the houses. The raw source is not committed. The map was pulled from another video game, so it is fine for personal use but not for publishing the game.
 
+## Map: London
+
+**London City** by golukumar ([sketchfab.com/mortalityrexotable](https://sketchfab.com/mortalityrexotable)), [Sketchfab model page](https://sketchfab.com/3d-models/london-city-e57d7a04837d44fdb60f78b3f5a0066d), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (credit required). This work is based on that model.
+
+What changed for the game (tools/prepare-london.mjs, tools/london/): the invisible lightmap, collision and invisible-wall layers were dropped, both river banks and the bridge deck were flattened so every street sits on one ground plane, the map was scaled to 65% so the streets fit the car, the mesh was welded (about 29 thousand triangles, nothing simplified), the textures were turned into JPG where they had no transparency, and the result was shipped unlit and meshopt-compressed (assets/london/london.glb, about 1.6 MB). A 1 m drivable grid (assets/london/drive.bin) keeps the car on the streets and out of the buildings and the river. The raw source is not committed.
+
 ## Hydraulics
 
 Per-corner rams with flow-limited pumps, a sagging battery bank, hop / nose-up hop / stand-on-bumper / dance moves, three-wheel, bumper-scrape sparks and the gold bumpers, tire smoke and skid marks are all code written for this game. The pump whine, solenoid clicks and thumps are synthesized live with Web Audio oscillators; no audio files are used or committed.
