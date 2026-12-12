@@ -16,7 +16,7 @@ export function createUI() {
     dance: false,
   };
   const keys = new Set();
-  const touch = { gas: false, brake: false, steer: 0, pump: {}, dumpAll: false, stand: false, dance: false };
+  const touch = { btn: 0, gas: false, brake: false, steer: 0, pump: {}, dumpAll: false, stand: false, dance: false };
   let best = Number(localStorage.getItem(BEST_KEY) || 0) || 0;
   let roundBest = 0;
   let mode = 'boot';
@@ -82,7 +82,7 @@ export function createUI() {
     input.brake = (keys.has('shift') || touch.brake) ? 1 : 0;
     input.reverse = keys.has('s') || keys.has('arrowdown') || touch.brake;
     const keySteer = (right ? 1 : 0) - (left ? 1 : 0);
-    input.steer = Math.max(-1, Math.min(1, keySteer + touch.steer));
+    input.steer = Math.max(-1, Math.min(1, keySteer + touch.steer + touch.btn));
     input.dumpAll = keys.has('b') || touch.dumpAll;
     input.stand = keys.has('v') || touch.stand;
     input.dance = keys.has('f') || touch.dance;
@@ -195,6 +195,16 @@ export function createUI() {
     if (swHidden) for (const k of Object.keys(touch.pump)) touch.pump[k] = false;
   });
   bindHold($('gas'), () => { touch.gas = true; }, () => { touch.gas = false; });
+  bindHold($('sl'), () => { touch.btn = -1; $('sl').classList.add('on'); }, () => { if (touch.btn < 0) touch.btn = 0; $('sl').classList.remove('on'); });
+  bindHold($('sr'), () => { touch.btn = 1; $('sr').classList.add('on'); }, () => { if (touch.btn > 0) touch.btn = 0; $('sr').classList.remove('on'); });
+  // iOS: no text selection, loupe or callout while a control is held
+  const noSelect = ['#touch button', '#steer', '#switchbox', '#switchbox *', '#hud button', '.pill button', '.pedals button', '#steerbtns button'];
+  for (const el of document.querySelectorAll(noSelect.join(','))) {
+    el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    el.addEventListener('selectstart', (e) => e.preventDefault());
+  }
+  document.addEventListener('selectstart', (e) => { if (!(e.target && e.target.tagName === 'INPUT')) e.preventDefault(); });
+  document.addEventListener('contextmenu', (e) => { if (e.target && e.target.closest && e.target.closest('#touch, #hud')) e.preventDefault(); });
   bindHold($('brake'), () => { touch.brake = true; }, () => { touch.brake = false; });
   bindHold($('dump'), () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
   $('hop').addEventListener('pointerdown', (e) => { e.preventDefault(); input.hop = true; startRadio(); });
