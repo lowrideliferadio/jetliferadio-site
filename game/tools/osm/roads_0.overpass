@@ -1,0 +1,6 @@
+[out:json][timeout:180];
+(
+ way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)$"](30.1880,-97.7950,30.2190,-97.7400);
+ way["highway"="service"]["service"!~"driveway|parking_aisle|alley"]["access"!~"private|no"](30.1880,-97.7950,30.2190,-97.7400);
+);
+out tags geom;

@@ -1,0 +1,8 @@
+[out:json][timeout:180];
+(
+ way["building"](30.2192,-97.7950,30.2270,-97.7400);
+ node["shop"](30.2192,-97.7950,30.2270,-97.7400);
+ node["amenity"~"^(restaurant|cafe|pub|bar|fuel|fast_food|bank|pharmacy|ice_cream|food_court)$"](30.2192,-97.7950,30.2270,-97.7400);
+ node["natural"="tree"](30.2192,-97.7950,30.2270,-97.7400);
+);
+out tags geom;

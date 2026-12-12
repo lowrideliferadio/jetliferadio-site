@@ -25,6 +25,7 @@ button { cursor: pointer; }
 #boot, #title, #hud, #credits, #result, #turn { position: fixed; inset: 0; }
 #boot { display: flex; align-items: flex-end; padding: 8vh 8vw; background: #07060a; z-index: 30; }
 #boot[hidden] { display: none; }
+#btn-go[hidden] { display: none; }
 #boot .mark { font-family: "Bebas Neue", Impact, sans-serif; font-size: 64px; letter-spacing: 0.12em; line-height: 0.9; }
 #boot small { display: block; letter-spacing: 0.42em; color: #e7c27a; margin-bottom: 10px; }
 #boot-track { margin-top: 22px; width: min(420px, 70vw); height: 2px; background: #2a261f; }
@@ -62,7 +63,7 @@ h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4e
 .bottombar { top: auto; bottom: 0; padding: 0 18px calc(14px + env(safe-area-inset-bottom)); align-items: flex-end; }
 .pill, .readout { pointer-events: auto; background: rgba(7,6,10,0.55); border: 1px solid rgba(244,239,230,0.16); backdrop-filter: blur(8px); }
 .pill { display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-width: min(340px, 36vw); }
-.pill button, #btn-night, #btn-cam, #btn-recenter, #btn-area, #q-cycle, #fs {
+.pill button, #btn-night, #btn-cam, #btn-recenter, #btn-area, #btn-go, #q-cycle, #fs {
   background: transparent; border: 1px solid rgba(231,194,122,0.55); color: #e7c27a; letter-spacing: 0.16em; font-size: 11px; padding: 8px 10px;
 }
 #np { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.08em; font-size: 13px; }
@@ -233,6 +234,7 @@ body.touchui #bars { display: none; }
       <button id="btn-cam" type="button">CAM</button>
       <button id="btn-recenter" type="button" aria-label="Recenter camera behind the car">RECENTER</button>
       <button id="btn-area" type="button">AUSTIN</button>
+      <button id="btn-go" type="button" hidden>GO TO</button>
       <button id="btn-night" type="button">NIGHT</button>
       <button id="q-cycle" type="button"><span id="q-label">HIGH</span></button>
       <button id="fs" type="button">FULL</button>
@@ -299,7 +301,7 @@ body.touchui #bars { display: none; }
       <li>Car: 1962 Chevrolet Impala SS, Ernie’s own model. Slimmed and compressed for the phone; wheels split so they spin.</li>
       <li>Sunset and night light: Poly Haven HDRIs “Venice Sunset” and “Dikhololo Night”, CC0.</li>
       <li>Street, plaster, roofs, iron, bark, and yard: Poly Haven textures, CC0.</li>
-      <li>Austin strip: street layout, building footprints and heights, shop names and downtown tower heights from OpenStreetMap, © OpenStreetMap contributors (ODbL), openstreetmap.org/copyright. Signs, murals and the rim shop are made up for the game.</li>
+      <li>South Austin: street layout, building footprints and heights, shop names and downtown tower heights from OpenStreetMap, © OpenStreetMap contributors (ODbL), openstreetmap.org/copyright. Hill Country ground and rock textures from Poly Haven (CC0). Signs, murals and the rim shop are made up for the game.</li>
       <li>Type: Bebas Neue and Barlow, SIL Open Font License.</li>
       <li>Radio: the live Icecast mount at stream.lowrideliferadio.com/stream.</li>
     </ul>
