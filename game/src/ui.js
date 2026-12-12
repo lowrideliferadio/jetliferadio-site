@@ -126,13 +126,50 @@ export function createUI() {
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
 
+  // A control held by one finger. Fires on pointerdown (no tap delay), keeps the finger captured so a
+  // slide off the button doesn't drop it, shows a pressed state at once, and holds the press for at least
+  // MIN_HOLD ms so a quick tap still lands on a physics step even at a low frame rate. Other fingers
+  // (steering, gas) keep working: each control tracks its own pointer.
+  const MIN_HOLD = 110;
   function bindHold(el, onDown, onUp) {
-    const down = (e) => { e.preventDefault(); e.stopPropagation(); onDown(); };
-    const up = (e) => { e.preventDefault(); onUp(); };
-    el.addEventListener('pointerdown', down);
+    let id = null;
+    let at = 0;
+    let timer = 0;
+    const release = () => {
+      timer = 0;
+      if (id === null) return;
+      id = null;
+      el.classList.remove('pressed');
+      onUp();
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (timer) { clearTimeout(timer); timer = 0; if (id !== null) { id = null; onUp(); } }
+      if (id !== null) return;
+      id = e.pointerId;
+      at = performance.now();
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
+      el.classList.add('pressed');
+      onDown();
+    });
+    const up = (e) => {
+      e.preventDefault();
+      if (e.pointerId !== id) return;
+      const left = MIN_HOLD - (performance.now() - at);
+      if (left > 0) { if (!timer) timer = setTimeout(release, left); } else release();
+    };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
-    el.addEventListener('pointerleave', up);
+    el.addEventListener('lostpointercapture', up);
+  }
+  // One-shot buttons (HOP, 3 WHEEL, STYLE): fire on pointerdown, flash a pressed state.
+  function bindTap(el, fn) {
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 140);
+      fn();
+    });
   }
 
   document.querySelectorAll('[data-pump]').forEach((el) => {
@@ -171,8 +208,7 @@ export function createUI() {
     if (act === 'dump') bindHold(el, () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
     else if (act === 'stand') bindHold(el, () => { touch.stand = true; el.classList.add('on'); }, () => { touch.stand = false; el.classList.remove('on'); });
     else if (act === 'dance') bindHold(el, () => { touch.dance = true; el.classList.add('on'); }, () => { touch.dance = false; el.classList.remove('on'); });
-    else el.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation();
+    else bindTap(el, () => {
       if (act === 'hop') { input.hop = true; startRadio(); }
       else if (act === 'three') input.three = true;
       else if (act === 'style') setStyle(STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]);
@@ -207,8 +243,8 @@ export function createUI() {
   document.addEventListener('contextmenu', (e) => { if (e.target && e.target.closest && e.target.closest('#touch, #hud')) e.preventDefault(); });
   bindHold($('brake'), () => { touch.brake = true; }, () => { touch.brake = false; });
   bindHold($('dump'), () => { touch.dumpAll = true; }, () => { touch.dumpAll = false; });
-  $('hop').addEventListener('pointerdown', (e) => { e.preventDefault(); input.hop = true; startRadio(); });
-  $('three').addEventListener('pointerdown', (e) => { e.preventDefault(); input.three = true; });
+  bindTap($('hop'), () => { input.hop = true; startRadio(); });
+  bindTap($('three'), () => { input.three = true; });
 
   const steer = $('steer');
   let steerId = null;

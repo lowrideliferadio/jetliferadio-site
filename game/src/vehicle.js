@@ -10,8 +10,8 @@ const DAMP = 4200;
 const REST = 0.36;
 const SAG = (MASS * 9.81) / (4 * STIFF);
 const EXT_MIN = -0.2;
-const EXT_MAX = 0.7; // only a full hop reaches this
-const EXT_LIFT = 0.2; // a normal held lift: nose up roughly 30 to 40 cm // long rams: the nose can go well past the roofline of a stock car
+const EXT_MAX = 0.85; // long rams: the nose can go well past the roofline of a stock car
+const EXT_LIFT = EXT_MAX; // a switched corner goes all the way up and stays up until LAY
 const DROOP = 0.12;
 const RAY = REST + SAG + EXT_MAX + DROOP + 0.5;
 export const PAINTS = {
@@ -590,7 +590,7 @@ export class Lowrider {
     if (input.dumpAll && !anySwitch) this.three = false;
 
     // Three wheel: right front wheel high in the air, car leaning hard onto the left side.
-    const threeHold = { FL: EXT_MIN, FR: 0.6, RL: EXT_MIN, RR: 0.12 };
+    const threeHold = { FL: EXT_MIN, FR: EXT_MAX, RL: EXT_MIN, RR: 0.3 };
     let pumping = 0;
     for (const k of KEYS) {
       const c = this.corners[k];
@@ -611,7 +611,7 @@ export class Lowrider {
       this.sinceHop = 0;
       this.charge = Math.min(1.35, this.charge + 0.48);
       const power = 1 + this.charge * 0.65;
-      this.hopTotal = this.hopT = (frontReq || this.standKick) ? 0.95 : 0.62;
+      this.hopTotal = this.hopT = 0.62;
       this.hopFront = frontReq || !!this.standKick;
       this.standKick = false;
       if (input.dance) this.charge = 0;
@@ -624,17 +624,14 @@ export class Lowrider {
     if (this.hopT > 0) {
       this.hopT -= dt;
       const fire = this.hopTotal - this.hopT < 0.15;
-      const big = 0.3 + 0.15 * this.charge;
+      const big = 0.5 + 0.3 * this.charge;
       for (const k of KEYS) {
         const c = this.corners[k];
         const front = k[0] === 'F';
         if (fire) {
-          const lift = this.hopFront ? (front ? 0.42 : 0) : (front ? big + 0.1 : big * 0.8);
+          const lift = this.hopFront ? (front ? 1.2 : 0) : (front ? big + 0.1 : big * 0.8);
           c.target = Math.min(EXT_MAX, Math.max(c.hold, -0.05) + lift);
-        } else if (this.hopFront) {
-          // nose up: the front wheels drop and hang on the fully extended arms while the rear stays planted
-          c.target = front ? Math.min(EXT_MAX, Math.max(c.hold, -0.05) + 0.42) : c.hold;
-        } else c.target = Math.max(EXT_MIN, c.hold + (front ? 0.1 : -0.05));
+        } else c.target = Math.max(EXT_MIN, c.hold - 0.3); // snatch the rams back so the body keeps flying
       }
     } else for (const k of KEYS) this.corners[k].target = this.corners[k].hold;
     this.dumpKick = KEYS.some((k) => this.corners[k].lastDump) ? 1 : 0;
@@ -647,12 +644,12 @@ export class Lowrider {
     let active = 0;
     for (const k of KEYS) if (this.corners[k].target > this.corners[k].ext + 0.02) active++;
     this.batt = Math.max(0.5, Math.min(1, this.batt + (active ? -0.085 * active * dt : 0.25 * dt)));
-    const flow = (0.75 + 0.55 * this.batt) / (1 + 0.18 * Math.max(0, active - 1));
+    const flow = 1.7 * (0.75 + 0.55 * this.batt) / (1 + 0.18 * Math.max(0, active - 1)); // snappy: a switched corner is up in about half a second
     for (const k of KEYS) {
       const c = this.corners[k];
       const err = c.target - c.ext;
       const upMax = fire ? 7 : (this.hopT > 0 ? 3 : flow * (1 + this.charge * 0.2));
-      const downMax = this.hopT > 0 ? 5.5 : (c.target <= EXT_MIN + 0.01 ? 3.6 : 2.0);
+      const downMax = this.hopT > 0 ? 5.5 : (c.target <= EXT_MIN + 0.01 ? 6 : 3.5);
       const want = Math.max(-downMax, Math.min(upMax, err * 9));
       c.vel += (want - c.vel) * Math.min(1, dt * (fire ? 40 : 13));
       c.ext += c.vel * dt;
@@ -754,7 +751,7 @@ export class Lowrider {
         // Big front hop: nose kicks up and over the rear axle, rear wheels stay planted.
         v.force.set(0, 2600 * power, 0);
         body.applyImpulse(v.force, v.rel);
-        const k = 3.6 + 0.6 * power;
+        const k = 2.3 + 0.5 * power;
         body.angularVelocity.x += -v.right.x * k;
         body.angularVelocity.y += -v.right.y * k;
         body.angularVelocity.z += -v.right.z * k;
