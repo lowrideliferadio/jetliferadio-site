@@ -65,6 +65,7 @@ h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4e
 .carpick button { background: transparent; border: 1px solid rgba(231,194,122,0.7); color: #f4efe6; letter-spacing: 0.2em; padding: 12px 18px; font-size: 13px; text-transform: uppercase; touch-action: manipulation; }
 .carpick button.on { background: #e7c27a; color: #1a1208; border-color: #e7c27a; font-weight: 600; }
 .carpick button:disabled { opacity: 0.6; }
+@media (max-height: 460px) { .carpick { margin: 0 0 8px; gap: 8px; } .carpick button { padding: 7px 14px; } #title .rule { margin: 8px 0; } #title .eyebrow { margin-bottom: 2px; } }
 .swatch[data-paint="lightblue"] { background: #7cc6ff; }
 .keys { margin-top: 16px; color: #6f685e; font-size: 12px; letter-spacing: 0.08em; }
 
@@ -205,7 +206,7 @@ body.touchui #bars { display: none; }
 </div>
 
 <div id="title">
-  <p class="eyebrow">DOWNTOWN DALLAS</p>
+  <p class="eyebrow" id="title-eyebrow">LOS ANGELES</p>
   <h1>LOWRIDE<span>LIFE</span></h1>
   <div class="rule"></div>
   <div class="carpick" id="carpick">
@@ -213,9 +214,12 @@ body.touchui #bars { display: none; }
     <button type="button" class="on" data-car="impala">'62 Impala</button>
     <button type="button" data-car="cadillac">Cadillac</button>
   </div>
+  <div class="carpick" id="mappick">
+    <span>Map</span>
+  </div>
   <div class="menu">
     <button class="primary" id="go-cruise" type="button">Cruise</button>
-    <button id="go-city" type="button">Dallas · Downtown</button>
+    <button id="go-city" type="button">LA · The Hood</button>
     <button id="go-contest" type="button">Hop Contest</button>
     <button id="go-credits" type="button">Credits</button>
   </div>
@@ -250,7 +254,7 @@ body.touchui #bars { display: none; }
     <div class="cluster">
       <button id="btn-cam" type="button">CAM</button>
       <button id="btn-recenter" type="button" aria-label="Recenter camera behind the car">RECENTER</button>
-      <button id="btn-area" type="button">DALLAS</button>
+      <button id="btn-area" type="button">LA</button>
       <button id="btn-go" type="button" hidden>GO TO</button>
       <button id="btn-night" type="button">NIGHT</button>
       <button id="q-cycle" type="button"><span id="q-label">HIGH</span></button>
@@ -340,6 +344,6 @@ body.touchui #bars { display: none; }
 </div>
 
 <div id="turn">TURN THE PHONE SIDEWAYS</div>
-<script type="module" src="js/game.js?v=caddy1"></script>
+<script type="module" src="js/game.js?v=lamap1"></script>
 </body>
 </html>

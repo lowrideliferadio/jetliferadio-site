@@ -11,7 +11,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Lowrider } from './vehicle.js';
 import { buildWorld } from './world.js';
-import { buildDallas, SUN_DIR } from './dallas.js';
+import { SUN_DIR } from './dallas.js';
+import { MAPS, DEFAULT_MAP } from './maps.js';
 import { createUI } from './ui.js';
 import { HydroFX } from './hydro.js';
 
@@ -64,6 +65,7 @@ const state = {
   mode: 'boot',
   night: false,
   area: 'block',
+  map: (MAPS.find((m) => m.id === new URLSearchParams(location.search).get('map')) || MAPS.find((m) => m.id === DEFAULT_MAP)).id,
   quality: (new URLSearchParams(location.search).get('quality')) || autoPreset(),
   timer: 45,
   speed: 0,
@@ -79,7 +81,9 @@ const CARS = { impala: { name: "'62 Impala" }, cadillac: { name: 'Cadillac' } };
 const garage = {};
 let carId = 'impala', carBusy = false, parkSrc = null, chassisGltf = null, gltfLoaderRef = null;
 let renderer, scene, camera, composer, car, physics, sun, hemi, skyMat, world, contactBlob, gradePass;
-let sunsetEnv, nightEnv, dayEnv, skyDome, city = null, blockObjs = [];
+let sunsetEnv, nightEnv, dayEnv, skyDome, city = null, cityId = null, blockObjs = [];
+const cities = {};
+const mapDef = () => MAPS.find((m) => m.id === state.map);
 // Orbit camera. yaw/pitch are offsets from the default chase spot (behind the car);
 // zoom multiplies the chase distance. *T are targets, the rest is the damped value.
 const orbit = {
@@ -94,7 +98,7 @@ if (DEBUG) {
   window.__camera = () => camera;
   window.__hydro = () => hydro;
   window.__marks = () => city && city.landmarks;
-  window.__tp = (sv, night) => { const p = city.at(sv); car.reset(p.x + 4000 - p.tz * 3.6, p.z + p.tx * 3.6, Math.atan2(p.tx, p.tz)); snapCamera(); if (night !== undefined) { state.night = night; applyNight(); } };
+  window.__tp = (sv, night) => { const p = city.at(sv); car.reset(p.x + city.off.x - p.tz * 3.6, p.z + p.tx * 3.6, Math.atan2(p.tx, p.tz)); snapCamera(); if (night !== undefined) { state.night = night; applyNight(); } };
   window.__dbg = () => ({ cam: camera.position.toArray(), look: lookAt.toArray(), car: car.root.position.toArray(), q: car.chassis.quaternion.toArray(), mode: state.mode, camMode });
 }
 const ORBIT = { pitchMin: -0.23, pitchMax: 0.97, zoomMin: 0.42, zoomMax: 2.3 };
@@ -279,45 +283,53 @@ async function goNextPlace() {
   if (goBtn) goBtn.textContent = 'LOADING';
   await city.preload(p.x, p.z);
   car.hopInches = 0;
-  car.reset(p.x + 4000, p.z, p.yaw);
+  car.reset(p.x + city.off.x, p.z + city.off.z, p.yaw);
   snapCamera();
   if (goBtn) goBtn.textContent = 'GO > ' + city.places[(goIdx + 1) % city.places.length].short;
 }
 
 async function setArea(area, respawn = true) {
   if (respawn) goIdx = 0;
-  if (area === 'city' && !city) {
+  if (area === 'city' && !cities[state.map]) {
+    const def = mapDef();
     bootEl.hidden = false;
-    setBoot(0.2, 'Rolling into Downtown Dallas');
+    setBoot(0.2, 'Rolling into ' + def.name);
     await new Promise((r) => requestAnimationFrame(r));
+    let c;
     try {
-      city = await buildDallas({ scene, physics, mats: world.mats, groundMat: world.groundMat, quality: state.quality, onProgress: (f) => setBoot(Math.min(0.85, 0.2 + f * 0.65), 'Loading Downtown Dallas ' + Math.round(f * 100) + '%') });
+      c = await def.build({ scene, physics, mats: world.mats, groundMat: world.groundMat, quality: state.quality, onProgress: (f) => setBoot(Math.min(0.85, 0.2 + f * 0.65), 'Loading ' + def.name + ' ' + Math.round(f * 100) + '%') });
     } catch (err) {
       console.error(err);
-      setBoot(0.2, 'Could not load the Dallas map. Check your signal, then close and reopen this tab.');
+      setBoot(0.2, 'Could not load the ' + def.name + ' map. Check your signal, then close and reopen this tab.');
       await new Promise((r) => setTimeout(r, 4000));
       bootEl.hidden = true;
       return;
     }
+    cities[def.id] = c;
     setBoot(0.9, 'Hanging the neon');
-    if (state.quality !== 'low') {
-      for (const [s, side, tint] of [[300, 1, '#0b4a32'], [560, -1, '#42145f']]) {
-        const pt = city.at(s);
+    if (state.quality !== 'low' && c.parked) {
+      for (const [s, side, tint] of c.parked) {
+        const pt = c.at(s);
         const g = parkSrc.makeParked(tint);
-        const o = 5.1 * side;
+        const o = (c.parkOffset || 5.1) * side;
         g.position.set(pt.x - pt.tz * o, 0, pt.z + pt.tx * o);
         g.rotation.y = Math.atan2(pt.tx * side, pt.tz * side);
-        city.root.add(g);
-        city.solid(g.position.x, 0.6, g.position.z, 1.05, 0.6, 2.5, g.rotation.y);
+        c.root.add(g);
+        c.solid(g.position.x, 0.6, g.position.z, 1.05, 0.6, 2.5, g.rotation.y);
       }
     }
     bootEl.hidden = true;
-    if (DEBUG) window.__austin = city;
+    if (DEBUG) window.__austin = c;
+  }
+  if (area === 'city') {
+    if (cityId !== state.map) goIdx = 0;
+    city = cities[state.map];
+    cityId = state.map;
   }
   state.area = area;
   const atx = area === 'city';
   blockObjs.forEach((o) => { o.visible = !atx; });
-  if (city) city.root.visible = city.sky3d.visible = atx;
+  for (const c of Object.values(cities)) c.root.visible = c.sky3d.visible = atx && c === city;
   if (camera) { camera.far = atx && city ? city.farPlane() : 280; camera.updateProjectionMatrix(); }
   const goBtn = document.getElementById('btn-go');
   if (goBtn) { goBtn.hidden = !atx; if (atx) goBtn.textContent = 'GO > ' + city.places[(goIdx + 1) % city.places.length].short; }
@@ -329,7 +341,7 @@ async function setArea(area, respawn = true) {
     snapCamera();
   }
   const b = document.getElementById('btn-area');
-  if (b) b.textContent = atx ? 'THE BLOCK' : 'DALLAS';
+  if (b) b.textContent = atx ? 'THE BLOCK' : mapDef().hud;
 }
 
 async function loadHDR(url) {
@@ -501,6 +513,31 @@ async function selectCar(id) {
   markCarUI();
 }
 
+// Title-screen map picker: buttons come from maps.js, so a new map is one line there.
+function markMapUI() {
+  const def = mapDef();
+  document.querySelectorAll('[data-map]').forEach((b) => b.classList.toggle('on', b.dataset.map === state.map));
+  const eb = document.getElementById('title-eyebrow');
+  if (eb) eb.textContent = def.eyebrow;
+  const gc = document.getElementById('go-city');
+  if (gc) gc.textContent = def.button;
+}
+function bindMapPicker() {
+  const box = document.getElementById('mappick');
+  if (box) {
+    for (const m of MAPS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.map = m.id;
+      b.textContent = m.name;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); state.map = m.id; markMapUI(); });
+      box.appendChild(b);
+    }
+  }
+  window.__setMap = (id) => { if (MAPS.some((m) => m.id === id)) { state.map = id; markMapUI(); } };
+  markMapUI();
+}
+
 function bindMenus() {
   const start = async (mode, ev, withAudio = true, area = 'block') => {
     if (ev) ev.preventDefault();
@@ -508,7 +545,7 @@ function bindMenus() {
     ui.resetRound();
     state.resultShown = false;
     state.timer = 45;
-    if (area !== state.area || (area === 'city' && !city)) await setArea(area, false);
+    if (area !== state.area || (area === 'city' && cityId !== state.map)) await setArea(area, false);
     state.mode = mode;
     car.hopInches = 0;
     car.restNose = null;
@@ -556,6 +593,7 @@ function bindMenus() {
     setQuality(next);
   });
   window.__startMode = (mode, area) => start(mode, null, false, area || 'block');
+  bindMapPicker();
   for (const btn of document.querySelectorAll('[data-car]')) {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
