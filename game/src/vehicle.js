@@ -8,8 +8,10 @@ const STIFF = 36000;
 const DAMP = 4200;
 const REST = 0.36;
 const SAG = (MASS * 9.81) / (4 * STIFF);
-const EXT_MIN = -0.18;
-const EXT_MAX = 0.48;
+const EXT_MIN = -0.2;
+const EXT_MAX = 0.85; // long rams: the nose can go well past the roofline of a stock car
+const DROOP = 0.12;
+const RAY = REST + SAG + EXT_MAX + DROOP + 0.5;
 export const PAINTS = {
   blue: { color: '#0a2fa8', sheen: '#6ab8ff' }, // deep candy blue, the default
   red: { color: '#a3000c', sheen: '#ff4040' }, // Ernie's '62 SS comes bright red
@@ -180,7 +182,7 @@ export class Lowrider {
     this.flake = flakeTexture();
     this.corners = {};
     for (const k of KEYS) {
-      this.corners[k] = { ext: -0.14, vel: 0, target: -0.14, prev: REST, spin: 0 };
+      this.corners[k] = { ext: -0.14, vel: 0, target: -0.14, hold: -0.14, prev: REST, spin: 0, lastPump: false, lastDump: false, air: false };
     }
     this.steer = 0;
     this.throttle = 0;
@@ -196,6 +198,18 @@ export class Lowrider {
     this.wheelLift = { FL: 0, FR: 0, RL: 0, RR: 0 };
     this._lastSide = '';
     this._sideAt = 0;
+    this.batt = 1; // battery bank charge; sustained pumping sags it, rest recharges it
+    this.hopT = 0;
+    this.hopFront = false;
+    this.three = false;
+    this.standOn = false;
+    this.pitchDeg = 0;
+    this.rollDeg = 0;
+    this.events = [];
+    this.prevVy = 0;
+    this.pumpLoad = 0;
+    this.dumpKick = 0;
+    this.sparkPts = [];
 
     this.root = new THREE.Group();
     this.root.name = 'car';
@@ -225,6 +239,7 @@ export class Lowrider {
       this.heroPaint = hero;
     }
 
+    this._goldBumpers(srcBody);
     for (const k of KEYS) {
       const w = gltf.scene.getObjectByName('wheel_' + k) || gltf.scene.getObjectByName('Wheel' + k);
       const p = meta.wheels[k].position;
@@ -245,6 +260,10 @@ export class Lowrider {
     }
 
     this.under = new Undercarriage(this.root, meta, this.wheels, PAINTS.blue.color);
+    this.trunkHinge = new THREE.Vector3(0, 0.86, -1.66);
+    this.trunkFloor = 0.5;
+    this.trunkZ = -2.3;
+    this.danceT = 0; this.danceBeat = 0; this.danceStand = 0; this.dancing = false;
     this._buildBody();
     this._buildLamps();
     this._v = {
@@ -265,6 +284,42 @@ export class Lowrider {
       local: new THREE.Vector3(),
     };
     this.contacts = {};
+  }
+
+  // Gold bumpers: split the bumper triangles out of the chrome casting and give them a gold finish.
+  _goldBumpers(srcBody) {
+    srcBody.updateWorldMatrix(true, true);
+    const targets = [];
+    srcBody.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'Chrome' && o.name === 'body') targets.push(o); });
+    for (const mesh of targets) {
+      const g = mesh.geometry;
+      const pos = g.attributes.position;
+      const idx = g.index ? g.index.array : null;
+      const n = idx ? idx.length : pos.count;
+      const get = (i) => (idx ? idx[i] : i);
+      const keep = [];
+      const gold = [];
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      for (let t = 0; t < n; t += 3) {
+        const i0 = get(t), i1 = get(t + 1), i2 = get(t + 2);
+        a.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld);
+        b.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld);
+        c.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
+        const z = (a.z + b.z + c.z) / 3;
+        const y = (a.y + b.y + c.y) / 3;
+        const isBumper = y < 0.75 && (z > 2.05 || z < -2.55);
+        (isBumper ? gold : keep).push(i0, i1, i2);
+      }
+      if (!gold.length) continue;
+      g.setIndex(keep);
+      const g2 = g.clone();
+      g2.setIndex(gold);
+      const gm = new THREE.Mesh(g2, goldMaterial({ name: 'GoldBumper' }));
+      gm.name = 'bumper_gold';
+      gm.position.copy(mesh.position); gm.quaternion.copy(mesh.quaternion); gm.scale.copy(mesh.scale);
+      gm.castShadow = true; gm.receiveShadow = true;
+      mesh.parent.add(gm);
+    }
   }
 
   _buildBody() {
@@ -411,8 +466,9 @@ export class Lowrider {
     this.chassis.quaternion.setFromEuler(0, yaw, 0);
     for (const k of KEYS) {
       const c = this.corners[k];
-      c.ext = -0.14; c.vel = 0; c.target = -0.14;
+      c.ext = -0.14; c.vel = 0; c.target = -0.14; c.hold = -0.14;
     }
+    this.three = false; this.standOn = false; this.hopT = 0; this.batt = 1;
     this.charge = 0;
     this.hopInches = 0;
     this.restNose = null;
@@ -445,67 +501,110 @@ export class Lowrider {
     if (side && side !== this._lastSide) { this._lastSide = side; this._sideAt = now; }
 
     const pump = { FL: false, FR: false, RL: false, RR: false };
-    const dump = { FL: false, FR: false, RL: false, RR: false };
     if (input.pump.F) { pump.FL = pump.FR = true; }
     if (input.pump.B) { pump.RL = pump.RR = true; }
     if (input.pump.L) { pump.FL = pump.RL = true; }
     if (input.pump.R) { pump.FR = pump.RR = true; }
     for (const k of KEYS) if (input.pump[k]) pump[k] = true;
-    if (input.dumpAll) for (const k of KEYS) dump[k] = true;
+    const anySwitch = pump.FL || pump.FR || pump.RL || pump.RR;
+    // LAY alone drops the whole car (pancake). LAY held with a switch dumps just that corner or side.
+    const dump = { FL: false, FR: false, RL: false, RR: false };
+    if (input.dumpAll) for (const k of KEYS) dump[k] = !anySwitch || pump[k];
     for (const k of KEYS) if (input.dump[k]) dump[k] = true;
+    this.standOn = !!input.stand;
+    let hopReq = !!input.hop;
+    const standEdge = this.standOn && !this._standPrev;
+    this._standPrev = this.standOn;
+    let frontReq = !!(input.pump.F || (input.pump.FL && input.pump.FR));
+    this.dancing = !!input.dance;
+    if (standEdge) { hopReq = true; this.standKick = true; }
+    if (input.dance) {
+      // hold DANCE: the car keeps throwing its nose up and slamming it back down in time
+      this.danceT -= dt;
+      if (this.danceT <= 0) {
+        this.danceT = 0.95;
+        this.danceBeat++;
+        hopReq = true;
+        frontReq = this.danceBeat % 2 === 1;
+        if (frontReq) this.danceStand = 0.5;
+      }
+    } else this.danceT = 0;
+    if (this.danceStand > 0) this.danceStand -= dt;
 
     if (input.three) {
-      this.threeT = 3.2;
-      this.charge = Math.min(1.35, this.charge + 0.25);
       input.three = false;
+      this.three = !this.three;
+      this.events.push({ type: 'click', v: 1 });
     }
-    if (this.threeT > 0) {
-      this.threeT -= dt;
-      pump.FR = pump.RL = pump.RR = true;
-      dump.FL = true;
-      if (this.threeT > 2.85) {
-        this.corners.FR.vel += 2.4;
-        this.corners.RR.vel += 2.2;
-        this.corners.RL.vel += 1.2;
-      }
-    }
+    if (input.dumpAll && !anySwitch) this.three = false;
 
+    // Three wheel: right front wheel high in the air, car leaning hard onto the left side.
+    const threeHold = { FL: EXT_MIN, FR: EXT_MAX, RL: EXT_MIN, RR: 0.3 };
+    let pumping = 0;
     for (const k of KEYS) {
       const c = this.corners[k];
-      if (pump[k]) c.target = EXT_MAX;
-      else if (dump[k]) c.target = EXT_MIN;
-      if (rock && ((side === 'L' && (k === 'FL' || k === 'RL')) || (side === 'R' && (k === 'FR' || k === 'RR')))) {
-        c.vel += 2.8;
-      }
+      if (this.three) c.hold = threeHold[k];
+      else if (pump[k] && !dump[k]) c.hold = EXT_MAX;
+      else if (dump[k]) c.hold = EXT_MIN;
+      c.pumping = pump[k] && !dump[k] && c.ext < c.hold - 0.01;
+      if (c.pumping) pumping++;
+      // solenoid clicks on every switch edge
+      if (pump[k] !== c.lastPump) { this.events.push({ type: 'click', v: pump[k] ? 1 : 0.6 }); c.lastPump = pump[k]; }
+      if (dump[k] !== c.lastDump) { this.events.push({ type: 'click', v: 0.8 }); if (dump[k]) this.events.push({ type: 'dump', v: 1 }); c.lastDump = dump[k]; }
+      if (rock && ((side === 'L' && (k === 'FL' || k === 'RL')) || (side === 'R' && (k === 'FR' || k === 'RR')))) c.vel += 2.8;
     }
+    this.pumpLoad = pumping / 4;
 
-    if (input.hop) {
+    if (hopReq) {
       input.hop = false;
       this.sinceHop = 0;
       this.charge = Math.min(1.35, this.charge + 0.48);
       const power = 1 + this.charge * 0.65;
-      for (const k of KEYS) {
-        const front = k[0] === 'F';
-        this.corners[k].vel += (front ? 3.4 : 1.8) * power;
-        this.corners[k].target = Math.min(EXT_MAX, this.corners[k].target + (front ? 0.06 : 0.02));
-      }
+      this.hopT = 0.62;
+      this.hopFront = frontReq || !!this.standKick;
+      this.standKick = false;
+      if (input.dance) this.charge = 0;
       this.pendingHop = power;
+      this.events.push({ type: 'click', v: 1.2 });
     } else this.sinceHop += dt;
-
     if (this.sinceHop > 0.22) this.charge *= Math.exp(-dt * 0.7);
+
+    // Hop = fire the rams hard for a beat, then snatch them back so the body keeps flying.
+    if (this.hopT > 0) {
+      this.hopT -= dt;
+      const fire = this.hopT > 0.47;
+      const big = 0.5 + 0.3 * this.charge;
+      for (const k of KEYS) {
+        const c = this.corners[k];
+        const front = k[0] === 'F';
+        if (fire) {
+          const lift = this.hopFront ? (front ? 1.2 : 0) : (front ? big + 0.1 : big * 0.8);
+          c.target = Math.min(EXT_MAX, Math.max(c.hold, -0.05) + lift);
+        } else c.target = Math.max(EXT_MIN, c.hold - 0.3);
+      }
+    } else for (const k of KEYS) this.corners[k].target = this.corners[k].hold;
+    this.dumpKick = KEYS.some((k) => this.corners[k].lastDump) ? 1 : 0;
   }
 
+  // Flow-limited rams: the pump can only push so much oil per second (the battery bank sags under
+  // load), the valve opens fast to dump, and hop fire opens everything wide.
   _rams(dt) {
+    const fire = this.hopT > 0.47;
+    let active = 0;
+    for (const k of KEYS) if (this.corners[k].target > this.corners[k].ext + 0.02) active++;
+    this.batt = Math.max(0.5, Math.min(1, this.batt + (active ? -0.085 * active * dt : 0.25 * dt)));
+    const flow = (0.75 + 0.55 * this.batt) / (1 + 0.18 * Math.max(0, active - 1));
     for (const k of KEYS) {
       const c = this.corners[k];
       const err = c.target - c.ext;
-      c.vel += err * 28 * dt - c.vel * 6.5 * dt;
+      const upMax = fire ? 7 : (this.hopT > 0 ? 3 : flow * (1 + this.charge * 0.2));
+      const downMax = this.hopT > 0 ? 5.5 : (c.target <= EXT_MIN + 0.01 ? 3.6 : 2.0);
+      const want = Math.max(-downMax, Math.min(upMax, err * 9));
+      c.vel += (want - c.vel) * Math.min(1, dt * (fire ? 40 : 13));
       c.ext += c.vel * dt;
-      const cap = EXT_MAX + this.charge * 0.05;
-      if (c.ext > cap) {
-        c.ext = cap;
-        c.vel *= 0.25;
-      } else if (c.ext < EXT_MIN) {
+      if (c.ext > EXT_MAX) { c.ext = EXT_MAX; c.vel = Math.min(c.vel, 0) * 0.2; }
+      else if (c.ext < EXT_MIN) {
+        if (c.vel < -1.2) this.events.push({ type: 'slam', v: Math.min(1, -c.vel / 3.5) });
         c.ext = EXT_MIN;
         c.vel *= -0.25;
       }
@@ -545,6 +644,13 @@ export class Lowrider {
     // Mild yaw damping so a hop doesn't become a spin.
     body.angularVelocity.y += -body.angularVelocity.y * 1.4 * dt;
 
+    const pitch = Math.asin(Math.max(-1, Math.min(1, v.forward.y)));
+    const roll = Math.asin(Math.max(-1, Math.min(1, v.right.y)));
+    this.pitchDeg = pitch * 57.2958;
+    this.rollDeg = roll * 57.2958;
+    // Standing on the bumper: the wheels hang off the arms, only the bumper edge touches down.
+    const standing = this.standOn || this.danceStand > 0;
+    const airborneMode = standing && pitch > 0.5;
     const grounded = [];
     for (const k of KEYS) {
       const mount = this.meta.wheels[k].position;
@@ -554,16 +660,17 @@ export class Lowrider {
       body.pointToWorldFrame(v.attach, v.from);
       v.to.copy(v.from);
       v.tmp.copy(v.up);
-      v.tmp.scale(-1.35, v.tmp);
+      v.tmp.scale(-RAY, v.tmp);
       v.to.vadd(v.tmp, v.to);
       v.ray.reset();
       const hit = this.physics.raycastClosest(v.from, v.to, { collisionFilterMask: GROUND, skipBackfaces: true }, v.ray);
-      let current = 1.2;
+      let current = RAY;
       let onGround = false;
       if (hit && v.ray.hasHit) {
         const dist = v.ray.distance;
         current = dist - this.radius;
-        if (current < 0.95) onGround = true;
+        if (current < restLen + DROOP) onGround = true;
+        if (airborneMode || (this.three && k === 'FR')) onGround = false;
         v.hit.copy(v.ray.hitPointWorld);
       }
       const lenVel = (current - c.prev) / dt;
@@ -589,14 +696,44 @@ export class Lowrider {
       // Lift just ahead of the mass center so the nose rises without a backflip.
       v.attach.set(0, 0.2, 0.55);
       body.vectorToWorldFrame(v.attach, v.rel);
-      v.force.set(0, 3400 * power, 0);
-      body.applyImpulse(v.force, v.rel);
-      if (body.velocity.y > 4.2) body.velocity.y = 4.2;
+      if (this.hopFront) {
+        // Big front hop: nose kicks up and over the rear axle, rear wheels stay planted.
+        v.force.set(0, 2600 * power, 0);
+        body.applyImpulse(v.force, v.rel);
+        const k = 2.3 + 0.5 * power;
+        body.angularVelocity.x += -v.right.x * k;
+        body.angularVelocity.y += -v.right.y * k;
+        body.angularVelocity.z += -v.right.z * k;
+        if (body.velocity.y > 3.6) body.velocity.y = 3.6;
+      } else {
+        v.force.set(0, 3400 * power, 0);
+        body.applyImpulse(v.force, v.rel);
+        if (body.velocity.y > 5.4) body.velocity.y = 5.4;
+      }
     }
     const av = body.angularVelocity;
-    av.x = Math.max(-1.15, Math.min(1.15, av.x));
-    av.z = Math.max(-1.15, Math.min(1.15, av.z));
+    if (standing) {
+      const rate = -(av.x * v.right.x + av.y * v.right.y + av.z * v.right.z);
+      const tq = Math.max(-5000, Math.min(48000, 30000 * Math.cos(pitch) + 26000 * (1.2 - pitch) - 14000 * rate));
+      body.torque.x += -v.right.x * tq; body.torque.y += -v.right.y * tq; body.torque.z += -v.right.z * tq;
+    }
+    if (this.three) {
+      const rr = av.x * v.forward.x + av.y * v.forward.y + av.z * v.forward.z;
+      const tq = Math.max(-16000, Math.min(16000, 14000 * (0.42 - roll) - 4500 * rr));
+      body.torque.x += v.forward.x * tq; body.torque.y += v.forward.y * tq; body.torque.z += v.forward.z * tq;
+    }
+    const avMax = this.standOn || this.hopFront ? 3.2 : 1.15;
+    av.x = Math.max(-avMax, Math.min(avMax, av.x));
+    av.z = Math.max(-avMax, Math.min(avMax, av.z));
     av.y = Math.max(-1.4, Math.min(1.4, av.y));
+    {
+      const vy = body.velocity.y;
+      if (this.prevVy < -2.0 && vy > this.prevVy + 1.5) {
+        this.events.push({ type: 'land', v: Math.min(1, -this.prevVy / 6) });
+        this.slamT = 0.35;
+      }
+      this.prevVy = vy;
+    }
 
     // Tire forces. Done after the rays so normal load is known.
     const slip = Math.min(1, Math.abs(this.steer) * Math.abs(speed) / 14);
@@ -680,7 +817,7 @@ export class Lowrider {
         // Nudge along chassis up so the tire meets the hit.
         v.axle.x += (v.up.x) * 0;
       } else {
-        const hang = REST + 0.34;
+        const hang = REST + SAG + c.ext + DROOP;
         const wx = b.position.x + this._localOff(mount[0], mount[1] + REST - hang, mount[2], 0);
         const wy = b.position.y + this._localOff(mount[0], mount[1] + REST - hang, mount[2], 1);
         const wz = b.position.z + this._localOff(mount[0], mount[1] + REST - hang, mount[2], 2);
@@ -700,7 +837,8 @@ export class Lowrider {
       bestLift = Math.max(bestLift, clearance);
     }
     this.under.camber();
-    this.under.update();
+    this.under.update(this.corners);
+    this._scrape(b);
     v.nose.set(0, 0.55, this.meta.bounds.max[2]);
     this.root.localToWorld(v.nose);
     if (this.restNose == null && Math.abs(b.position.y) < 0.35 && v.up.y > 0.9) this.restNose = v.nose.y;
@@ -708,6 +846,30 @@ export class Lowrider {
     const inches = v.up.y > 0.45 ? Math.max(0, rise, bestLift) / 0.0254 : 0;
     this.liveInches = inches;
     if (inches > this.hopInches) this.hopInches = inches;
+  }
+
+  // Lowest bumper/rocker points in world space. Sparks only when they meet the street hard or fast.
+  _scrape(b) {
+    const bd = this.meta.bounds;
+    const pts = this._scrapePts || (this._scrapePts = [
+      [-0.62, bd.min[1] + 0.03, bd.min[2] + 0.04], [0.62, bd.min[1] + 0.03, bd.min[2] + 0.04],
+      [-0.62, bd.min[1] + 0.03, bd.max[2] - 0.04], [0.62, bd.min[1] + 0.03, bd.max[2] - 0.04],
+      [-0.9, bd.min[1] + 0.03, 0.3], [0.9, bd.min[1] + 0.03, 0.3],
+    ]);
+    const v = this._v;
+    this.slamT = Math.max(0, (this.slamT || 0) - 1 / 60);
+    let low = 1e9, lx = 0, lz = 0;
+    for (const p of pts) {
+      v.local.set(p[0], p[1], p[2]);
+      this.root.localToWorld(v.local);
+      if (v.local.y < low) { low = v.local.y; lx = v.local.x; lz = v.local.z; }
+    }
+    this.lowest = low;
+    const sp = Math.hypot(b.velocity.x, b.velocity.z);
+    const hit = low < 0.014;
+    const power = hit ? Math.min(1, sp * 0.11 + Math.max(0, -b.velocity.y) * 0.35 + (this.slamT > 0 ? 0.6 : 0)) : 0;
+    this.scrape = power > 0.14 ? power : 0;
+    this.scrapeAt = { x: lx, y: Math.max(0.02, low), z: lz };
   }
 
   _localOff(x, y, z, axis) {

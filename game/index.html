@@ -171,7 +171,7 @@ body[data-sw="ball"] #switchbox .tog .glow { background: radial-gradient(ellipse
 body.sw-hidden #switch, body.sw-hidden #switchbox { display: none !important; }
 #switch { left: auto; right: calc(100px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); transform: scale(.62); transform-origin: 100% 100%; }
 #switchbox { left: auto; right: calc(100px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); transform: scale(.68); transform-origin: 100% 100%; }
-#switchbox .plate { width: 290px; }
+#switchbox .plate { width: 400px; }
 body.touchui .bottombar { bottom: 160px; padding-bottom: 0; pointer-events: none; }
 body.touchui .bottombar .readout { pointer-events: none; padding: 5px 10px; min-width: 64px; }
 body.touchui .readout b { font-size: 26px; }
@@ -218,7 +218,7 @@ body.touchui #bars { display: none; }
     </span>
     <span id="best">NO RECORD YET</span>
   </div>
-  <p class="keys">WASD drive · I J K L switches · Q E Z X corners · Space hop · G three-wheel · B lay frame · C camera · N night</p>
+  <p class="keys">WASD drive · I J K L switches · Q E Z X corners · Space hop · G three-wheel · V stand on bumper · F dance · B lay frame · C camera · N night</p>
 </div>
 
 <div id="hud" hidden>
@@ -255,14 +255,20 @@ body.touchui #bars { display: none; }
   <div id="switchbox" aria-label="Hydraulics switch box">
     <div class="plate">
       <i class="screw l"></i><i class="screw r"></i>
-      <button type="button" class="tog" data-pump2="F" style="left:16%" aria-label="Front"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">FRONT</span></button>
-      <button type="button" class="tog" data-pump2="B" style="left:38.7%" aria-label="Back"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">BACK</span></button>
-      <button type="button" class="tog" data-pump2="L" style="left:61.4%" aria-label="Left"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">LEFT</span></button>
-      <button type="button" class="tog" data-pump2="R" style="left:84%" aria-label="Right"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">RIGHT</span></button>
+      <button type="button" class="tog" data-pump2="F" style="left:12%" aria-label="Front"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">FRONT</span></button>
+      <button type="button" class="tog" data-pump2="B" style="left:22.9%" aria-label="Back"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">BACK</span></button>
+      <button type="button" class="tog" data-pump2="L" style="left:33.7%" aria-label="Left"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">LEFT</span></button>
+      <button type="button" class="tog" data-pump2="R" style="left:44.6%" aria-label="Right"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">RIGHT</span></button>
+      <button type="button" class="tog" data-pump2="FL" style="left:55.4%" aria-label="Front left"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">FL</span></button>
+      <button type="button" class="tog" data-pump2="FR" style="left:66.3%" aria-label="Front right"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">FR</span></button>
+      <button type="button" class="tog" data-pump2="RL" style="left:77.1%" aria-label="Rear left"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">RL</span></button>
+      <button type="button" class="tog" data-pump2="RR" style="left:88%" aria-label="Rear right"><span class="washer"></span><span class="glow"></span><span class="lever"><i class="body"></i><i class="tip"></i><i class="sheen"></i><i class="grooves"></i><i class="hole"></i></span><span class="nut"></span><span class="lbl">RR</span></button>
     </div>
     <div class="row">
       <button type="button" data-act="hop">HOP</button>
       <button type="button" data-act="three">3 WHEEL</button>
+      <button type="button" data-act="stand">STAND</button>
+      <button type="button" data-act="dance">DANCE</button>
       <button type="button" data-act="dump">LAY</button>
       <button type="button" data-act="style">STYLE</button>
     </div>
@@ -280,6 +286,8 @@ body.touchui #bars { display: none; }
     <button type="button" id="three">3 WHEEL</button>
     <button type="button" id="dump">LAY</button>
     <button type="button" data-act="style">STYLE</button>
+    <button type="button" data-act="stand" style="grid-column: span 2">STAND</button>
+    <button type="button" data-act="dance">DANCE</button>
   </div>
 </div>
 

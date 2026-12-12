@@ -10,6 +10,10 @@ What changed for the game (`tools/prepare-impala62.mjs`): the posed three-wheel 
 
 The source file is not committed.
 
+## Hydraulics
+
+Per-corner rams with flow-limited pumps, a sagging battery bank, hop / nose-up hop / stand-on-bumper / dance moves, three-wheel, bumper-scrape sparks and the gold bumpers are all code written for this game. The pump whine, solenoid clicks and thumps are synthesized live with Web Audio oscillators; no audio files are used or committed.
+
 ## Light
 
 Both are Poly Haven HDRIs, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). They light the scene (reflections on the paint and chrome). The visible sky is a gradient matched to them so the block does not show a photograph of somewhere else.
