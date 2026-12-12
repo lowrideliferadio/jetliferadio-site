@@ -265,13 +265,29 @@ function spawnPoint(area) {
   return { x: -8, z: 17, yaw: Math.PI / 2 };
 }
 
+let goIdx = 0;
+// Hop to the next real spot on the South Austin map (S Congress, Ben White, William Cannon, Hill Country).
+async function goNextPlace() {
+  if (!austin || state.area !== 'austin' || !car) return;
+  const goBtn = document.getElementById('btn-go');
+  goIdx = (goIdx + 1) % austin.places.length;
+  const p = austin.places[goIdx];
+  if (goBtn) goBtn.textContent = 'LOADING';
+  await austin.preload(p.x, p.z);
+  car.hopInches = 0;
+  car.reset(p.x + 4000, p.z, p.yaw);
+  snapCamera();
+  if (goBtn) goBtn.textContent = 'GO > ' + austin.places[(goIdx + 1) % austin.places.length].short;
+}
+
 async function setArea(area, respawn = true) {
+  if (respawn) goIdx = 0;
   if (area === 'austin' && !austin) {
     bootEl.hidden = false;
     setBoot(0.2, 'Rolling up South 1st');
     await new Promise((r) => requestAnimationFrame(r));
-    austin = await buildAustin({ scene, physics, mats: world.mats, groundMat: world.groundMat });
-    setBoot(0.8, 'Hanging the neon');
+    austin = await buildAustin({ scene, physics, mats: world.mats, groundMat: world.groundMat, quality: state.quality, onProgress: (f) => setBoot(Math.min(0.85, 0.2 + f * 0.65), 'Rolling up South Austin') });
+    setBoot(0.9, 'Hanging the neon');
     if (state.quality !== 'low') {
       for (const [s, side, tint] of [[300, 1, '#0b4a32'], [560, -1, '#42145f']]) {
         const pt = austin.at(s);
@@ -290,6 +306,9 @@ async function setArea(area, respawn = true) {
   const atx = area === 'austin';
   blockObjs.forEach((o) => { o.visible = !atx; });
   if (austin) austin.root.visible = austin.sky3d.visible = atx;
+  if (camera) { camera.far = atx && austin ? austin.farPlane() : 280; camera.updateProjectionMatrix(); }
+  const goBtn = document.getElementById('btn-go');
+  if (goBtn) { goBtn.hidden = !atx; if (atx) goBtn.textContent = 'GO > ' + austin.places[(goIdx + 1) % austin.places.length].short; }
   applyNight();
   if (respawn) {
     const sp = spawnPoint(area);
@@ -445,6 +464,8 @@ function bindMenus() {
     el.addEventListener('pointerdown', (e) => start(mode, e));
   }
   document.getElementById('go-austin').addEventListener('pointerdown', (e) => start('cruise', e, true, 'austin'));
+  const goBtnEl = document.getElementById('btn-go');
+  if (goBtnEl) goBtnEl.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); goNextPlace(); });
   document.getElementById('btn-area').addEventListener('pointerdown', async (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -564,6 +585,7 @@ function bindOrbit(canvas) {
 }
 
 function setQuality(name) {
+  if (austin) austin.setQuality(name);
   if (!PRESETS[state.quality]) state.quality = autoPreset();
   if (!PRESETS[name]) return;
   state.quality = name;

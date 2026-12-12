@@ -45,9 +45,16 @@ Houses, the taqueria, the market, palms, curbs, wires, and signs are original ge
 
 Shipped as the Fontsource WOFF2 cuts.
 
-## Austin strip
+## South Austin map
 
-Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). From the Overpass API: S 1st St and Oltorf street layout and names, building footprints and heights, shop names (Taqueria Arandas, Kelly's Irish Pub, Phoebe's Diner and others), and downtown tower heights and positions. `tools/prepare-austin.mjs` turns the raw extract into `assets/austin.json` (the raw extract and the Overpass queries are not committed; the query text is in `tools/osm/*.overpass`). The Texas Capitol dome is added by hand. Murals, shop signs on filler storefronts and the "South Side Rims & Tires" shop are made up for the game. The skyline is compressed to fit the draw distance, with its height exaggerated.
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). From the Overpass API: the street layout and names of S 1st St, S Congress Ave, Oltorf, Ben White Blvd and William Cannon Dr and the streets around them, building footprints and heights, shop names, and downtown tower heights and positions. `tools/prepare-southaustin.mjs` turns the raw extracts into the tile set under `assets/sa/` (the raw extracts are not committed; the query text is in `tools/osm/*.overpass`). The Texas Capitol dome is added by hand. Murals, shop signs on filler storefronts and the "South Side Rims & Tires" shop are made up for the game. The skyline is compressed to fit the draw distance, with its height exaggerated.
+
+## Hill Country edges
+
+Poly Haven textures, [CC0](https://creativecommons.org/publicdomain/zero/1.0/), resized to WebP:
+
+- [aerial grass rock](https://polyhaven.com/a/aerial_grass_rock) — grass and dirt on the rolling hills
+- [rocky terrain 02](https://polyhaven.com/a/rocky_terrain_02) — limestone boulders
 
 ## Radio
 
