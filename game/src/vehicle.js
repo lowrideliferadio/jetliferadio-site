@@ -3,16 +3,24 @@ import * as CANNON from 'cannon-es';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Undercarriage } from './undercarriage.js';
 import { ModelArms } from './modelarms.js';
+import { RealSuspension } from './suspension.js';
 
 const MASS = 1480;
 const STIFF = 36000;
 const DAMP = 4200;
 const REST = 0.36;
 const SAG = (MASS * 9.81) / (4 * STIFF);
-const EXT_MIN = -0.2;
-const EXT_MAX = 0.85; // long rams: the nose can go well past the roofline of a stock car
-const EXT_LIFT = EXT_MAX; // a switched corner goes all the way up and stays up until LAY
-const DROOP = 0.12;
+// Real hydraulic travel (wheel relative to body). Front: 8 in cylinders on the lower A-arm give about
+// 36 cm at the wheel from laid out to locked up; rear: 10 in cylinders on the axle give about 34 cm.
+// Big angles and hop heights come from the whole car launching and pitching, never from the wheels
+// dropping away from the body.
+const EXT_MIN = -0.17;
+const EXT_MAX = 0.18;
+const EXT_MAX_REAR = 0.16;
+const maxExt = (k) => (k[0] === 'F' ? EXT_MAX : EXT_MAX_REAR);
+const DROOP = 0.12; // ray reach past the rest length that still counts as touching the street
+const HANG = 0.04;
+const RIDE_EXT = -0.14; // normal cruising height // extra hang below full extension when a wheel is in the air
 const RAY = REST + SAG + EXT_MAX + DROOP + 0.5;
 export const PAINTS = {
   blue: { color: '#0a2fa8', sheen: '#6ab8ff' }, // deep candy blue, the default
@@ -272,6 +280,11 @@ export class Lowrider {
 
     this.under = new Undercarriage(this.root, meta, this.wheels, PAINTS[this.paintId].color);
     this.arms = new ModelArms(this, chromeMaterial({ name: 'ArmChrome' }));
+    // Rigid real suspension replaces the stretched arm/ram drawing: the model's own arm pieces (cut out of
+    // the body by ModelArms) and the code-built rams are hidden.
+    for (const p of this.arms.pieces) p.mesh.visible = false;
+    this.under.group.visible = false;
+    this.rig = new RealSuspension(this);
     const tr = meta.trunk;
     this.trunkHinge = tr ? new THREE.Vector3(...tr.hinge) : new THREE.Vector3(0, 0.86, -1.66);
     this.trunkFloor = tr ? tr.floor : 0.5;
@@ -323,6 +336,8 @@ export class Lowrider {
     this.chassisPivot = new THREE.Vector3(0, this.meta.wheels.RL.position[1], this.meta.wheels.RL.position[2]);
     this.chassisFrame = frame;
     this.under.useChassis();
+    this.rig.trimChassis(frame);
+    this.rig.hideAxle();
   }
 
   _chassisUpdate() {
@@ -380,7 +395,9 @@ export class Lowrider {
     const hz = (b.max[2] - b.min[2]) * 0.46;
     const cx = (b.max[0] + b.min[0]) / 2;
     const cz = (b.max[2] + b.min[2]) / 2;
-    const bottom = b.min[1] + 0.02;
+    // The box sits a few cm above the visible sill: laid out, the frame kisses the street (sparks) but the
+    // car's weight stays on the tires, so GAS still drives it. (Resting on the box, the tires had no grip.)
+    const bottom = b.min[1] + 0.05;
     const cy = bottom + hy;
     this.chassis = new CANNON.Body({
       mass: MASS,
@@ -557,6 +574,24 @@ export class Lowrider {
     if (input.pump.L) { pump.FL = pump.RL = true; }
     if (input.pump.R) { pump.FR = pump.RR = true; }
     for (const k of KEYS) if (input.pump[k]) pump[k] = true;
+    // Each switch toggles like a real switch box: tap it with its corner(s) down and they pump up, tap it
+    // again with them already locked up and they drop back to ride height. (Before, a corner stayed up
+    // until LAY, so a second tap of the same switch did nothing at all.)
+    const GROUP = { F: ['FL', 'FR'], B: ['RL', 'RR'], L: ['FL', 'RL'], R: ['FR', 'RR'], FL: ['FL'], FR: ['FR'], RL: ['RL'], RR: ['RR'] };
+    this._pp = this._pp || {};
+    this._drop = this._drop || {};
+    const dropTo = { FL: false, FR: false, RL: false, RR: false };
+    for (const key of Object.keys(GROUP)) {
+      const on = !!input.pump[key];
+      if (on && !this._pp[key] && GROUP[key].every((k) => this.corners[k].hold >= maxExt(k) - 0.01)) {
+        this._drop[key] = true;
+        this.events.push({ type: 'dump', v: 1 });
+      }
+      if (!on) this._drop[key] = false;
+      this._pp[key] = on;
+      if (this._drop[key]) for (const k of GROUP[key]) dropTo[k] = true;
+    }
+    for (const k of KEYS) if (dropTo[k]) pump[k] = false;
     const anySwitch = pump.FL || pump.FR || pump.RL || pump.RR;
     // LAY alone drops the whole car (pancake). LAY held with a switch dumps just that corner or side.
     const dump = { FL: false, FR: false, RL: false, RR: false };
@@ -567,6 +602,7 @@ export class Lowrider {
     const standEdge = this.standOn && !this._standPrev;
     this._standPrev = this.standOn;
     let frontReq = !!(input.pump.F || (input.pump.FL && input.pump.FR));
+    const backReq = !frontReq && !!(input.pump.B || (input.pump.RL && input.pump.RR));
     this.dancing = !!input.dance;
     if (standEdge) { hopReq = true; this.standKick = true; }
     if (input.dance) {
@@ -590,12 +626,13 @@ export class Lowrider {
     if (input.dumpAll && !anySwitch) this.three = false;
 
     // Three wheel: right front wheel high in the air, car leaning hard onto the left side.
-    const threeHold = { FL: EXT_MIN, FR: EXT_MAX, RL: EXT_MIN, RR: 0.3 };
+    const threeHold = { FL: EXT_MIN, FR: EXT_MAX, RL: EXT_MIN, RR: EXT_MAX_REAR };
     let pumping = 0;
     for (const k of KEYS) {
       const c = this.corners[k];
       if (this.three) c.hold = threeHold[k];
-      else if (pump[k] && !dump[k]) c.hold = EXT_LIFT;
+      else if (dropTo[k] && !pump[k]) c.hold = RIDE_EXT;
+      else if (pump[k] && !dump[k]) c.hold = maxExt(k);
       else if (dump[k]) c.hold = EXT_MIN;
       c.pumping = pump[k] && !dump[k] && c.ext < c.hold - 0.01;
       if (c.pumping) pumping++;
@@ -613,6 +650,7 @@ export class Lowrider {
       const power = 1 + this.charge * 0.65;
       this.hopTotal = this.hopT = 0.62;
       this.hopFront = frontReq || !!this.standKick;
+      this.hopBack = !this.hopFront && backReq;
       this.standKick = false;
       if (input.dance) this.charge = 0;
       this.pendingHop = power;
@@ -629,12 +667,18 @@ export class Lowrider {
         const c = this.corners[k];
         const front = k[0] === 'F';
         if (fire) {
-          const lift = this.hopFront ? (front ? 1.2 : 0) : (front ? big + 0.1 : big * 0.8);
-          c.target = Math.min(EXT_MAX, Math.max(c.hold, -0.05) + lift);
+          const lift = this.hopFront ? (front ? 1.2 : 0) : this.hopBack ? (front ? 0 : 1.2) : (front ? big + 0.1 : big * 0.8);
+          c.target = Math.min(maxExt(k), Math.max(c.hold, -0.05) + lift);
         } else c.target = Math.max(EXT_MIN, c.hold - 0.3); // snatch the rams back so the body keeps flying
       }
     } else for (const k of KEYS) this.corners[k].target = this.corners[k].hold;
     this.dumpKick = KEYS.some((k) => this.corners[k].lastDump) ? 1 : 0;
+    // Locked-up stances tip the whole car past the cylinder travel, like the arcade games: front up sits
+    // it back on the rear bumper, back up puts the nose down, a side up rolls it 26 degrees onto two wheels.
+    const up = (k) => this.corners[k].hold >= maxExt(k) - 0.01;
+    const uFL = up('FL'), uFR = up('FR'), uRL = up('RL'), uRR = up('RR');
+    this.tipRoll = this.three ? null : (uFL && uRL && !uFR && !uRR) ? -0.46 : (uFR && uRR && !uFL && !uRL) ? 0.46 : null;
+    this.tipPitch = (uFL && uFR && !uRL && !uRR) ? 0.42 : (uRL && uRR && !uFL && !uFR) ? -0.26 : null;
   }
 
   // Flow-limited rams: the pump can only push so much oil per second (the battery bank sags under
@@ -653,7 +697,7 @@ export class Lowrider {
       const want = Math.max(-downMax, Math.min(upMax, err * 9));
       c.vel += (want - c.vel) * Math.min(1, dt * (fire ? 40 : 13));
       c.ext += c.vel * dt;
-      if (c.ext > EXT_MAX) { c.ext = EXT_MAX; c.vel = Math.min(c.vel, 0) * 0.2; }
+      if (c.ext > maxExt(k)) { c.ext = maxExt(k); c.vel = Math.min(c.vel, 0) * 0.2; }
       else if (c.ext < EXT_MIN) {
         if (c.vel < -1.2) this.events.push({ type: 'slam', v: Math.min(1, -c.vel / 3.5) });
         c.ext = EXT_MIN;
@@ -731,7 +775,9 @@ export class Lowrider {
         const compression = restLen - current;
         const dampF = Math.max(-7000, Math.min(7000, -lenVel * DAMP));
         force = compression * STIFF + dampF;
-        force = Math.max(-3500, Math.min(11000, force));
+        // a tipped stance lets the high side's wheels hang off the street (no spring pulling the car down)
+        const tipping = this.tipPitch != null || this.tipRoll != null || this.three;
+        force = Math.max(tipping ? 0 : -3500, Math.min(11000, force));
         v.force.copy(v.up);
         v.force.scale(force, v.force);
         v.rel.copy(v.hit);
@@ -749,17 +795,28 @@ export class Lowrider {
       body.vectorToWorldFrame(v.attach, v.rel);
       if (this.hopFront) {
         // Big front hop: nose kicks up and over the rear axle, rear wheels stay planted.
-        v.force.set(0, 2600 * power, 0);
+        v.force.set(0, 4200 * power, 0);
         body.applyImpulse(v.force, v.rel);
-        const k = 2.3 + 0.5 * power;
+        const k = 3.3 + 0.9 * power;
         body.angularVelocity.x += -v.right.x * k;
         body.angularVelocity.y += -v.right.y * k;
         body.angularVelocity.z += -v.right.z * k;
-        if (body.velocity.y > 3.6) body.velocity.y = 3.6;
-      } else {
-        v.force.set(0, 3400 * power, 0);
+        if (body.velocity.y > 4.2) body.velocity.y = 4.2;
+      } else if (this.hopBack) {
+        // Back hop: the rear kicks up and the nose dives toward the street.
+        v.attach.set(0, 0.2, -0.9);
+        body.vectorToWorldFrame(v.attach, v.rel);
+        v.force.set(0, 4200 * power, 0);
         body.applyImpulse(v.force, v.rel);
-        if (body.velocity.y > 5.4) body.velocity.y = 5.4;
+        const k = 2.4 + 0.6 * power;
+        body.angularVelocity.x += v.right.x * k;
+        body.angularVelocity.y += v.right.y * k;
+        body.angularVelocity.z += v.right.z * k;
+        if (body.velocity.y > 4.2) body.velocity.y = 4.2;
+      } else {
+        v.force.set(0, 6200 * power, 0);
+        body.applyImpulse(v.force, v.rel);
+        if (body.velocity.y > 5.2) body.velocity.y = 5.2;
       }
     }
     const av = body.angularVelocity;
@@ -769,11 +826,31 @@ export class Lowrider {
       body.torque.x += -v.right.x * tq; body.torque.y += -v.right.y * tq; body.torque.z += -v.right.z * tq;
     }
     if (this.three) {
+      // Three wheel: the rear axle is articulated as far as the rams allow (left laid, right locked up),
+      // and the body rolls onto its left side so the right front climbs into the air.
       const rr = av.x * v.forward.x + av.y * v.forward.y + av.z * v.forward.z;
-      const tq = Math.max(-16000, Math.min(16000, 14000 * (0.42 - roll) - 4500 * rr));
+      const tq = Math.max(-30000, Math.min(30000, 11500 * Math.cos(roll) + 30000 * (0.48 - roll) - 7000 * rr));
       body.torque.x += v.forward.x * tq; body.torque.y += v.forward.y * tq; body.torque.z += v.forward.z * tq;
     }
-    const avMax = this.standOn || this.hopFront ? 3.2 : 1.15;
+    if (this.tipRoll != null && !standing) {
+      const rr = av.x * v.forward.x + av.y * v.forward.y + av.z * v.forward.z;
+      const t = this.tipRoll;
+      const tq = Math.max(-30000, Math.min(30000, Math.sign(t) * 11500 * Math.cos(roll) + 30000 * (t - roll) - 7000 * rr));
+      body.torque.x += v.forward.x * tq; body.torque.y += v.forward.y * tq; body.torque.z += v.forward.z * tq;
+    }
+    if (this.tipPitch != null && !standing && this.hopT <= 0) {
+      const rate = -(av.x * v.right.x + av.y * v.right.y + av.z * v.right.z);
+      const t = this.tipPitch;
+      // hold the car up against its own weight about the planted axle, plus a spring toward the angle
+      const tq = Math.max(-62000, Math.min(62000, Math.sign(t) * 36000 * Math.cos(pitch) + 60000 * (t - pitch) - 14000 * rate));
+      body.torque.x += -v.right.x * tq; body.torque.y += -v.right.y * tq; body.torque.z += -v.right.z * tq;
+    }
+    const avMax = this.standOn || this.hopFront || this.hopBack ? 4.6 : (this.tipPitch != null || this.tipRoll != null || this.three ? 2.2 : 1.15);
+    // big hops top out around 60 degrees of pitch: past that the nose stops climbing (no backflips)
+    if (!standing && Math.abs(pitch) > 0.95) {
+      const rate = -(av.x * v.right.x + av.y * v.right.y + av.z * v.right.z);
+      if (rate * pitch > 0) { const k = rate * Math.min(1, (Math.abs(pitch) - 0.95) * 6); av.x += v.right.x * k; av.y += v.right.y * k; av.z += v.right.z * k; }
+    }
     av.x = Math.max(-avMax, Math.min(avMax, av.x));
     av.z = Math.max(-avMax, Math.min(avMax, av.z));
     av.y = Math.max(-1.4, Math.min(1.4, av.y));
@@ -866,51 +943,37 @@ export class Lowrider {
       const mount = this.meta.wheels[k].position;
       const c = this.corners[k];
       const contact = this.contacts[k];
-      const front = k[0] === 'F';
+      const w = this.wheels[k];
+      // The wheel lives in the car's frame and can only sit where real travel allows: no higher than the
+      // bump stop when laid out, no lower than the cylinder at full stroke plus a hair of hang.
+      const lo = mount[1] - (maxExt(k) + HANG), hi = mount[1] - EXT_MIN + 0.06;
+      let y;
       if (contact && contact.point) {
         v.axle.set(contact.point.x, contact.point.y + this.radius, contact.point.z);
-        // Nudge along chassis up so the tire meets the hit.
-        v.axle.x += (v.up.x) * 0;
+        v.local.copy(v.axle);
+        this.root.worldToLocal(v.local);
+        y = v.local.y;
+        c.hangY = y;
       } else {
-        const hang = REST + SAG + c.ext + DROOP;
-        const wx = b.position.x + this._localOff(mount[0], mount[1] + REST - hang, mount[2], 0);
-        const wy = b.position.y + this._localOff(mount[0], mount[1] + REST - hang, mount[2], 1);
-        const wz = b.position.z + this._localOff(mount[0], mount[1] + REST - hang, mount[2], 2);
-        v.axle.set(wx, wy, wz);
-        if (front) {
-          // front wheels hang straight down in the world on the extended arms, not tilted with the body
-          v.local.set(mount[0], mount[1] + REST, mount[2]);
-          this.root.localToWorld(v.local);
-          v.axle.set(v.local.x, v.local.y - hang, v.local.z);
-        }
+        // in the air the arm drops to full stroke quickly (no snap)
+        if (c.hangY == null) c.hangY = w.position.y;
+        c.hangY += (lo - c.hangY) * Math.min(1, (1 / 60) * 18);
+        y = c.hangY;
       }
-      v.local.copy(v.axle);
-      this.root.worldToLocal(v.local);
-      const w = this.wheels[k];
-      w.position.copy(v.local);
-      w.userData.air = front && !(contact && contact.point);
-      if (w.userData.air) {
-        const yaw = Math.atan2(v.forward.x, v.forward.z) - this.steer;
-        this._qa = this._qa || new THREE.Quaternion();
-        this._qb = this._qb || new THREE.Quaternion();
-        this._qa.setFromAxisAngle(Y_AXIS, yaw);
-        this._qb.setFromAxisAngle(X_AXIS, c.spin);
-        w.quaternion.copy(this.root.quaternion).invert().multiply(this._qa).multiply(this._qb);
-      } else {
-        w.rotation.order = 'ZYX';
-        w.rotation.y = front ? -this.steer : 0;
-        w.rotation.x = c.spin;
-      }
-      const lift = contact && contact.point ? 0 : Math.max(0, v.axle.y - this.radius);
-      // Planted wheels can still be up on a curb. Clearance is axle height minus radius.
-      const clearance = v.axle.y - this.radius;
+      y = Math.max(lo, Math.min(hi, y));
+      w.position.set(mount[0], y, mount[2]);
+      w.userData.air = !(contact && contact.point);
+      w.rotation.order = 'ZYX';
+      w.rotation.x = c.spin;
+    }
+    this.rig.update(this.steer);
+    for (const k of KEYS) {
+      v.local.copy(this.wheels[k].position);
+      this.root.localToWorld(v.local);
+      const clearance = v.local.y - this.radius;
       this.wheelLift[k] = clearance;
       bestLift = Math.max(bestLift, clearance);
     }
-    this.under.camber();
-    this.arms.update();
-    for (const k of ['FL', 'FR']) this.under.frontSeat[k].copy(this.arms.seat[k]);
-    this.under.update(this.corners);
     this._chassisUpdate();
     this._scrape(b);
     v.nose.set(0, 0.55, this.meta.bounds.max[2]);

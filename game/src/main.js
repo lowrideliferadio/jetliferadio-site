@@ -92,6 +92,21 @@ const orbit = {
 };
 // Test hooks, only with ?debug in the URL.
 const DEBUG = /[?&]debug/.test(location.search);
+// Build stamp. The page asks version.json (never cached) on every load; if a phone is still holding an
+// older copy of the page or this script, it reloads once onto a URL the caches have never seen.
+const BUILD = 'real1';
+window.__build = BUILD;
+(function freshCheck() {
+  if (DEBUG) return;
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || !j.v || j.v === BUILD) return;
+    const key = 'lowride-reload-' + j.v;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) { /* private mode */ }
+    const u = new URL(location.href);
+    u.searchParams.set('v', j.v);
+    location.replace(u.toString());
+  }).catch(() => {});
+})();
 if (DEBUG) {
   window.__orbit = orbit;
   window.__car = () => car;

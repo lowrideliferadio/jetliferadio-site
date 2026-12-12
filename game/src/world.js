@@ -128,7 +128,10 @@ export async function buildWorld(scene, physics, loader) {
   const groundMat = new CANNON.Material('ground');
   const chassisMat = new CANNON.Material('chassis');
   physics.addContactMaterial(new CANNON.ContactMaterial(groundMat, chassisMat, {
-    friction: 0.45, restitution: 0.02,
+    // No friction on the body box: a frame corner, bumper or sill scraping the street (laid out, one corner
+    // locked up, a bumper stand) slides and throws sparks; the tires do all the gripping. With friction here
+    // (cannon caps it per contact point, not by load) a scraping corner glued the car and GAS went dead.
+    friction: 0, restitution: 0.02,
   }));
   const plane = new CANNON.Body({
     mass: 0, material: groundMat,
