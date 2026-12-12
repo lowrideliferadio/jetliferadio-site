@@ -387,9 +387,10 @@ async function boot() {
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
   setBoot(0.18, 'Rolling the Impala in');
-  const [meta, gltf, envA, envB] = await Promise.all([
+  const [meta, gltf, chassisGltf, envA, envB] = await Promise.all([
     fetch('assets/impala.meta.json').then((r) => r.json()),
     gltfLoader.loadAsync('assets/impala.glb'),
+    gltfLoader.loadAsync('assets/chassis.glb').catch((e) => { console.warn('chassis model skipped', e); return null; }),
     loadHDR('assets/hdri/sunset.hdr'),
     loadHDR('assets/hdri/night.hdr'),
   ]);
@@ -402,6 +403,7 @@ async function boot() {
   world = await buildWorld(scene, physics, loader);
   setBoot(0.88, 'Bleeding the lines');
   car = new Lowrider(gltf, meta, physics);
+  if (chassisGltf) car.attachChassis(chassisGltf);
   car.chassis.material = world.chassisMat;
   scene.add(car.root);
   hydro = new HydroFX(scene, car);

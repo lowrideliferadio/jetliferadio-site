@@ -160,6 +160,16 @@ export class Undercarriage {
     this.frontSeat = { FL: P(-0.45, 0.28, 1.46), FR: P(0.45, 0.28, 1.46) };
   }
 
+  // The model chassis brings its own rear axle, trailing arms, pump and driveshaft: hide the code-built ones.
+  useChassis() {
+    const hide = [this.axle, this.axleTrussL, this.axleTrussR, this.pump, this.panhard, this.shaft, this.ujA, this.ujB, this.shaftBand];
+    for (const k of ['RL', 'RR']) {
+      const o = this.side[k];
+      hide.push(o.lower, o.upper, o.upperB, o.tube);
+    }
+    for (const m of hide) m.visible = false;
+  }
+
   setAccent(color) {
     this.candy.color.set(color);
   }
