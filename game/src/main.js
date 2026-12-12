@@ -15,6 +15,7 @@ import { SUN_DIR } from './dallas.js';
 import { MAPS, DEFAULT_MAP } from './maps.js';
 import { createUI } from './ui.js';
 import { HydroFX } from './hydro.js';
+import { createLife, makeStars } from './life.js';
 
 const PRESETS = {
   low: { dpr: 1, shadow: 512, ssao: false, bloom: false, aa: false },
@@ -82,6 +83,7 @@ const garage = {};
 let carId = 'impala', carBusy = false, parkSrc = null, chassisGltf = null, gltfLoaderRef = null;
 let renderer, scene, camera, composer, car, physics, sun, hemi, skyMat, world, contactBlob, gradePass;
 let sunsetEnv, nightEnv, dayEnv, skyDome, city = null, cityId = null, blockObjs = [];
+let life = null, stars = null;
 const cities = {};
 const mapDef = () => MAPS.find((m) => m.id === state.map);
 // Orbit camera. yaw/pitch are offsets from the default chase spot (behind the car);
@@ -94,7 +96,7 @@ const orbit = {
 const DEBUG = /[?&]debug/.test(location.search);
 // Build stamp. The page asks version.json (never cached) on every load; if a phone is still holding an
 // older copy of the page or this script, it reloads once onto a URL the caches have never seen.
-const BUILD = 'real1';
+const BUILD = 'cruise1';
 window.__build = BUILD;
 (function freshCheck() {
   if (DEBUG) return;
@@ -114,6 +116,8 @@ if (DEBUG) {
   window.__hydro = () => hydro;
   window.__marks = () => city && city.landmarks;
   window.__tp = (sv, night) => { const p = city.at(sv); car.reset(p.x + city.off.x - p.tz * 3.6, p.z + p.tx * 3.6, Math.atan2(p.tx, p.tz)); snapCamera(); if (night !== undefined) { state.night = night; applyNight(); } };
+  window.__life = () => life;
+  window.__info = () => { renderer.info.reset(); renderer.info.autoReset = false; renderer.render(scene, camera); const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.autoReset = true; return r; };
   window.__dbg = () => ({ cam: camera.position.toArray(), look: lookAt.toArray(), car: car.root.position.toArray(), q: car.chassis.quaternion.toArray(), mode: state.mode, camMode });
 }
 const ORBIT = { pitchMin: -0.23, pitchMax: 0.97, zoomMin: 0.42, zoomMax: 2.3 };
@@ -250,6 +254,8 @@ function applyNight() {
     u.contrast.value = night ? 1.1 : sunny ? 1.05 : 1.07;
   }
   if (car) car.setHeadlights(night);
+  if (stars) stars.visible = night;
+  if (life) life.setNight(night);
 }
 
 function makeDayEnv() {
@@ -321,6 +327,7 @@ async function setArea(area, respawn = true) {
       return;
     }
     cities[def.id] = c;
+    if (life) { try { life.addCity(def.id, c); } catch (err) { console.warn('city life skipped', err); } }
     setBoot(0.9, 'Hanging the neon');
     if (state.quality !== 'low' && c.parked) {
       for (const [s, side, tint] of c.parked) {
@@ -390,6 +397,8 @@ async function boot() {
   skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 20), skyMat);
   skyDome.frustumCulled = false;
   scene.add(skyDome);
+  stars = makeStars(170);
+  skyDome.add(stars);
 
   sun = new THREE.DirectionalLight('#ffb15a', 3.6);
   sun.position.set(28, 18, 12);
@@ -472,6 +481,14 @@ async function boot() {
     const along = Math.abs(Math.sin(p.yaw)) > 0.5;
     world.solid(p.x, 0.6, p.z, along ? 2.5 : 1.05, 0.6, along ? 1.05 : 2.5);
   }
+
+  // Street life on the block: traffic, the cruise line, parked cars, people, birds, props.
+  setBoot(0.93, 'Bringing the block to life');
+  try {
+    if (DEBUG && /[?&]nolife/.test(location.search)) throw new Error('off by ?nolife');
+    life = await createLife({ scene, gltfLoader, quality: state.quality });
+    life.addBlock(world);
+  } catch (err) { console.warn('street life skipped', err); life = null; }
 
   blockObjs = scene.children.filter((o) => !keepKids.has(o) && o !== car.root && o !== contactBlob);
   dayEnv = makeDayEnv();
@@ -833,6 +850,7 @@ function frame(now) {
     if (b) { car.reset(b.x, b.z, b.yaw); snapCamera(); }
     else city.collide(car);
   }
+  if (life && car) life.update(dt, { camera, car, key: state.area === 'city' ? cityId : 'block', playing: state.mode === 'cruise' || state.mode === 'contest' });
   updateCamera(dt);
   skyDome.position.copy(camera.position);
   if (city && state.area === 'city') city.update(dt, camera);

@@ -93,3 +93,9 @@ Three.js and cannon-es, both MIT, bundled into `js/game.js`. Meshopt decoder is 
 
 ## Downtown Dallas map
 "Dallas-City Skyline" by SamiArt3D (CGTrader, free, Royalty Free License). Textures shrunk to 2048 px, ground-flattened, meshopt-compressed: assets/dallas/dallas.glb. Raw scan files are not in git (see tools/prepare-dallas.mjs).
+
+## Street life (traffic, cruise line, people, birds, props)
+
+The NPC traffic, the cruise line and the extra parked cars use `assets/npc/impala_lod.glb` and `assets/npc/cadillac_lod.glb`: heavily simplified copies of Ernie's own Impala and Cadillac files above (`tools/prepare-npc-car.mjs` bakes the body parts together, drops the hidden cabin and engine bay, groups the materials and cuts each car to about 5 thousand triangles, about 70 KB). They are drawn as GPU instances. Their switch moves (front, back, side to side, three wheel, hops, dance, lay) are animation code written for this game.
+
+The people, birds, taco truck, benches, trash cans, hydrants, news boxes, street lamps, stop signs, car show canopy, string lights, inner sidewalk and stars are procedural meshes and canvas-drawn signs written for this game (`src/life.js`). No outside assets were added.
