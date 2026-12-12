@@ -286,7 +286,15 @@ async function setArea(area, respawn = true) {
     bootEl.hidden = false;
     setBoot(0.2, 'Rolling up South 1st');
     await new Promise((r) => requestAnimationFrame(r));
-    austin = await buildAustin({ scene, physics, mats: world.mats, groundMat: world.groundMat, quality: state.quality, onProgress: (f) => setBoot(Math.min(0.85, 0.2 + f * 0.65), 'Rolling up South Austin') });
+    try {
+      austin = await buildAustin({ scene, physics, mats: world.mats, groundMat: world.groundMat, quality: state.quality, onProgress: (f) => setBoot(Math.min(0.85, 0.2 + f * 0.65), 'Rolling up South Austin') });
+    } catch (err) {
+      console.error(err);
+      setBoot(0.2, 'Could not load South Austin. Close and reopen this tab.');
+      await new Promise((r) => setTimeout(r, 2500));
+      bootEl.hidden = true;
+      return;
+    }
     setBoot(0.9, 'Hanging the neon');
     if (state.quality !== 'low') {
       for (const [s, side, tint] of [[300, 1, '#0b4a32'], [560, -1, '#42145f']]) {
