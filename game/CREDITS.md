@@ -10,11 +10,15 @@ What changed for the game (`tools/prepare-impala62.mjs`): the posed three-wheel 
 
 The source file is not committed.
 
+## Second car
+
+**1980s Cadillac** — Ernie's own model file (an FBX he supplied for the game; `tools/cadillac-fbx-to-glb.py` converts it with Blender, `tools/prepare-cadillac.mjs` bakes it). Kept as modelled: body, glass, lamps, chrome trim, grille, plate, dark-red interior. What changed for the game: its four stock wheels and tires were dropped (it has no separate frame; its flat floor pan is body and stays), the lowrider gold wire wheel and whitewall from the Impala file go on instead, the paint is swapped for the engine's candy clearcoat in light blue, the body is lowered so the stock axle height sits on the new wheel radius, and the mesh was welded and simplified from about 1.4 million to about 100 thousand triangles and meshopt-compressed to under 1 MB (assets/cadillac.glb). The source FBX and the converted file are not committed. The same hydraulic chassis and hydraulics sit under it (stretched to its wheelbase). Pick it on the title screen; the Impala stays the default.
+
 ## Chassis
 
 **Lowrider Hydraulic Chassis (incomplete)** by Unforgettable Name ([sketchfab.com/austinchasejez23](https://sketchfab.com/austinchasejez23)), [Sketchfab model page](https://sketchfab.com/3d-models/lowrider-hydraulic-chassis-incomplete-510846784d2544a69eda2426daeaf900), licensed [CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) (credit required, no commercial use). This work is based on that model.
 
-What changed for the game (tools/prepare-chassis.mjs): the three-wheel pose was straightened, the posed wheels and front suspension were dropped (the Impala has its own), the frame was squashed to fit under the floor pan, the mesh was welded and simplified from about 89 thousand to about 40 thousand triangles and meshopt-compressed to about 0.6 MB (assets/chassis.glb). The frame is painted in the car's candy color in the engine; the rear axle housing follows the rear wheels. The source file is not committed. The game is not published or sold.
+What changed for the game (tools/prepare-chassis.mjs): the three-wheel pose was straightened, the posed wheels and front suspension were dropped (the Impala has its own; the Cadillac gets the same frame stretched to its wheelbase), the frame was squashed to fit under the floor pan, the mesh was welded and simplified from about 89 thousand to about 40 thousand triangles and meshopt-compressed to about 0.6 MB (assets/chassis.glb). The frame is painted in the car's candy color in the engine; the rear axle housing follows the rear wheels. The source file is not committed. The game is not published or sold.
 
 ## Hydraulics
 

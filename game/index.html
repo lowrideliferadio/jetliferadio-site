@@ -60,6 +60,12 @@ h1 span { display: block; font-size: 0.46em; letter-spacing: 0.34em; color: #f4e
 .swatch[data-paint="red"] { background: #8d1224; }
 .swatch[data-paint="purple"] { background: #42145f; }
 .swatch[data-paint="green"] { background: #0b4a32; }
+.carpick { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; pointer-events: auto; flex-wrap: wrap; }
+.carpick > span { color: #9a9286; letter-spacing: 0.22em; font-size: 12px; text-transform: uppercase; margin-right: 4px; }
+.carpick button { background: transparent; border: 1px solid rgba(231,194,122,0.7); color: #f4efe6; letter-spacing: 0.2em; padding: 12px 18px; font-size: 13px; text-transform: uppercase; touch-action: manipulation; }
+.carpick button.on { background: #e7c27a; color: #1a1208; border-color: #e7c27a; font-weight: 600; }
+.carpick button:disabled { opacity: 0.6; }
+.swatch[data-paint="lightblue"] { background: #7cc6ff; }
 .keys { margin-top: 16px; color: #6f685e; font-size: 12px; letter-spacing: 0.08em; }
 
 #hud { z-index: 12; pointer-events: none; }
@@ -202,6 +208,11 @@ body.touchui #bars { display: none; }
   <p class="eyebrow">DOWNTOWN DALLAS</p>
   <h1>LOWRIDE<span>LIFE</span></h1>
   <div class="rule"></div>
+  <div class="carpick" id="carpick">
+    <span>Car</span>
+    <button type="button" class="on" data-car="impala">'62 Impala</button>
+    <button type="button" data-car="cadillac">Cadillac</button>
+  </div>
   <div class="menu">
     <button class="primary" id="go-cruise" type="button">Cruise</button>
     <button id="go-city" type="button">Dallas · Downtown</button>
@@ -221,6 +232,7 @@ body.touchui #bars { display: none; }
       <button type="button" class="swatch" data-paint="red" aria-label="Candy red"></button>
       <button type="button" class="swatch" data-paint="purple" aria-label="Candy purple"></button>
       <button type="button" class="swatch" data-paint="green" aria-label="Candy green"></button>
+      <button type="button" class="swatch" data-paint="lightblue" aria-label="Candy light blue"></button>
     </span>
     <span id="best">NO RECORD YET</span>
   </div>
@@ -305,6 +317,7 @@ body.touchui #bars { display: none; }
     <p>Lowride Life is a South Side cruise built for Ernie and Lowride Life Radio. The full list, with licenses, is in CREDITS.md.</p>
     <ul>
       <li>Car: 1962 Chevrolet Impala SS, Ernie’s own model. Slimmed and compressed for the phone; wheels split so they spin.</li>
+      <li>Second car: 1980s Cadillac, Ernie’s own model, painted candy light blue, on the same lowrider wire wheels and chassis.</li>
       <li>Sunset and night light: Poly Haven HDRIs “Venice Sunset” and “Dikhololo Night”, CC0.</li>
       <li>Street, plaster, roofs, iron, bark, and yard: Poly Haven textures, CC0.</li>
       <li>Downtown Dallas: "Dallas-City Skyline" photogrammetry scan by SamiArt3D on CGTrader, used under its Royalty Free License; shrunk and ground-flattened for the game.</li>
@@ -327,6 +340,6 @@ body.touchui #bars { display: none; }
 </div>
 
 <div id="turn">TURN THE PHONE SIDEWAYS</div>
-<script type="module" src="js/game.js?v=chassis1"></script>
+<script type="module" src="js/game.js?v=caddy1"></script>
 </body>
 </html>

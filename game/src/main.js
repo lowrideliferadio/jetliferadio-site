@@ -74,6 +74,10 @@ const state = {
 };
 
 let hydro = null;
+// Garage: the '62 Impala is the default; the Cadillac loads the first time it is picked on the title screen.
+const CARS = { impala: { name: "'62 Impala" }, cadillac: { name: 'Cadillac' } };
+const garage = {};
+let carId = 'impala', carBusy = false, parkSrc = null, chassisGltf = null, gltfLoaderRef = null;
 let renderer, scene, camera, composer, car, physics, sun, hemi, skyMat, world, contactBlob, gradePass;
 let sunsetEnv, nightEnv, dayEnv, skyDome, city = null, blockObjs = [];
 // Orbit camera. yaw/pitch are offsets from the default chase spot (behind the car);
@@ -299,7 +303,7 @@ async function setArea(area, respawn = true) {
     if (state.quality !== 'low') {
       for (const [s, side, tint] of [[300, 1, '#0b4a32'], [560, -1, '#42145f']]) {
         const pt = city.at(s);
-        const g = car.makeParked(tint);
+        const g = parkSrc.makeParked(tint);
         const o = 5.1 * side;
         g.position.set(pt.x - pt.tz * o, 0, pt.z + pt.tx * o);
         g.rotation.y = Math.atan2(pt.tx * side, pt.tz * side);
@@ -387,7 +391,8 @@ async function boot() {
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
   setBoot(0.18, 'Rolling the Impala in');
-  const [meta, gltf, chassisGltf, envA, envB] = await Promise.all([
+  gltfLoaderRef = gltfLoader;
+  const [meta, gltf, chassisG, envA, envB] = await Promise.all([
     fetch('assets/impala.meta.json').then((r) => r.json()),
     gltfLoader.loadAsync('assets/impala.glb'),
     gltfLoader.loadAsync('assets/chassis.glb').catch((e) => { console.warn('chassis model skipped', e); return null; }),
@@ -402,11 +407,14 @@ async function boot() {
   const keepKids = new Set(scene.children);
   world = await buildWorld(scene, physics, loader);
   setBoot(0.88, 'Bleeding the lines');
+  chassisGltf = chassisG;
   car = new Lowrider(gltf, meta, physics);
   if (chassisGltf) car.attachChassis(chassisGltf);
   car.chassis.material = world.chassisMat;
   scene.add(car.root);
   hydro = new HydroFX(scene, car);
+  parkSrc = car;
+  garage.impala = { car, hydro };
   const blobCanvas = document.createElement('canvas');
   blobCanvas.width = blobCanvas.height = 128;
   const bg = blobCanvas.getContext('2d');
@@ -430,7 +438,7 @@ async function boot() {
     { x: 22, z: -14.15, yaw: -Math.PI / 2, tint: '#8d1224' },
   ];
   for (const p of parked) {
-    const g = car.makeParked(p.tint);
+    const g = parkSrc.makeParked(p.tint);
     g.position.set(p.x, 0, p.z);
     g.rotation.y = p.yaw;
     scene.add(g);
@@ -448,6 +456,49 @@ async function boot() {
   bindMenus();
   window.addEventListener('resize', () => { applySize(); });
   requestAnimationFrame(frame);
+}
+
+function markCarUI() {
+  document.querySelectorAll('[data-car]').forEach((b) => b.classList.toggle('on', b.dataset.car === carId));
+  document.querySelectorAll('.swatch').forEach((s) => s.classList.toggle('on', car && s.dataset.paint === car.paintId));
+}
+
+// Swap the player car (title screen). Each car is built once, then reused when picked again.
+async function selectCar(id) {
+  if (!CARS[id] || id === carId || carBusy || state.mode !== 'title') return;
+  carBusy = true;
+  const btn = document.querySelector('[data-car="' + id + '"]');
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.textContent = 'Loading…'; btn.disabled = true; }
+  try {
+    if (!garage[id]) {
+      const [meta, gltf] = await Promise.all([
+        fetch('assets/' + id + '.meta.json').then((r) => r.json()),
+        gltfLoaderRef.loadAsync('assets/' + id + '.glb'),
+      ]);
+      const c = new Lowrider(gltf, meta, physics);
+      if (chassisGltf) c.attachChassis(chassisGltf);
+      c.chassis.material = world.chassisMat;
+      garage[id] = { car: c, hydro: new HydroFX(scene, c) };
+    }
+    const old = garage[carId];
+    scene.remove(old.car.root);
+    physics.removeBody(old.car.chassis);
+    const g = garage[id];
+    scene.add(g.car.root);
+    physics.addBody(g.car.chassis);
+    car = g.car; hydro = g.hydro; carId = id;
+    car.setHeadlights(state.night);
+    const sp = spawnPoint(state.area);
+    car.hopInches = 0; car.restNose = null;
+    car.reset(sp.x, sp.z, sp.yaw);
+    snapCamera();
+  } catch (err) {
+    console.error('car load failed', err);
+  }
+  if (btn) { btn.textContent = label; btn.disabled = false; }
+  carBusy = false;
+  markCarUI();
 }
 
 function bindMenus() {
@@ -505,6 +556,15 @@ function bindMenus() {
     setQuality(next);
   });
   window.__startMode = (mode, area) => start(mode, null, false, area || 'block');
+  for (const btn of document.querySelectorAll('[data-car]')) {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      selectCar(btn.dataset.car);
+    });
+  }
+  const want = new URLSearchParams(location.search).get('car');
+  if (want && CARS[want] && want !== 'impala') selectCar(want);
   document.querySelectorAll('[data-paint]').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -644,8 +704,9 @@ function updateCamera(dt) {
   if (camera.near !== wantNear) { camera.near = wantNear; camera.updateProjectionMatrix(); }
   if (camMode === 'inside' || camMode === 'hood' || camMode === 'bumper') {
     // inside: the driver's seat (left side), looking through the windshield; it tips with the car on every hop
-    const p = camMode === 'inside' ? new THREE.Vector3(-0.36, 1.16, 0.1) : camMode === 'hood' ? new THREE.Vector3(0, 1.12, 0.85) : new THREE.Vector3(0, 0.48, 2.25);
-    const target = camMode === 'inside' ? new THREE.Vector3(-0.2, 1.0, 8) : camMode === 'hood' ? new THREE.Vector3(0, 0.95, 8) : new THREE.Vector3(0, 0.4, 12);
+    const cm = car.meta.cam || {};
+    const p = camMode === 'inside' ? new THREE.Vector3(...(cm.inside || [-0.36, 1.16, 0.1])) : camMode === 'hood' ? new THREE.Vector3(...(cm.hood || [0, 1.12, 0.85])) : new THREE.Vector3(...(cm.bumper || [0, 0.48, 2.25]));
+    const target = camMode === 'inside' ? new THREE.Vector3(...(cm.insideLook || [-0.2, 1.0, 8])) : camMode === 'hood' ? new THREE.Vector3(0, 0.95, 8) : new THREE.Vector3(0, 0.4, 12);
     root.localToWorld(p);
     root.localToWorld(target);
     camera.position.lerp(p, 1 - Math.exp(-dt * 10));

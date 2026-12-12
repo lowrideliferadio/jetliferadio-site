@@ -281,7 +281,7 @@ export class HydroFX {
       this.trunk.rotation.x = th;
       this.trunk.position.set(P.x, H.y + dy * c - dz * s, H.z + dy * s + dz * c);
     }
-    this.gear.visible = this.lid > 0.05;
+    this.gear.visible = this.lid > 0.05 && car.meta.trunkLid !== false; // no lid to lift on the Cadillac
     // tire smoke + skid marks: launch wheelspin, burnouts (gas + brake) and sideways slides
     this.tires.update(dt);
     if (playing && car.groundedCount >= 2) {

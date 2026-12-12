@@ -1,0 +1,109 @@
+{
+  "model": "1980s Cadillac (Ernie's FBX), lowrider gold wire wheels, whitewalls, candy light blue",
+  "targetLength": 5.743,
+  "wheelRadius": 0.279,
+  "realWheels": true,
+  "wheels": {
+    "FL": {
+      "radius": 0.279,
+      "spinAxis": 0,
+      "position": [
+        -0.807,
+        0.279,
+        1.609
+      ]
+    },
+    "FR": {
+      "radius": 0.279,
+      "spinAxis": 0,
+      "position": [
+        0.807,
+        0.279,
+        1.609
+      ]
+    },
+    "RL": {
+      "radius": 0.279,
+      "spinAxis": 0,
+      "position": [
+        -0.818,
+        0.279,
+        -1.609
+      ]
+    },
+    "RR": {
+      "radius": 0.279,
+      "spinAxis": 0,
+      "position": [
+        0.818,
+        0.279,
+        -1.609
+      ]
+    }
+  },
+  "bounds": {
+    "min": [
+      -1.02,
+      0.167,
+      -3.119
+    ],
+    "max": [
+      1.039,
+      1.412,
+      2.625
+    ]
+  },
+  "lamps": {
+    "head": [
+      0.928,
+      0.657,
+      2.43
+    ]
+  },
+  "defaultPaint": "lightblue",
+  "goldBumpers": false,
+  "trunkLid": false,
+  "frontArms": true,
+  "chassisFit": {
+    "scaleX": 1.034,
+    "scaleZ": 1.047,
+    "axleDz": -0.073
+  },
+  "frontAnchor": {
+    "z": 1.533
+  },
+  "cam": {
+    "inside": [
+      0.36,
+      1.17,
+      0.05
+    ],
+    "insideLook": [
+      0.2,
+      1,
+      8
+    ],
+    "hood": [
+      0,
+      1.2,
+      1.009
+    ],
+    "bumper": [
+      0,
+      0.5,
+      2.545
+    ]
+  },
+  "trunk": {
+    "floor": 0.5,
+    "z": -2.519,
+    "hinge": [
+      0,
+      0.86,
+      -1.879
+    ]
+  },
+  "triangles": {
+    "body": 102114
+  }
+}

@@ -7,7 +7,8 @@ export class ModelArms {
   constructor(car, material) {
     this.car = car;
     this.pieces = [];
-    this.seat = { FL: new THREE.Vector3(-0.45, 0.28, 1.46), FR: new THREE.Vector3(0.45, 0.28, 1.46) };
+    const fa = car.meta.frontAnchor ? car.meta.frontAnchor.z : 1.46;
+    this.seat = { FL: new THREE.Vector3(-0.45, 0.28, fa), FR: new THREE.Vector3(0.45, 0.28, fa) };
     const root = car.root;
     root.updateMatrixWorld(true);
     const src = car.bodyMesh.getObjectByName('body_7');
