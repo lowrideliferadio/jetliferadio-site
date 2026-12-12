@@ -10,6 +10,12 @@ What changed for the game (`tools/prepare-impala62.mjs`): the posed three-wheel 
 
 The source file is not committed.
 
+## Chassis
+
+**Lowrider Hydraulic Chassis (incomplete)** by Unforgettable Name ([sketchfab.com/austinchasejez23](https://sketchfab.com/austinchasejez23)), [Sketchfab model page](https://sketchfab.com/3d-models/lowrider-hydraulic-chassis-incomplete-510846784d2544a69eda2426daeaf900), licensed [CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) (credit required, no commercial use). This work is based on that model.
+
+What changed for the game (tools/prepare-chassis.mjs): the three-wheel pose was straightened, the posed wheels and front suspension were dropped (the Impala has its own), the frame was squashed to fit under the floor pan, the mesh was welded and simplified from about 89 thousand to about 40 thousand triangles and meshopt-compressed to about 0.6 MB (assets/chassis.glb). The frame is painted in the car's candy color in the engine; the rear axle housing follows the rear wheels. The source file is not committed. The game is not published or sold.
+
 ## Hydraulics
 
 Per-corner rams with flow-limited pumps, a sagging battery bank, hop / nose-up hop / stand-on-bumper / dance moves, three-wheel, bumper-scrape sparks and the gold bumpers, tire smoke and skid marks are all code written for this game. The pump whine, solenoid clicks and thumps are synthesized live with Web Audio oscillators; no audio files are used or committed.

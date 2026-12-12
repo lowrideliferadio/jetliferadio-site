@@ -297,6 +297,41 @@ export class Lowrider {
     this.contacts = {};
   }
 
+  // The Sketchfab lowrider chassis (tools/prepare-chassis.mjs): the frame rides with the body; the rear axle
+  // housing follows the rear wheels. The code-built rear axle, trailing arms, pump and driveshaft it replaces
+  // are hidden; the rams, coils and front suspension keep their hydraulic motion.
+  attachChassis(gltf) {
+    const frame = gltf.scene.getObjectByName('chassis_frame');
+    const axle = gltf.scene.getObjectByName('chassis_axle');
+    if (!frame || !axle) return;
+    const tag = (root, mat) => root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = mat; o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false;
+    });
+    tag(frame, this.under.candy);
+    tag(axle, this.under.mats.chrome);
+    this.root.add(frame);
+    this.chassisAxle = new THREE.Group();
+    this.chassisAxle.name = 'chassis_axle_rig';
+    this.chassisAxle.add(axle);
+    this.root.add(this.chassisAxle);
+    this.chassisPivot = new THREE.Vector3(0, this.meta.wheels.RL.position[1], this.meta.wheels.RL.position[2]);
+    this.chassisFrame = frame;
+    this.under.useChassis();
+  }
+
+  _chassisUpdate() {
+    const g = this.chassisAxle;
+    if (!g) return;
+    const L = this.wheels.RL.position, R = this.wheels.RR.position;
+    const rest = this.chassisPivot;
+    const a = Math.atan2(R.y - L.y, R.x - L.x);
+    const dy = (L.y + R.y) / 2 - rest.y, dz = (L.z + R.z) / 2 - rest.z;
+    g.rotation.z = a;
+    // rotate about the axle centre, then slide with the wheels
+    g.position.set(rest.x - (rest.x * Math.cos(a) - rest.y * Math.sin(a)), dy + rest.y - (rest.x * Math.sin(a) + rest.y * Math.cos(a)), dz + rest.z - rest.z);
+  }
+
   // Gold bumpers: split the bumper triangles out of the chrome casting and give them a gold finish.
   _goldBumpers(srcBody) {
     srcBody.updateWorldMatrix(true, true);
@@ -874,6 +909,7 @@ export class Lowrider {
     this.arms.update();
     for (const k of ['FL', 'FR']) this.under.frontSeat[k].copy(this.arms.seat[k]);
     this.under.update(this.corners);
+    this._chassisUpdate();
     this._scrape(b);
     v.nose.set(0, 0.55, this.meta.bounds.max[2]);
     this.root.localToWorld(v.nose);
