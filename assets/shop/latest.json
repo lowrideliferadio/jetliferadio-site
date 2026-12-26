@@ -1,9 +1,59 @@
 {
   "source": "https://jetlifeapparel.com/products.json",
   "store": "https://jetlifeapparel.com",
-  "updated": "2026-12-02T20:13:53Z",
+  "updated": "2026-12-26T21:54:49Z",
   "sort": "published_at_desc",
   "products": [
+    {
+      "title": "JET LIFE BEANIE [RED, WHITE & BLUE]",
+      "handle": "jet-life-beanie-red-white-blue",
+      "url": "https://jetlifeapparel.com/products/jet-life-beanie-red-white-blue",
+      "price": "40.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/JetLife_Beanie_Royal_Red_Stripe_2048.png?v=1798320215",
+      "published_at": "2026-12-26T15:32:45-06:00",
+      "created_at": "2026-12-26T15:23:34-06:00"
+    },
+    {
+      "title": "JET LIFE BEANIE [WHITE & ORANGE]",
+      "handle": "jet-life-beanie-white-orange",
+      "url": "https://jetlifeapparel.com/products/jet-life-beanie-white-orange",
+      "price": "40.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/JetLife_Beanie_Orange_Stripe_2048.png?v=1798320213",
+      "published_at": "2026-12-26T15:32:43-06:00",
+      "created_at": "2026-12-26T15:23:32-06:00"
+    },
+    {
+      "title": "JET LIFE BEANIE [CREAM & PINK]",
+      "handle": "jet-life-beanie-cream-pink",
+      "url": "https://jetlifeapparel.com/products/jet-life-beanie-cream-pink",
+      "price": "40.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/JetLife_Beanie_Cream_2048.png?v=1798320211",
+      "published_at": "2026-12-26T15:32:41-06:00",
+      "created_at": "2026-12-26T15:23:29-06:00"
+    },
+    {
+      "title": "JET LIFE \"CLASSIC\" LOGO BEANIE [FOREST]",
+      "handle": "jet-life-classic-logo-beanie-forest-2",
+      "url": "https://jetlifeapparel.com/products/jet-life-classic-logo-beanie-forest-2",
+      "price": "40.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/JetLife_Beanie_Forest_Green_2048.png?v=1798320209",
+      "published_at": "2026-12-26T15:32:40-06:00",
+      "created_at": "2026-12-26T13:55:26-06:00"
+    },
+    {
+      "title": "JET LIFE \"CLASSIC\" LOGO BEANIE [ROYAL]",
+      "handle": "jet-life-classic-logo-beanie-royal",
+      "url": "https://jetlifeapparel.com/products/jet-life-classic-logo-beanie-royal",
+      "price": "40.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/JetLife_Beanie_Royal_2048.png?v=1798320208",
+      "published_at": "2026-12-26T15:32:38-06:00",
+      "created_at": "2025-12-26T16:32:37-06:00"
+    },
     {
       "title": "JET LIFE TRACK PANTS | RACING GREEN & RED",
       "handle": "jet-life-track-pants-christmas-green-red",
@@ -193,56 +243,6 @@
       "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/jet-life-cargo-pants-black_8142.jpg?v=1794608782",
       "published_at": "2026-11-14T13:24:51-06:00",
       "created_at": "2026-11-11T15:53:55-06:00"
-    },
-    {
-      "title": "JET LIFE CARGO PANTS [BROWN]",
-      "handle": "jet-life-cargo-pants-brown",
-      "url": "https://jetlifeapparel.com/products/jet-life-cargo-pants-brown",
-      "price": "125.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/jet-life-cargo-pants-brown-9585.jpg?v=1794609644",
-      "published_at": "2026-11-14T13:24:50-06:00",
-      "created_at": "2026-11-11T15:48:46-06:00"
-    },
-    {
-      "title": "JET LIFE \"WORLDS FRESHEST\" ZIP UP HOODIE [HEATHER]",
-      "handle": "jet-life-worlds-freshest-zip-up-hoodie-heather",
-      "url": "https://jetlifeapparel.com/products/jet-life-worlds-freshest-zip-up-hoodie-heather",
-      "price": "125.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_0066_74ae9496-cf57-4452-83e8-8ceb4d250886.jpg?v=1792869482",
-      "published_at": "2026-10-24T15:22:25-05:00",
-      "created_at": "2026-10-24T14:15:52-05:00"
-    },
-    {
-      "title": "JET LIFE \"WORLDS FRESHEST\" JOGGER [HEATHER]",
-      "handle": "jet-life-worlds-freshest-jogger-heather",
-      "url": "https://jetlifeapparel.com/products/jet-life-worlds-freshest-jogger-heather",
-      "price": "125.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_0079_f25af37d-bb3e-47d9-9e85-702808c4aa58.jpg?v=1792869553",
-      "published_at": "2026-10-24T15:22:22-05:00",
-      "created_at": "2026-10-24T14:11:56-05:00"
-    },
-    {
-      "title": "Jet Life \"Nightmare on Canal st\" HOODIE [BLACK]",
-      "handle": "jet-life-nightmare-on-canal-st-hoodie-black",
-      "url": "https://jetlifeapparel.com/products/jet-life-nightmare-on-canal-st-hoodie-black",
-      "price": "100.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/AA713816-E4A0-418D-B404-8337754CDE2B_2.jpg?v=1794695583",
-      "published_at": "2026-10-22T15:40:25-05:00",
-      "created_at": "2026-10-22T15:01:32-05:00"
-    },
-    {
-      "title": "Jet Life \"NIGHTMARE ON CANAL ST 2\" L/S [BLACK]",
-      "handle": "jet-life-nightmare-on-canal-st-2-l-s-gold",
-      "url": "https://jetlifeapparel.com/products/jet-life-nightmare-on-canal-st-2-l-s-gold",
-      "price": "55.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/5174F0BF-6C99-4F44-A632-3CCD73A65F62_3.jpg?v=1794695583",
-      "published_at": "2026-10-22T15:40:04-05:00",
-      "created_at": "2026-10-22T15:17:04-05:00"
     }
   ]
 }
