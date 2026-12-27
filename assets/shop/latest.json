@@ -1,9 +1,19 @@
 {
   "source": "https://jetlifeapparel.com/products.json",
   "store": "https://jetlifeapparel.com",
-  "updated": "2026-12-26T21:54:49Z",
+  "updated": "2026-12-27T22:21:01Z",
   "sort": "published_at_desc",
   "products": [
+    {
+      "title": "JET LIFE \"CLASSIC\" LOGO BEANIE [BLACK]",
+      "handle": "jl-logo-beanie-green",
+      "url": "https://jetlifeapparel.com/products/jl-logo-beanie-green",
+      "price": "40.00",
+      "currency": "USD",
+      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/IMG_1067.jpg?v=1705168529",
+      "published_at": "2026-12-27T11:59:26-06:00",
+      "created_at": "2019-01-14T15:19:38-06:00"
+    },
     {
       "title": "JET LIFE BEANIE [RED, WHITE & BLUE]",
       "handle": "jet-life-beanie-red-white-blue",
@@ -233,16 +243,6 @@
       "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/jet-life-cargo-pants-navy-file.jpg?v=1794609642",
       "published_at": "2026-11-14T13:24:52-06:00",
       "created_at": "2026-11-11T15:53:58-06:00"
-    },
-    {
-      "title": "JET LIFE CARGO PANTS [BLACK]",
-      "handle": "jet-life-cargo-pants-black",
-      "url": "https://jetlifeapparel.com/products/jet-life-cargo-pants-black",
-      "price": "125.00",
-      "currency": "USD",
-      "image": "https://cdn.shopify.com/s/files/1/0015/7256/9188/files/jet-life-cargo-pants-black_8142.jpg?v=1794608782",
-      "published_at": "2026-11-14T13:24:51-06:00",
-      "created_at": "2026-11-11T15:53:55-06:00"
     }
   ]
 }
